@@ -145,7 +145,7 @@ export function MuvaPageClient() {
         </p>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section id="muva-trade" className="grid gap-6 lg:grid-cols-2">
         <MuvaTradePanel curveComplete={curveComplete} />
         <IncomePanel className="mt-4" />
 
@@ -170,7 +170,7 @@ export function MuvaPageClient() {
           </h3>
           <p className="text-sm muted-text mb-3">
             Your native swap terminal is mounted above — buy and sell MUVA
-            in-app, pump.fun style. You never leave this webapp.
+            in-app. You never leave this webapp.
           </p>
           <a
             href="#muva-trade"

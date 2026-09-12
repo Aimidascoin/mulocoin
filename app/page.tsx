@@ -33,15 +33,6 @@ export default function HomePage() {
           sizes="100vw"
           className="h-auto w-full rounded-xl border border-white/10 object-contain"
         />
-        <div className="pointer-events-none absolute right-3 bottom-3 md:right-6 md:bottom-6">
-          <Image
-            src="/branding/image8.jpg"
-            alt="MuloCoin $MULO seal"
-            width={1024}
-            height={1024}
-            className="h-16 w-16 md:h-24 md:w-24 rounded-2xl border-2 border-gold/60 object-cover shadow-lg shadow-black/50"
-          />
-        </div>
       </div>
 
       <Hero />
