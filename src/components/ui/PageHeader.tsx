@@ -26,7 +26,7 @@ export function PageHeader({
             alt={image.alt}
             width={image.width}
             height={image.height}
-            className="block h-32 w-32 shrink-0 rounded-2xl border border-gold/30 object-cover"
+            className="block h-32 w-32 shrink-0 rounded-2xl border border-gold/30 object-contain"
           />
         )}
         <div className="min-w-0 flex-1">

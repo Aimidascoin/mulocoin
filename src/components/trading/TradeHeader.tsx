@@ -17,7 +17,7 @@ export function TradeHeader() {
           alt="MuloCoin art"
           width={335}
           height={339}
-          className="block h-32 w-32 shrink-0 rounded-2xl border border-gold/30 object-cover"
+          className="block h-32 w-32 shrink-0 rounded-2xl border border-gold/30 object-contain"
         />
         <div>
           <p className="muted-text text-[0.65rem] uppercase tracking-widest mb-1">

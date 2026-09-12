@@ -31,7 +31,7 @@ export default function HomePage() {
           height={500}
           priority
           sizes="100vw"
-          className="h-20 md:h-28 w-full object-cover"
+          className="h-20 md:h-28 w-full object-contain"
         />
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/25 to-background/10"

@@ -75,7 +75,7 @@ export function CommunityPageClient() {
               alt="MuloCoin community"
               width={1254}
               height={1254}
-              className="relative h-52 w-52 rounded-full border border-gold/25 object-cover"
+              className="relative h-52 w-52 rounded-full border border-gold/25 object-contain"
             />
           </div>
           <Button variant="gold" size="lg" className="mt-2" onClick={share}>

@@ -20,7 +20,7 @@ export function MuvaLaunchCard() {
         height={500}
         priority
         sizes="100vw"
-        className="-mx-3 -mt-3 mb-1 h-24 md:h-32 w-[calc(100%+1.5rem)] rounded-xl object-cover ring-1 ring-gold/25"
+        className="-mx-3 -mt-3 mb-1 h-24 md:h-32 w-[calc(100%+1.5rem)] rounded-xl object-contain ring-1 ring-gold/25"
       />
       <div className="flex items-start justify-between gap-3">
         <div>

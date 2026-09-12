@@ -77,7 +77,7 @@ export default function AboutPage() {
               height={500}
               priority
               sizes="100vw"
-              className="h-48 md:h-64 w-full object-cover"
+              className="h-48 md:h-64 w-full object-contain"
             />
             <div
               className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/20 to-background/10"
