@@ -61,7 +61,11 @@ export function useBondingCurve() {
 
   useEffect(() => {
     const id = setTimeout(load, 0);
-    return () => clearTimeout(id);
+    const poll = setInterval(load, 30_000);
+    return () => {
+      clearTimeout(id);
+      clearInterval(poll);
+    };
   }, [load]);
 
   return { data, reload: load };

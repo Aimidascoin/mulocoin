@@ -8,6 +8,8 @@ import { formatNumber, formatCompact } from "@/lib/formatting";
 
 export function BondingCurveCard() {
   const { data, reload } = useBondingCurve();
+  const remaining =
+    data.currentSol !== null ? Math.max(data.targetSol - data.currentSol, 0) : null;
 
   return (
     <GlassCard>
@@ -15,6 +17,17 @@ export function BondingCurveCard() {
         <h3 className="text-sm font-bold uppercase tracking-widest">
           Bonding Curve
         </h3>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+            data.progressPct !== null && data.progressPct >= 100
+              ? "bg-emerald-500/10 text-emerald-400"
+              : "bg-gold/10 text-gold-strong"
+          }`}
+        >
+          {data.progressPct !== null && data.progressPct >= 100
+            ? "Graduated"
+            : "Pre-graduation"}
+        </span>
       </div>
 
       <DataState
@@ -57,6 +70,15 @@ export function BondingCurveCard() {
         <p className="mt-3 text-xs muted-text">
           Graduation Target: <span className="gold-text font-semibold">85 SOL</span>
         </p>
+        {remaining !== null && data.progressPct !== null && data.progressPct < 100 && (
+          <p className="mt-1 text-xs muted-text">
+            Graduation watch:{" "}
+            <span className="gold-text font-semibold tabular-nums">
+              {formatNumber(remaining, 2)} SOL
+            </span>{" "}
+            remaining until the curve graduates
+          </p>
+        )}
         {data.progressPct !== null && data.progressPct >= 100 && (
           <p className="mt-1 text-xs text-emerald-400">
             The bonding curve has graduated to liquidity.
