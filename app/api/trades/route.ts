@@ -1,0 +1,1 @@
+export { GET } from "../mulocoin/trades/route";

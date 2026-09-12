@@ -1,36 +1,116 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MuloCoin Dashboard
+
+Community-driven digital asset dashboard for **MuloCoin ($MULO)** on Solana Mainnet Beta.
+
+## Features
+
+- Live token metadata, price, and on-chain market data (Jupiter price feed)
+- Bonding curve progress, anti-rug risk engine, creator earnings, and buyback vault cards
+- Top holders, whale alerts, and verified trade feed
+- Candlestick chart terminal + buy/sell panel with fee/price-impact/min-received/quote-freshness (lightweight-charts v5)
+- Price alerts, real-time wallet balances, and portfolio view
+- Analytics, community hub, creator dashboard (access-restricted), settings, and legal pages
+- Creator Admin (`/admin`) with nonce + ed25519 signature verification (SIWS-style) of the creator wallet
+- Demo mode (`NEXT_PUBLIC_DEMO_MODE=true`) labels all sample data as **SIMULATED**
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
+cp .env.example .env.local   # then fill in real values
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment Variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Copy `.env.example` to `.env.local`.
 
-## Learn More
+| Variable | Purpose | Public? |
+| --- | --- | --- |
+| `HELIUS_API_KEY` | Helius RPC for on-chain reads | Server-only |
+| `PUMPAPI_PARTNER_ADDRESS` | Partner wallet for pump.fun fee (defaults to creator wallet) | Server-only |
+| `PUMPAPI_PARTNER_FEE_RATIO` | MuloCoin per-trade fee, fraction of the trade (0 = no fee) | Server-only |
+| `PUMPAPI_PARTNER_FEE_FIXED` | Optional fixed SOL fee per prepared trade | Server-only |
+| `PUMPAPI_PRIORITY_FEE` | Priority fee (SOL) added to prepared transactions | Server-only |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | Optional custom RPC endpoint | Public |
+| `NEXT_PUBLIC_DEMO_MODE` | `true` shows clearly-labeled demo data | Public |
+| `NEXT_PUBLIC_CREATOR_WALLET_ADDRESS` | Creator-authorized wallet for Creator + Admin pages | Public |
+| `NEXT_PUBLIC_TWITTER_URL`, `NEXT_PUBLIC_TELEGRAM_URL` | Community links | Public |
+| `NEXT_PUBLIC_INFRASTRUCTURE_ATTRIBUTION` | Footer attribution string (default `Trading infrastructure provided by MuloCoin.`) | Public |
 
-To learn more about Next.js, take a look at the following resources:
+- Server-only secrets are never shipped to the client.
+- Client components learn trading configuration through `/api/trading/config` only.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Trading Status
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The default provider is the MuloCoin **pump.fun mainnet bonding curve**, serviced through the keyless
+pumpapi.io "Local transactions" gateway — wallets sign their own unsigned `VersionedTransaction` server-side,
+so no API key or private key touches the server. Market/quote data and the bonding-curve progression (virtual
+reserves toward the 85 SOL graduation target) are read directly on-chain.
 
-## Deploy on Vercel
+Buy/sell execution stays **disabled** until mainnet, the pump.fun program, and the MULO market are re-verified
+server-side. Every trade path runs through `/api/quote` + `/api/trade/prepare`, which re-verify network, program
+ID, market existence, and market activity before returning a serialized transaction. Unverified environments
+(`/api/health`, `/api/market`) surface an honest `tradingEnabled: false` instead of fabricating quotes.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+MuloCoin income is a **pump.fun partner fee**: set `PUMPAPI_PARTNER_FEE_RATIO` (e.g. `0.005` = 0.5% of each
+trade) and it is charged on top of pump.fun's platform fee, with `PUMPAPI_PARTNER_ADDRESS` as the recipient.
+The default is zero-fee until you decide otherwise.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## API
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/health` | Provider + RPC verification checks and the trading gate |
+| `GET /api/market` | Merged pump.fun curve market + Jupiter USD price, trading gateway status |
+| `GET /api/market/history` | Candle history (honest `unavailable` until the provider supplies candles) |
+| `GET /api/quote` | Fresh server-side quote for a side/amount (validated) |
+| `POST /api/trade/prepare` | Refuses until mainnet is verified; otherwise returns serialized tx |
+| `GET /api/trades` | Verified trade feed (`/api/mulocoin/trades` alias backend) |
+| `GET /api/wallet/[address]` | SOL + MULO balances and token-account check |
+| `GET /api/portfolio/[address]` | Balances + market-value USD, honest P/L `unavailable` |
+| `GET /api/analytics` | Market snapshot + recent trades + top holders |
+| `GET/POST /api/alerts` | Validated alert endpoint (local-mode persistence, no DATABASE_URL) |
+| `GET /api/config` | Public token/fee/network config, no secrets |
+| `POST /api/admin/nonce` | Issue SIWS challenge for the creator wallet |
+| `POST /api/admin/dashboard` | Signature-verified admin read-only dashboard |
+| `POST /api/admin/buyback`, `POST /api/admin/withdraw`, `POST /api/admin/config` | Signature-authorized admin actions (report `not-enabled` until a verified mainnet deployment) |
+
+Admin `/admin` signs the SIWS message with the creator wallet (ed25519, `node:crypto` server verification,
+nonce TTL 5 min, single-use).
+
+## Data Honesty
+
+On-chain values come only from verified sources (RPC, Jupiter, configured program IDs).
+Anything unavailable renders as **"Data unavailable"** / **"Awaiting on-chain data"** — no fabricated figures.
+In demo mode, sample data is always marked with a **SIMULATED** badge.
+
+## Scripts
+
+```bash
+npm run dev      # development server
+npm run build    # production build
+npm run start    # serve production build
+npm run lint     # eslint
+npm test         # vitest unit tests
+```
+
+## Tests
+
+`src/lib/*.test.ts` covers market cap, bonding-curve progression, creator fee, slippage validation,
+trading-integration gating, address validation, and formatting.
+`src/lib/trading/pumpfun/curve.test.ts` covers the on-chain bonding-curve parser (live mainnet values)
+and decimal→percent slippage conversion for the gateway.
+`src/lib/security/admin-auth.test.ts` covers nonce issuance, encoding, mismatch, nonce replay, and
+signature failures.
+
+## Project Structure
+
+- `app/` — Next.js App Router pages and server API routes
+- `src/components/` — UI primitives, dashboard widgets, trading terminal, page clients
+- `src/hooks/` — wallet + data hooks
+- `src/services/` — Helius/Solana server + client services
+- `src/lib/` — token config, formatting, trading rules, demo data, pure business logic
+- `src/types/` — shared TypeScript contracts

@@ -1,0 +1,125 @@
+"use client";
+
+import { useWalletConnection } from "@/hooks/useWalletConnection";
+import { useCreatorVault } from "@/hooks/useCreatorVault";
+import { useToast } from "@/components/ui/toast";
+import { CREATOR_WALLET } from "@/lib/constants";
+import { shortenAddress, formatSol } from "@/lib/formatting";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { CreatorEarningsCard } from "@/components/dashboard/CreatorEarningsCard";
+import { BuybackVaultCard } from "@/components/dashboard/BuybackVaultCard";
+
+export function CreatorPageClient() {
+  const { walletState } = useWalletConnection();
+  const { data: creatorVault } = useCreatorVault();
+  const { notify } = useToast();
+
+  const isAuthorized =
+    !!CREATOR_WALLET &&
+    walletState.connected &&
+    walletState.publicKey === CREATOR_WALLET;
+
+  function handleWithdraw() {
+    notify({
+      title: "Withdrawal Unavailable",
+      message:
+        "Withdrawal requires a verified withdrawal instruction with wallet signature. This feature is not yet configured.",
+      variant: "warning",
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        image={{
+          src: "/branding/mulocoin-art-5.jpg",
+          alt: "MuloCoin art",
+          width: 322,
+          height: 307,
+        }}
+        title="Creator Dashboard"
+        subtitle="Earnings, buyback vault and creator settings for MuloCoin."
+        right={
+          isAuthorized ? (
+            <Badge variant="green">Authorized Creator</Badge>
+          ) : (
+            <Badge variant="red">Restricted</Badge>
+          )
+        }
+      />
+
+      {!isAuthorized ? (
+        <GlassCard>
+          <EmptyState
+            title="Creator Access Required"
+            message={
+              CREATOR_WALLET
+                ? `This page is restricted to the configured creator wallet (${shortenAddress(CREATOR_WALLET)}). Your connected wallet (${walletState.connected ? shortenAddress(walletState.publicKey ?? "") : "not connected"}) is not authorized. Set NEXT_PUBLIC_CREATOR_WALLET_ADDRESS to the creator wallet.`
+                : "Set NEXT_PUBLIC_CREATOR_WALLET_ADDRESS to the creator wallet."
+            }
+          />
+        </GlassCard>
+      ) : (
+        <>
+          <div className="grid lg:grid-cols-2 gap-5">
+            <CreatorEarningsCard />
+            <BuybackVaultCard />
+          </div>
+
+          <GlassCard>
+            <h3 className="text-sm font-bold uppercase tracking-widest mb-4">
+              Withdraw Earnings
+            </h3>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="muted-text text-[0.65rem] uppercase tracking-widest">
+                  Withdrawable
+                </p>
+                <p className="text-lg font-bold tabular-nums gold-text">
+                  {creatorVault.balanceSol !== null
+                    ? formatSol(creatorVault.balanceSol)
+                    : "--"}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <p className="muted-text text-[0.65rem] uppercase tracking-widest">
+                  Destination
+                </p>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-mono">
+                    {shortenAddress(walletState.publicKey ?? "")}
+                  </span>
+                  {walletState.publicKey && (
+                    <CopyButton value={walletState.publicKey} />
+                  )}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-white/5">
+                <Button
+                  variant="gold"
+                  disabled
+                  onClick={handleWithdraw}
+                  className="w-full"
+                >
+                  Withdraw Earnings
+                </Button>
+                <p className="text-[0.65rem] muted-text mt-2 text-center leading-relaxed">
+                  Withdrawal requires a verified withdrawal instruction
+                  and is unavailable until the integration is confirmed.
+                </p>
+              </div>
+            </div>
+          </GlassCard>
+        </>
+      )}
+    </div>
+  );
+}

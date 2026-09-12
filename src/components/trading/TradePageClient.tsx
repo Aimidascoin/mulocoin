@@ -1,0 +1,46 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { TradePanel } from "@/components/trading/TradePanel";
+import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
+import { TradeHeader } from "@/components/trading/TradeHeader";
+import { MarketContextBar } from "@/components/trading/MarketContextBar";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { Skeleton } from "@/components/ui/Skeleton";
+
+const CandleChartCard = dynamic(
+  () =>
+    import("@/components/trading/CandleChartCard").then(
+      (m) => m.CandleChartCard
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <GlassCard>
+        <div className="mb-4">
+          <Skeleton className="w-32 h-6" />
+        </div>
+        <Skeleton className="h-96 w-full" />
+      </GlassCard>
+    ),
+  }
+);
+
+export function TradePageClient() {
+  return (
+    <div className="space-y-5">
+      <TradeHeader />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2 space-y-5">
+          <CandleChartCard />
+          <MarketContextBar />
+          <RecentTradesWidget />
+        </div>
+        <div className="lg:col-span-1">
+          <TradePanel />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { useMarketData } from "@/hooks/useMarketData";
+import { formatPercent, formatNumber } from "@/lib/formatting";
+import { Badge } from "@/components/ui/Badge";
+import { WalletButton } from "@/components/wallet/WalletButton";
+import { TokenLogo } from "@/components/ui/TokenLogo";
+
+
+export function Header() {
+  const { data: market } = useMarketData();
+  const priceReady = market.status === "ready" && market.priceUsd !== null;
+  const change = market.change24hPct;
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-white/5 bg-[#060607]/85 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 px-4 md:px-8 h-16">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-2 lg:hidden">
+            <TokenLogo size={34} />
+            <div className="leading-tight">
+              <div className="font-bold tracking-wide gold-gradient-text">
+                MULOCOIN
+              </div>
+              <div className="text-[0.55rem] tracking-[0.3em] muted-text">
+                $MULO · SOLANA
+              </div>
+            </div>
+          </Link>
+
+          <div className="hidden lg:flex items-center gap-3">
+            <div className="text-sm">
+              <span className="muted-text mr-2">$MULO</span>
+              <span className="font-bold tabular-nums">
+                {priceReady
+                  ? `$${formatNumber(market.priceUsd, 6)}`
+                  : market.status === "loading"
+                    ? "$--"
+                    : "$--"}
+              </span>
+            </div>
+            {priceReady && change !== null && (
+              <span
+                className={`text-xs tabular-nums font-semibold ${
+                  change >= 0 ? "text-emerald-400" : "text-red-400"
+                }`}
+              >
+                {formatPercent(change)} ▲
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="hidden md:block">
+            <Badge variant="green" pulse>
+              SOLANA MAINNET
+            </Badge>
+          </div>
+          <WalletButton />
+        </div>
+      </div>
+    </header>
+  );
+}
