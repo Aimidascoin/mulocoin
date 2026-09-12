@@ -23,24 +23,25 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <div className="space-y-3">
-      <div className="relative -mx-4 md:-mx-8 overflow-hidden">
+      <div className="relative -mx-4 md:-mx-8">
         <Image
-          src="/branding/mulocoin-hero-art.jpg"
+          src="/branding/image7-two.jpg"
           alt="MuloCoin — Gold in the Digital Age"
           width={1500}
           height={500}
           priority
           sizes="100vw"
-          className="h-20 md:h-28 w-full object-contain"
+          className="h-auto w-full rounded-xl border border-white/10 object-contain"
         />
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/25 to-background/10"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute inset-0 bg-gold/5 mix-blend-soft-light"
-          aria-hidden
-        />
+        <div className="pointer-events-none absolute right-3 bottom-3 md:right-6 md:bottom-6">
+          <Image
+            src="/branding/image8.jpg"
+            alt="MuloCoin $MULO seal"
+            width={1024}
+            height={1024}
+            className="h-16 w-16 md:h-24 md:w-24 rounded-2xl border-2 border-gold/60 object-cover shadow-lg shadow-black/50"
+          />
+        </div>
       </div>
 
       <Hero />
