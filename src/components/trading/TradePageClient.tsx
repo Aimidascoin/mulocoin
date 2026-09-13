@@ -5,6 +5,7 @@ import { TradePanel } from "@/components/trading/TradePanel";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { TradeHeader } from "@/components/trading/TradeHeader";
 import { MarketContextBar } from "@/components/trading/MarketContextBar";
+import { GmgnIntelPanel } from "@/components/trading/GmgnIntelPanel";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -35,6 +36,7 @@ export function TradePageClient() {
         <div className="lg:col-span-2 space-y-5">
           <CandleChartCard />
           <MarketContextBar />
+          <GmgnIntelPanel />
           <RecentTradesWidget />
         </div>
         <div className="lg:col-span-1">

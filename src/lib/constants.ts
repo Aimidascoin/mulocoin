@@ -1,7 +1,7 @@
-import { MULOCOIN } from "@/lib/mulocoin";
+import { MULOCOIN, MULO_BONDING_CURVE } from "@/lib/mulocoin";
 import { DBC_PROGRAM_ID } from "@/lib/dbc/types";
 
-export { DBC_PROGRAM_ID };
+export { DBC_PROGRAM_ID, MULO_BONDING_CURVE };
 
 export const NETWORK = "mainnet-beta";
 export const NETWORK_DISPLAY = "Solana Mainnet Beta";

@@ -15,6 +15,9 @@ export const MULOCOIN = {
   creatorWallet: "7GtSarEHjTJ6RC7L2bYfkNr5SXMBy98Kp7fr971apEPG",
 } as const;
 
+export const MULO_BONDING_CURVE =
+  "BPbS4oFJEBP4kT3JrZWbQyJu3EgfQ7TpcRFsm4PsruuW";
+
 export const MULO_INTEGER_SUPPLY =
   MULOCOIN.totalSupply * 10 ** MULOCOIN.decimals;
 
