@@ -30,29 +30,23 @@ export function Hero() {
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-white/5 bg-[#08080a]">
-      <Image
-        src="/branding/image7-two.jpg"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover opacity-40"
-      />
-      <div
-        className="absolute inset-0 bg-gradient-to-t from-[#08080a] via-[#08080a]/70 to-[#08080a]/30"
-        aria-hidden
-      />
-      <div className="absolute inset-0 showcase-light" aria-hidden />
-      <div
-        className="gold-blob left-[6%] top-[14%] h-64 w-64 opacity-50"
-        aria-hidden
-      />
-      <div
-        className="gold-blob right-[8%] bottom-[16%] h-56 w-56 opacity-35 [animation-delay:-3s]"
-        aria-hidden
-      />
+      <div className="relative">
+        <Image
+          src="/branding/image7-two.jpg"
+          alt="MuloCoin — Gold in the Digital Age"
+          width={1500}
+          height={500}
+          priority
+          sizes="100vw"
+          className="h-auto w-full object-contain"
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#08080a] to-transparent"
+          aria-hidden
+        />
+      </div>
 
-      <div className="relative px-5 pb-6 pt-12 md:px-8 md:pb-8 md:pt-16 lg:pt-20">
+      <div className="relative px-5 pt-6 md:px-8 md:pt-8">
         <div className="max-w-3xl">
           <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
             Solana · Fair Launch · Community-Owned
