@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { Hero } from "@/components/dashboard/Hero";
+import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
+import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
 import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
@@ -13,29 +14,21 @@ import { PriceAlertCard } from "@/components/dashboard/PriceAlertCard";
 import { CommunityWidget } from "@/components/dashboard/CommunityWidget";
 import { HoldersWidget } from "@/components/dashboard/HoldersWidget";
 import { MuvaLaunchCard } from "@/components/muva/MuvaLaunchCard";
+import { RoadmapSection } from "@/components/dashboard/RoadmapSection";
 
 export const metadata: Metadata = {
-  title: "Trade MULO on Solana",
+  title: "Gold in the Digital Age",
   description:
-    "MuloCoin ($MULO) is a Solana community token launched via bonding curve. Track live price, bonding curve progress, holders, trades, and community on the MuloCoin dashboard.",
+    "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
 };
 
 export default function HomePage() {
   return (
     <div className="space-y-3">
-      <div className="relative -mx-4 md:-mx-8">
-        <Image
-          src="/branding/image7-two.jpg"
-          alt="MuloCoin — Gold in the Digital Age"
-          width={1500}
-          height={500}
-          priority
-          sizes="100vw"
-          className="h-auto w-full rounded-xl border border-white/10 object-contain"
-        />
-      </div>
-
       <Hero />
+      <VerifyStrip />
+      <WhyMuloSection />
+
       <PumpfunStats />
 
       <MuvaLaunchCard />
@@ -69,6 +62,8 @@ export default function HomePage() {
       </div>
 
       <HoldersWidget />
+
+      <RoadmapSection />
     </div>
   );
 }

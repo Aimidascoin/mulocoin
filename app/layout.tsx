@@ -20,11 +20,11 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL || "https://mulocoin.online"
   ),
   title: {
-    default: "MuloCoin — Trade MULO on Solana",
+    default: "MuloCoin — Gold in the Digital Age",
     template: "%s | MuloCoin",
   },
   description:
-    "MuloCoin ($MULO) is a Solana community token launching via bonding curve. Trade, track analytics, portfolio and community on the live dashboard.",
+    "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
   keywords: [
     "MuloCoin",
     "MULO",
@@ -33,11 +33,18 @@ export const metadata: Metadata = {
     "trading",
     "bonding curve",
     "DeFi",
+    "GMGN",
+    "smart money",
+    "community token",
+    "digital gold",
   ],
+  alternates: {
+    canonical: process.env.NEXT_PUBLIC_SITE_URL || "https://mulocoin.online",
+  },
   openGraph: {
-    title: "MuloCoin — Trade MULO on Solana",
+    title: "MuloCoin — Gold in the Digital Age",
     description:
-      "MuloCoin ($MULO) is a Solana community token launching via bonding curve. Trade, track analytics, portfolio and community on the live dashboard.",
+      "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
     type: "website",
     siteName: "MuloCoin",
     url: process.env.NEXT_PUBLIC_SITE_URL || "https://mulocoin.online",
@@ -46,15 +53,15 @@ export const metadata: Metadata = {
         url: "/branding/mulocoin-og.png",
         width: 1200,
         height: 630,
-        alt: "MuloCoin — $MULO on Solana",
+        alt: "MuloCoin — Gold in the Digital Age",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "MuloCoin — Trade MULO on Solana",
+    title: "MuloCoin — Gold in the Digital Age",
     description:
-      "MuloCoin ($MULO) is a Solana community token launching via bonding curve. Trade, track analytics, portfolio and community on the live dashboard.",
+      "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
     images: ["/branding/mulocoin-og.png"],
   },
 };

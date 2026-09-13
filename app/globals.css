@@ -569,3 +569,18 @@ button:focus-visible,
     filter: none;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-animated,
+  .floaty,
+  .gold-blob,
+  .chart-ambient::before,
+  .reveal {
+    animation: none !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

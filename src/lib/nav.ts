@@ -23,17 +23,17 @@ export interface NavItem {
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/trade", label: "Trade", icon: ChartIcon },
-  { href: "/portfolio", label: "Portfolio", icon: WalletIcon },
   { href: "/analytics", label: "Analytics", icon: AnalyticsIcon },
+  { href: "/tokenomics", label: "Tokenomics", icon: TokenomicsIcon },
+  { href: "/portfolio", label: "Portfolio", icon: WalletIcon },
 ];
 
 export const RESOURCES_NAV_ITEMS: NavItem[] = [
-  { href: "/muva", label: "MUVA", icon: VaultIcon, badge: "Live" },
-  { href: "/launch", label: "Launch", icon: RocketIcon, badge: "Game 2" },
-  { href: "/tokenomics", label: "Tokenomics", icon: TokenomicsIcon },
-  { href: "/about", label: "About", icon: InfoIcon },
+  { href: "/muva", label: "Ecosystem · MUVA", icon: VaultIcon, badge: "Live" },
   { href: "/community", label: "Community", icon: UsersIcon },
+  { href: "/about", label: "About", icon: InfoIcon },
   { href: "/creator", label: "Creator", icon: CreatorIcon },
+  { href: "/launch", label: "Launch", icon: RocketIcon, badge: "Game 2" },
 ];
 
 export const LEGAL_NAV_ITEMS: NavItem[] = [

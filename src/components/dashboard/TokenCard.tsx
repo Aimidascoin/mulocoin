@@ -1,15 +1,23 @@
 "use client";
 
 import { useTokenMetadata } from "@/hooks/useTokenMetadata";
+import { useMarketData } from "@/hooks/useMarketData";
 import { TokenLogo } from "@/components/ui/TokenLogo";
 import { CopyButton } from "@/components/ui/CopyButton";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { DataState } from "@/components/ui/DataState";
-import { formatCompact, explorerTokenUrl } from "@/lib/formatting";
+import {
+  formatCompact,
+  formatNumber,
+  formatSolShort,
+  explorerTokenUrl,
+} from "@/lib/formatting";
 import { NETWORK_DISPLAY } from "@/lib/constants";
 import { ExternalIcon } from "@/components/ui/icons";
 
 export function TokenCard() {
   const { data, reload } = useTokenMetadata();
+  const { data: market } = useMarketData();
 
   const explorerUrl = explorerTokenUrl(data.mint);
 
@@ -23,6 +31,31 @@ export function TokenCard() {
             <span className="gold-text font-semibold">{data.symbol}</span>
           </div>
           <p className="muted-text text-xs mt-0.5">{NETWORK_DISPLAY}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2">
+          <p className="muted-text text-[0.65rem] uppercase tracking-widest">
+            Price (SOL)
+          </p>
+          <p className="mt-1 text-base font-bold tabular-nums text-gold-strong">
+            <AnimatedNumber
+              value={market.priceSol}
+              format={(v) => formatSolShort(v)}
+            />
+          </p>
+        </div>
+        <div className="rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2">
+          <p className="muted-text text-[0.65rem] uppercase tracking-widest">
+            Price (USD)
+          </p>
+          <p className="mt-1 text-base font-bold tabular-nums">
+            <AnimatedNumber
+              value={market.priceUsd}
+              format={(v) => `$${formatNumber(v, 6)}`}
+            />
+          </p>
         </div>
       </div>
 
