@@ -105,7 +105,7 @@ export async function GET() {
   }
 
   let creator: TrustPack["creator"] = null;
-  let top10ConcentrationPct: number | null = null;
+  let nonPoolConcentrationPct: number | null = null;
 
   try {
     const { value } = await connection.getTokenLargestAccounts(mint);
@@ -138,8 +138,8 @@ export async function GET() {
       .sort((a, b) => b.amountBase - a.amountBase);
 
     if (external.length > 0) {
-      top10ConcentrationPct =
-        external.slice(0, 10).reduce((sum, a) => {
+      nonPoolConcentrationPct =
+        external.reduce((sum, a) => {
           const pct =
             totalBaseSupply > 0 ? (a.amountBase / totalBaseSupply) * 100 : 0;
           return sum + pct;
@@ -171,7 +171,7 @@ export async function GET() {
     mintAuthority,
     freezeAuthority,
     creator,
-    top10ConcentrationPct,
+    nonPoolConcentrationPct,
     rugcheck,
     lastVerifiedAt: Date.now(),
   };

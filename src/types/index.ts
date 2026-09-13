@@ -192,7 +192,7 @@ export interface TrustPack {
     holdingPct: number | null;
     balanceMulo: number | null;
   } | null;
-  top10ConcentrationPct: number | null;
+  nonPoolConcentrationPct: number | null;
   rugcheck: RugCheckSummary | null;
   lastVerifiedAt: number | null;
   error?: string;

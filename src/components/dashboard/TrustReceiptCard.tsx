@@ -76,10 +76,10 @@ export function TrustReceiptCard() {
       : creator.holdingPct >= 15
         ? "warning"
         : "pass";
-  const top10ConcentrationPct = data?.top10ConcentrationPct ?? null;
-  const top10Tone = top10ConcentrationPct === null
+  const nonPoolConcentrationPct = data?.nonPoolConcentrationPct ?? null;
+  const nonPoolTone = nonPoolConcentrationPct === null
       ? "neutral"
-      : top10ConcentrationPct >= 40
+      : nonPoolConcentrationPct >= 40
         ? "warning"
         : "pass";
 
@@ -138,20 +138,20 @@ export function TrustReceiptCard() {
             verifyHref={creatorExplorer}
           />
           <LedgerRow
-            label="Top-10 Concentration"
+            label="Non-Pool Share"
             value={
-              top10ConcentrationPct !== null
-                ? formatPercent(top10ConcentrationPct, 1)
+              nonPoolConcentrationPct !== null
+                ? formatPercent(nonPoolConcentrationPct, 2)
                 : "--"
             }
-            tone={top10Tone}
+            tone={nonPoolTone}
             verifyHref={mintExplorer}
           />
         </ul>
 
         <p className="mt-2 text-[0.68rem] muted-text leading-relaxed">
-          Top-10 concentration counts non-pool wallets only, so a fair-launch
-          bonding curve reads honestly.
+          Non-pool share sums the largest token accounts that are not owned by
+          the bonding-curve contract, so a fair-launch curve reads honestly.
         </p>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
