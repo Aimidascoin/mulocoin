@@ -6,6 +6,8 @@ import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
 import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
 import { AntiRugCard } from "@/components/dashboard/AntiRugCard";
+import { TrustReceiptCard } from "@/components/dashboard/TrustReceiptCard";
+import { ThirdPartyRiskCard } from "@/components/dashboard/ThirdPartyRiskCard";
 import { CreatorEarningsCard } from "@/components/dashboard/CreatorEarningsCard";
 import { BuybackVaultCard } from "@/components/dashboard/BuybackVaultCard";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
@@ -36,6 +38,11 @@ export default function HomePage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <BondingCurveCard />
         <AntiRugCard />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <TrustReceiptCard />
+        <ThirdPartyRiskCard />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">

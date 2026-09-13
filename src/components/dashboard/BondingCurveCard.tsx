@@ -147,6 +147,11 @@ export function BondingCurveCard() {
             The bonding curve has graduated to liquidity.
           </p>
         )}
+        <p className="mt-3 text-[0.65rem] muted-text border-t border-white/5 pt-2 leading-relaxed">
+          Until graduation, every buy and sell is matched inside the bonding-curve
+          contract — the liquidity cannot be withdrawn by anyone, including the
+          creator.
+        </p>
       </DataState>
 
       <Modal

@@ -167,3 +167,33 @@ export interface NetworkState {
   isMainnet: boolean;
   label: string;
 }
+
+export interface RugCheckRisk {
+  name: string;
+  level: "danger" | "warn" | "info" | "unknown";
+  value?: number;
+  description?: string;
+}
+
+export interface RugCheckSummary {
+  fetched: boolean;
+  score100: number | null;
+  risks: RugCheckRisk[];
+  lpLockedPct: number | null;
+  url: string;
+}
+
+export interface TrustPack {
+  status: DataStatus;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  creator: {
+    wallet: string;
+    holdingPct: number | null;
+    balanceMulo: number | null;
+  } | null;
+  top10ConcentrationPct: number | null;
+  rugcheck: RugCheckSummary | null;
+  lastVerifiedAt: number | null;
+  error?: string;
+}
