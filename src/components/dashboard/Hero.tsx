@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { StatCard } from "@/components/ui/StatCard";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
+import { FlashValue } from "@/components/ui/FlashValue";
 import { useMarketData } from "@/hooks/useMarketData";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { useHolders } from "@/hooks/useHolders";
@@ -91,10 +92,12 @@ export function Hero() {
             label="Price (USD)"
             value={
               priceReady && market.priceUsd !== null ? (
-                <AnimatedNumber
-                  value={market.priceUsd}
-                  format={(v) => `$${formatNumber(v, 6)}`}
-                />
+                <FlashValue value={market.priceUsd}>
+                  <AnimatedNumber
+                    value={market.priceUsd}
+                    format={(v) => `$${formatNumber(v, 6)}`}
+                  />
+                </FlashValue>
               ) : (
                 "$--"
               )

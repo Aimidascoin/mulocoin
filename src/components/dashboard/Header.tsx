@@ -6,6 +6,8 @@ import { formatPercent, formatNumber } from "@/lib/formatting";
 import { Badge } from "@/components/ui/Badge";
 import { WalletButton } from "@/components/wallet/WalletButton";
 import { TokenLogo } from "@/components/ui/TokenLogo";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
+import { FlashValue } from "@/components/ui/FlashValue";
 
 
 export function Header() {
@@ -33,11 +35,16 @@ export function Header() {
             <div className="text-sm">
               <span className="muted-text mr-2">$MULO</span>
               <span className="font-bold tabular-nums">
-                {priceReady
-                  ? `$${formatNumber(market.priceUsd, 6)}`
-                  : market.status === "loading"
-                    ? "$--"
-                    : "$--"}
+                {priceReady && market.priceUsd !== null ? (
+                  <FlashValue value={market.priceUsd}>
+                    <AnimatedNumber
+                      value={market.priceUsd}
+                      format={(v) => `$${formatNumber(v, 6)}`}
+                    />
+                  </FlashValue>
+                ) : (
+                  "$--"
+                )}
               </span>
             </div>
             {priceReady && change !== null && (

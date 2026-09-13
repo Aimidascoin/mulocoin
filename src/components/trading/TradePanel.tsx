@@ -7,7 +7,6 @@ import { useMarketData } from "@/hooks/useMarketData";
 import { useTradingIntegration } from "@/hooks/useTradingIntegration";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { Tabs } from "@/components/ui/Tabs";
 import { SlippageSelector } from "@/components/ui/SlippageSelector";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
