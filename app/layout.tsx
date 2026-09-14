@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://mulocoin.online"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online"
   ),
   title: {
     default: "MuloCoin — Gold in the Digital Age",
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     "digital gold",
   ],
   alternates: {
-    canonical: process.env.NEXT_PUBLIC_SITE_URL || "https://mulocoin.online",
+    canonical: process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online",
   },
   openGraph: {
     title: "MuloCoin — Gold in the Digital Age",
@@ -47,22 +47,13 @@ export const metadata: Metadata = {
       "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
     type: "website",
     siteName: "MuloCoin",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "https://mulocoin.online",
-    images: [
-      {
-        url: "/branding/mulocoin-og.png",
-        width: 1200,
-        height: 630,
-        alt: "MuloCoin — Gold in the Digital Age",
-      },
-    ],
+    url: process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online",
   },
   twitter: {
     card: "summary_large_image",
     title: "MuloCoin — Gold in the Digital Age",
     description:
       "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
-    images: ["/branding/mulocoin-og.png"],
   },
 };
 

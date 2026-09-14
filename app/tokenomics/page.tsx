@@ -45,9 +45,9 @@ const ALLOCATION = [
 ];
 
 const FEE_SPLIT = [
-  { label: "Creator Rewards", pct: "40%", wallet: "Creator wallet" },
-  { label: "Treasury", pct: "40%", wallet: "Treasury wallet" },
-  { label: "Buyback Vault", pct: "20%", wallet: "Buyback vault" },
+  { label: "Creator Rewards", pct: "40%", wallet: "Creator fee wallet" },
+  { label: "Treasury", pct: "40%", wallet: "Ecosystem treasury" },
+  { label: "Buyback Fund", pct: "20%", wallet: "Ecosystem-operated fund" },
 ];
 
 const KEY_FACTS = [
@@ -189,9 +189,9 @@ export default function TokenomicsPage() {
         <Eyebrow>Fee Structure</Eyebrow>
         <SectionTitle>Trading Fees</SectionTitle>
         <p className="mt-3 text-sm muted-text max-w-3xl leading-relaxed">
-          Every buy and sell on the bonding curve incurs a{" "}
-          <span className="text-foreground font-semibold">1% trading fee</span>,
-          distributed as follows:
+          On-chain swap fees on the bonding curve are governed by the pump.fun
+          protocol and accumulate to the token&apos;s fee wallet. The MuloCoin
+          ecosystem then routes those earnings 40 / 40 / 20 as follows:
         </p>
 
         <div className="mt-6 glass-card p-6 md:p-8">
@@ -223,10 +223,11 @@ export default function TokenomicsPage() {
               development, marketing, and community initiatives.
             </p>
             <p className="text-xs muted-text leading-relaxed mt-2">
-              <span className="text-foreground font-semibold">Buyback Vault (20%)</span>{" "}
-              — Accumulates until it reaches 0.1 SOL, then automatically
-              executes a buyback — purchasing MULO from the market and burning
-              it, reducing circulating supply.
+              <span className="text-foreground font-semibold">Buyback Fund (20%)</span>{" "}
+              — A portion of accumulated earnings earmarked for periodic market
+              buybacks to support the token. Note: the pump.fun model has no
+              on-chain buyback vault — buybacks are executed by the ecosystem
+              team as earned fees accumulate. There is no automatic burn contract.
             </p>
           </div>
         </div>
@@ -273,15 +274,16 @@ export default function TokenomicsPage() {
             <li className="flex gap-3">
               <span className="text-red-400 mt-0.5">●</span>
               <span>
-                <span className="text-foreground font-semibold">Buyback burns</span>{" "}
-                permanently remove MULO from circulation, reducing total
-                circulating supply over time.
+                <span className="text-foreground font-semibold">Buybacks</span>{" "}
+                would permanently remove MULO from circulation via burn. There
+                is no automatic burn contract — buybacks are executed manually
+                by the ecosystem team when earned fees allow.
               </span>
             </li>
           </ul>
           <p className="text-xs mt-3 pt-3 border-t border-white/5">
             There is no mint authority — no additional MULO tokens can ever be
-            created. The supply can only decrease through buyback burns.
+            created.
           </p>
         </div>
       </section>
