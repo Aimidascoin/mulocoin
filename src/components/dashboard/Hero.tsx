@@ -9,6 +9,9 @@ import { FlashValue } from "@/components/ui/FlashValue";
 import { useMarketData } from "@/hooks/useMarketData";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { useHolders } from "@/hooks/useHolders";
+import { useTrustPack } from "@/hooks/useTrustPack";
+import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
+import { MULOCOIN } from "@/lib/mulocoin";
 import {
   formatSolShort,
   formatNumber,
@@ -19,6 +22,7 @@ export function Hero() {
   const { data: market } = useMarketData();
   const { data: curve } = useBondingCurve();
   const { data: holders } = useHolders();
+  const { data: trust } = useTrustPack();
 
   const priceReady = market.status === "ready" && market.priceUsd !== null;
   const sourceLabel =
@@ -27,6 +31,10 @@ export function Hero() {
       : market.source === "jupiter"
         ? "Live · Jupiter"
         : "Awaiting verified price";
+
+  const mintRenounced = trust?.mintAuthority === null;
+  const rugcheckScore = trust?.rugcheck?.score100 ?? null;
+  const solscanUrl = `https://solscan.io/token/${MULOCOIN.mint}`;
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-white/5 bg-[#08080a]">
@@ -132,6 +140,40 @@ export function Hero() {
             }
             sub={holders.status === "ready" ? "On-chain" : "Awaiting"}
           />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/5 pt-3 text-[0.68rem] muted-text">
+          <a
+            href={`https://rugcheck.xyz/tokens/${MULOCOIN.mint}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-semibold text-emerald-400 hover:text-gold-strong"
+          >
+            <ShieldIcon className="h-3.5 w-3.5" />
+            RugCheck {rugcheckScore !== null ? `${rugcheckScore}/100` : "--"}
+          </a>
+          <a
+            href={solscanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-gold-strong"
+          >
+            {mintRenounced
+              ? "Mint authority renounced"
+              : "Mint authority is set"}
+            <ExternalIcon className="h-3 w-3" />
+          </a>
+          <a
+            href={solscanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-gold-strong"
+          >
+            {trust?.freezeAuthority === null
+              ? "No freeze authority"
+              : "Freeze authority set"}
+            <ExternalIcon className="h-3 w-3" />
+          </a>
         </div>
       </div>
     </section>

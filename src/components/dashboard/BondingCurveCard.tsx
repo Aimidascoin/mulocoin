@@ -159,25 +159,65 @@ export function BondingCurveCard() {
         title="How Graduation Works"
         onClose={() => setShowExplain(false)}
       >
-        <div className="space-y-3 text-sm muted-text leading-relaxed">
-          <p>
-            MULO launched on a{" "}
-            <span className="text-foreground font-semibold">bonding curve</span> —
-            a smart contract that sets the price as buyers purchase tokens. Buying
-            earlier on the curve means a lower entry price.
-          </p>
-          <p>
-            When the curve reaches{" "}
-            <span className="text-gold-strong font-semibold">85 SOL</span>, it
-            &quot;graduates&quot;: the remaining curve tokens are deposited into a
-            Raydium AMM liquidity pool alongside the launch reserve.
-          </p>
-          <p>
-            The liquidity pool tokens are{" "}
-            <span className="text-foreground font-semibold">burned permanently</span>{" "}
-            — liquidity becomes non-withdrawable by anyone, including the creator.
-          </p>
-          <p className="text-xs muted-text pt-2 border-t border-white/5">
+        <div className="space-y-0">
+          {[
+            {
+              icon: (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
+                  <path d="M4 19V5" />
+                  <path d="M4 19h16" />
+                  <path d="m7 14 3-3 3 2 4-5" />
+                </svg>
+              ),
+              title: "Fair launch on the curve",
+              body:
+                "MULO launched on a bonding curve — a smart contract that sets the price as buyers purchase tokens. No presale, no team allocation. Buying earlier means a lower entry price.",
+            },
+            {
+              icon: (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
+                  <path d="M4.5 16.5c-1.5 1.5-2 5-2 5s3.5-.5 5-2l-1-1-1-2-1-1Z" />
+                  <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z" />
+                  <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+                  <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+                </svg>
+              ),
+              title: "Graduation at 85 SOL",
+              body:
+                "When the curve reaches 85 SOL, it 'graduates': the remaining curve tokens are deposited into a Raydium AMM liquidity pool alongside the launch reserve.",
+            },
+            {
+              icon: (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
+                  <path d="M3 8.5 12 3l9 5.5V14a9 9 0 0 1-18 0V8.5Z" />
+                  <path d="M9.5 11.5 12 13l2.5-1.5" />
+                  <path d="M10 13h4" />
+                  <path d="M10 16h4" />
+                  <path d="M12 11v5" />
+                </svg>
+              ),
+              title: "LP burned permanently",
+              body:
+                "The liquidity pool tokens are burned permanently — liquidity becomes non-withdrawable by anyone, including the creator.",
+            },
+          ].map((step, index) => (
+            <div key={step.title} className="relative flex gap-3 pb-4 last:pb-0">
+              {index < 2 && (
+                <span
+                  className="absolute left-[13px] top-8 h-[calc(100%-2rem)] w-px bg-gradient-to-b from-gold/40 to-transparent"
+                  aria-hidden
+                />
+              )}
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold-strong">
+                {step.icon}
+              </span>
+              <div className="min-w-0 text-sm muted-text leading-relaxed">
+                <p className="text-foreground font-bold">{step.title}</p>
+                <p className="mt-1 text-[0.8rem]">{step.body}</p>
+              </div>
+            </div>
+          ))}
+          <p className="text-xs muted-text pt-2 border-t border-white/5 mt-2">
             Trades move to the Raydium pool after graduation. The exact timing is
             public on-chain state that this dashboard tracks live.
           </p>
