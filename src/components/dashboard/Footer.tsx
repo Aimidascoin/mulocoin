@@ -17,6 +17,7 @@ const LEGAL_LINKS = [
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/risk-disclosure", label: "Risk Disclosure" },
+  { href: "/rug-check", label: "Rug Check Guide" },
 ] as const;
 
 export function Footer() {
