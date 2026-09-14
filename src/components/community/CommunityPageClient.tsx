@@ -45,6 +45,7 @@ export function CommunityPageClient() {
   const socials = [
     { key: "twitter", label: "Twitter", href: SOCIAL_LINKS.twitter },
     { key: "telegram", label: "Telegram", href: SOCIAL_LINKS.telegram },
+    { key: "whatsapp", label: "WhatsApp", href: SOCIAL_LINKS.whatsapp },
     { key: "discord", label: "Discord", href: SOCIAL_LINKS.discord },
   ];
 
@@ -126,7 +127,7 @@ export function CommunityPageClient() {
           )}
           {configured.length === 0 && (
             <p className="text-xs muted-text w-full">
-              Set NEXT_PUBLIC_TWITTER_URL / NEXT_PUBLIC_TELEGRAM_URL / NEXT_PUBLIC_DISCORD_URL to enable.
+              Set NEXT_PUBLIC_TWITTER_URL / NEXT_PUBLIC_TELEGRAM_URL / NEXT_PUBLIC_DISCORD_URL / NEXT_PUBLIC_WHATSAPP_URL to enable.
             </p>
           )}
           <a

@@ -61,6 +61,16 @@ export function Footer() {
               Telegram
             </a>
           )}
+          {SOCIAL_LINKS.whatsapp && (
+            <a
+              href={SOCIAL_LINKS.whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-gold-strong transition-colors"
+            >
+              WhatsApp
+            </a>
+          )}
           {SOCIAL_LINKS.discord && (
             <a
               href={SOCIAL_LINKS.discord}

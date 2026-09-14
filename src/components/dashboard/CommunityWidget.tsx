@@ -68,6 +68,7 @@ export function CommunityWidget() {
     { key: "twitter", label: "Twitter", href: SOCIAL_LINKS.twitter },
     { key: "telegram", label: "Telegram", href: SOCIAL_LINKS.telegram },
     { key: "discord", label: "Discord", href: SOCIAL_LINKS.discord },
+    { key: "whatsapp", label: "WhatsApp", href: SOCIAL_LINKS.whatsapp },
   ].filter((l) => l.href);
 
   return (
@@ -84,8 +85,8 @@ export function CommunityWidget() {
       <div className="flex flex-wrap gap-2">
         {socialLinks.length === 0 ? (
           <p className="text-xs muted-text">
-            Social links are disabled until Twitter/Telegram/Discord URLs are configured
-            in environment variables.
+            Social links are disabled until Twitter/Telegram/Discord/WhatsApp URLs
+            are configured in environment variables.
           </p>
         ) : (
           socialLinks.map((link) => (

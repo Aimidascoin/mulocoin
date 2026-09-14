@@ -27,6 +27,8 @@ export const SOCIAL_LINKS = {
   twitter: process.env.NEXT_PUBLIC_TWITTER_URL || "https://x.com/MuloCoin",
   telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/MuloCoin",
   discord: process.env.NEXT_PUBLIC_DISCORD_URL || "https://discord.gg/gcMQwPkwR==",
+  whatsapp:
+    process.env.NEXT_PUBLIC_WHATSAPP_URL || "https://wa.me/27712836773",
 };
 
 export const INFRASTRUCTURE_ATTRIBUTION = (
