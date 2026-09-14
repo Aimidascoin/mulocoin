@@ -1,0 +1,189 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { MULOCOIN } from "@/lib/mulocoin";
+import { SOCIAL_LINKS } from "@/lib/constants";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
+
+export const metadata: Metadata = {
+  title: "Verify Official MuloCoin — The Only Real Contract & Channels",
+  description:
+    "The singular official MuloCoin ($MULO) contract address and the only channels the team uses. Everything else claiming to be MuloCoin is an impersonator — verify before you trade.",
+};
+
+const VERIFY_LINKS = [
+  {
+    label: "Solscan — mint account",
+    href: `https://solscan.io/token/${MULOCOIN.mint}`,
+    note: "Authorities, supply, holders, on-chain",
+  },
+  {
+    label: "RugCheck — risk scan",
+    href: `https://rugcheck.xyz/tokens/${MULOCOIN.mint}`,
+    note: "Live 100/100 risk score",
+  },
+  {
+    label: "GMGN — trade data",
+    href: `https://gmgn.ai/sol/token/${MULOCOIN.mint}`,
+    note: "Price, volume, holders",
+  },
+];
+
+const OFFICIAL_CHANNELS = [
+  { label: "Website", value: "www.mulocoin.online", href: "/" },
+  { label: "Twitter / X", value: "@MuloCoin", href: SOCIAL_LINKS.twitter },
+  { label: "Telegram", value: "@MuloCoin", href: SOCIAL_LINKS.telegram },
+  { label: "WhatsApp", value: SOCIAL_LINKS.whatsapp, href: SOCIAL_LINKS.whatsapp },
+  { label: "Discord", value: SOCIAL_LINKS.discord, href: SOCIAL_LINKS.discord },
+];
+
+const SCAM_PATTERNS = [
+  {
+    title: "A different contract address",
+    body: "If anyone — including someone using the MuloCoin logo or name — tells you to buy MULO at a different contract, it is not us. There is exactly one mint.",
+  },
+  {
+    title: "DMs asking you to 'verify' your wallet",
+    body: "We will never DM first asking you to connect a wallet, approve a transaction, or send tokens to 'confirm' ownership.",
+  },
+  {
+    title: "Anyone asking for your seed phrase",
+    body: "No one ever needs your seed phrase. Not us, not Solana, not any exchange. Anyone asking is a scammer.",
+  },
+  {
+    title: "'Official airdrops' from other tokens",
+    body: "There are no official MULO airdrops outside the listed channels. The only way to buy is through the curve on the official mint.",
+  },
+  {
+    title: "Urgent or guaranteed-profit pitches",
+    body: "We never promise returns. A 'guaranteed 10x from the MuloCoin team' is impersonation by definition.",
+  },
+];
+
+export default function VerifyPage() {
+  return (
+    <div className="space-y-12 md:space-y-16">
+      {/* Hero */}
+      <section className="text-center max-w-3xl mx-auto">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
+          Official sources
+        </p>
+        <h1 className="mt-5 text-4xl md:text-5xl font-black leading-tight text-white">
+          Verify it&apos;s really MuloCoin
+        </h1>
+        <p className="mt-4 text-sm md:text-base muted-text leading-relaxed max-w-2xl mx-auto">
+          There is exactly one official MuloCoin contract and one set of
+          channels. This page is the source of truth — if a link or person
+          is not listed here, it is not us.
+        </p>
+      </section>
+
+      {/* Official mint */}
+      <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] px-6 md:px-10 py-8 text-center">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-emerald-400 mb-3">
+          The one official mint
+        </p>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <code className="rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 font-mono text-xs md:text-sm text-emerald-300">
+            {MULOCOIN.mint}
+          </code>
+          <CopyButton value={MULOCOIN.mint} label="Copy contract" />
+        </div>
+        <p className="mt-3 text-[0.68rem] muted-text max-w-xl mx-auto leading-relaxed">
+          {MULOCOIN.name} ({MULOCOIN.symbol}) · Token-2022 · mint authority
+          renounced · freeze authority unset. If the address doesn&apos;t match
+          above, skip it.
+        </p>
+      </section>
+
+      {/* Official channels */}
+      <section>
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          Only these are us
+        </p>
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {OFFICIAL_CHANNELS.map((ch) => (
+            <a
+              key={ch.label}
+              href={ch.href}
+              target={ch.href.startsWith("http") ? "_blank" : undefined}
+              rel={ch.href.startsWith("http") ? "noopener noreferrer" : undefined}
+              className="glass-card p-4 flex items-center gap-3 group hover:border-emerald-500/30 transition-colors"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                <ShieldIcon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-foreground">{ch.label}</p>
+                <p className="truncate text-xs text-emerald-400 font-mono">
+                  {ch.value}
+                </p>
+              </div>
+            </a>
+          ))}
+        </div>
+        <p className="mt-3 text-[0.65rem] muted-text">
+          Same handle on a different domain (e.g. mulocoin.io or a marketplace
+          profile) is impersonation, not us.
+        </p>
+      </section>
+
+      {/* How scammers operate */}
+      <section>
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          How impersonators operate
+        </p>
+        <div className="mt-4 space-y-3">
+          {SCAM_PATTERNS.map((s) => (
+            <div key={s.title} className="glass-card p-5">
+              <h3 className="text-sm font-bold text-foreground">⚠ {s.title}</h3>
+              <p className="mt-1.5 text-[0.8rem] muted-text leading-relaxed">
+                {s.body}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Verify yourself */}
+      <section>
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          Check the contract yourself
+        </p>
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {VERIFY_LINKS.map((link) => (
+            <a
+              key={link.label}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-card p-4 flex flex-col gap-1 group hover:border-gold/30 transition-colors"
+            >
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-foreground group-hover:text-gold-strong transition-colors">
+                {link.label} <ExternalIcon className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-[0.68rem] muted-text">{link.note}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Report */}
+      <section className="rounded-2xl border border-white/5 bg-white/[0.02] px-6 md:px-10 py-8 text-center">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          Spotted a fake?
+        </p>
+        <p className="text-sm muted-text leading-relaxed max-w-2xl mx-auto">
+          Report impersonators and we&apos;ll mark them on our channels so the
+          community knows. The safest report route is our official WhatsApp or
+          Telegram.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/contact" className="btn btn-gold px-7 py-3 text-xs font-black tracking-[0.25em]">
+            REPORT A FAKE
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SOCIAL_LINKS } from "@/lib/constants";
+import { MULOCOIN } from "@/lib/mulocoin";
 import { WhatsAppIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = {
@@ -74,6 +75,27 @@ export default function ContactPage() {
           the MuloCoin team will point you at the on-chain source for any
           answer.
         </p>
+      </section>
+
+      {/* Verified sources */}
+      <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] px-6 md:px-10 py-7">
+        <div className="flex flex-col md:flex-row md:items-center gap-4 justify-between">
+          <div>
+            <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-emerald-400 mb-1.5">
+              Verified — only these are MuloCoin
+            </p>
+            <p className="text-xs muted-text leading-relaxed max-w-2xl">
+              One official mint, one community. Anyone DMing you from another
+              address, domain or handle is impersonating us.
+            </p>
+          </div>
+          <Link
+            href="/verify"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-500/40 px-6 py-2.5 text-[0.7rem] font-black tracking-widest text-emerald-400 transition-colors hover:bg-emerald-500/10"
+          >
+            OFFICIAL MINT: {MULOCOIN.mint.slice(0, 6)}…{MULOCOIN.mint.slice(-4)}
+          </Link>
+        </div>
       </section>
 
       {/* Channels */}

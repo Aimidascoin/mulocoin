@@ -44,6 +44,7 @@ export const RESOURCES_NAV_ITEMS: NavItem[] = [
 export const LEGAL_NAV_ITEMS: NavItem[] = [
   { href: "/risk-disclosure", label: "Risk Disclosure", icon: ShieldIcon },
   { href: "/rug-check", label: "Rug Check Guide", icon: ShieldIcon },
+  { href: "/verify", label: "Verify Official", icon: ShieldIcon },
 ];
 
 export const SETTINGS_NAV_ITEM: NavItem = {
