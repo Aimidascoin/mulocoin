@@ -4,6 +4,7 @@ import "./globals.css";
 import { ToastProvider } from "@/components/ui/toast";
 import { WalletProviders } from "@/components/providers/WalletProviders";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { SOCIAL_LINKS } from "@/lib/constants";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,10 +16,27 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online";
+
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "MuloCoin",
+  url: SITE_URL,
+  logo: `${SITE_URL}/branding/mulocoin-og.png`,
+  description:
+    "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve.",
+  sameAs: [
+    SOCIAL_LINKS.twitter,
+    SOCIAL_LINKS.telegram,
+    SOCIAL_LINKS.discord,
+    SOCIAL_LINKS.whatsapp,
+  ].filter(Boolean),
+};
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online"
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "MuloCoin — Gold in the Digital Age",
     template: "%s | MuloCoin",
@@ -39,7 +57,7 @@ export const metadata: Metadata = {
     "digital gold",
   ],
   alternates: {
-    canonical: process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online",
+    canonical: SITE_URL,
   },
   openGraph: {
     title: "MuloCoin — Gold in the Digital Age",
@@ -47,7 +65,7 @@ export const metadata: Metadata = {
       "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
     type: "website",
     siteName: "MuloCoin",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online",
+    url: SITE_URL,
   },
   twitter: {
     card: "summary_large_image",
@@ -64,6 +82,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
+        />
         <ToastProvider>
           <WalletProviders>
             <DashboardShell>{children}</DashboardShell>
