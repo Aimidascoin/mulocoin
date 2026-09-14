@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Reveal } from "@/components/about/Reveal";
 import { GoldParticles } from "@/components/about/GoldParticles";
+import { PromoVideoSection } from "@/components/dashboard/PromoVideoSection";
 import { MULOCOIN } from "@/lib/mulocoin";
 
 export const metadata: Metadata = {
@@ -142,6 +143,8 @@ export default function AboutPage() {
           </div>
         </section>
       </Reveal>
+
+      <PromoVideoSection />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
         <Reveal>
