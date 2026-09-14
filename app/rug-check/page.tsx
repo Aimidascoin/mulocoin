@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { WhatsAppIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = {
   title: "How to Check If It's a Rug — MuloCoin Verification Guide",
@@ -197,6 +198,31 @@ export default function RugCheckGuidePage() {
             </Link>
           ))}
         </div>
+      </section>
+
+      {/* Ask us */}
+      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] px-6 md:px-10 py-10 text-center">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          Still checking?
+        </p>
+        <h3 className="text-2xl md:text-3xl font-black uppercase tracking-wide text-white leading-tight">
+          Ask us directly on WhatsApp
+        </h3>
+        <p className="mt-3 text-sm muted-text leading-relaxed max-w-2xl mx-auto">
+          A real human on the MuloCoin team will walk you through any check —
+          no scripted answers, link the on-chain source for everything.
+        </p>
+        <a
+          href={`https://wa.me/27712836773?text=${encodeURIComponent(
+            "Hi MuloCoin team — I'm running your rug-check guide on $MULO and still have a question after verifying on-chain. Can you help?"
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-6 inline-flex items-center gap-3 rounded-full bg-[#25D366] px-10 py-3.5 text-sm font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+        >
+          <WhatsAppIcon className="h-5 w-5" />
+          ASK US ON WHATSAPP
+        </a>
       </section>
 
       {/* Disclaimer */}
