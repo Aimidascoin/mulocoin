@@ -66,12 +66,21 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "MuloCoin",
     url: SITE_URL,
+    images: [
+      {
+        url: `${SITE_URL}/branding/mulocoin-og.png`,
+        width: 1200,
+        height: 630,
+        alt: "MuloCoin — Official brand card",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "MuloCoin — Gold in the Digital Age",
     description:
       "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
+    images: [`${SITE_URL}/branding/mulocoin-og.png`],
   },
 };
 
