@@ -53,7 +53,7 @@ const KEY_FACTS = [
   { label: "Token Name", value: "MuloCoin" },
   { label: "Ticker", value: "$MULO" },
   { label: "Blockchain", value: "Solana (Mainnet Beta)" },
-  { label: "Token Standard", value: "SPL Token" },
+  { label: "Token Standard", value: "Token-2022 (Token Extensions Program)" },
   { label: "Decimals", value: "6" },
   { label: "Total Supply", value: "1,000,000,000 MULO" },
   { label: "Mint Address", value: "CrW8SUAiL7hvCTkKL4esWyTE5XiqANZZo5sW3GXQpump" },
@@ -333,8 +333,16 @@ export default function TokenomicsPage() {
               href: `https://dexscreener.com/solana/${MULOCOIN.mint}`,
             },
             {
-              label: "Birdeye",
-              href: `https://birdeye.so/token/${MULOCOIN.mint}?chain=solana`,
+              label: "RugCheck — Risk Scan",
+              href: `https://rugcheck.xyz/tokens/${MULOCOIN.mint}`,
+            },
+            {
+              label: "BubbleMaps — Holder Map",
+              href: `https://bubblemaps.io/solana/token/${MULOCOIN.mint}`,
+            },
+            {
+              label: "GMGN — Smart Money",
+              href: `https://gmgn.ai/sol/token/${MULOCOIN.mint}`,
             },
             {
               label: "Jupiter",
@@ -342,7 +350,7 @@ export default function TokenomicsPage() {
             },
             {
               label: "MuloCoin Dashboard",
-              href: "https://mulocoin.online",
+              href: "https://www.mulocoin.online",
             },
           ].map((link) => (
             <Link

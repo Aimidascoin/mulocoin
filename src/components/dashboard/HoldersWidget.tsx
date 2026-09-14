@@ -4,6 +4,7 @@ import { useHolders } from "@/hooks/useHolders";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataState } from "@/components/ui/DataState";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ExternalIcon } from "@/components/ui/icons";
 import {
   formatCompact,
   formatNumber,
@@ -55,7 +56,15 @@ export function HoldersWidget({ limit = 10 }: { limit?: number }) {
                   <tr key={holder.owner}>
                     <td className="td-dark muted-text">{holder.rank}</td>
                     <td className="td-dark font-mono text-xs">
-                      {shortenAddress(holder.owner)}
+                      <a
+                        href={`https://solscan.io/account/${holder.owner}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-foreground hover:text-gold-strong transition-colors"
+                      >
+                        {shortenAddress(holder.owner)}
+                        <ExternalIcon className="h-3 w-3" />
+                      </a>
                     </td>
                     <td className="td-dark text-right tabular-nums font-medium">
                       {formatCompact(holder.balanceMulo)}
