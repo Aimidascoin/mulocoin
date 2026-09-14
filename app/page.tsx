@@ -18,6 +18,7 @@ import { CommunityWidget } from "@/components/dashboard/CommunityWidget";
 import { HoldersWidget } from "@/components/dashboard/HoldersWidget";
 import { MuvaLaunchCard } from "@/components/muva/MuvaLaunchCard";
 import { RoadmapSection } from "@/components/dashboard/RoadmapSection";
+import { PromoVideoSection } from "@/components/dashboard/PromoVideoSection";
 
 export const metadata: Metadata = {
   title: "Gold in the Digital Age",
@@ -31,6 +32,8 @@ export default function HomePage() {
       <Hero />
       <VerifyStrip />
       <WhyMuloSection />
+
+      <PromoVideoSection />
 
       <PumpfunStats />
 
