@@ -30,6 +30,11 @@ const QUICK_QUESTIONS: {
     label: "Something else",
     text: "Hi MuloCoin team — I have a question about $MULO.",
   },
+  {
+    key: "report",
+    label: "I found a fake MuloCoin",
+    text: "Hi MuloCoin team — I think I found someone impersonating MuloCoin (different contract / domain / handle). Where do I send the details?",
+  },
 ];
 
 function orderedQuestions(pathname: string) {
@@ -37,6 +42,8 @@ function orderedQuestions(pathname: string) {
     ? "buy"
     : pathname.startsWith("/trust-receipt")
     ? "receipt"
+    : pathname.startsWith("/verify")
+    ? "report"
     : pathname.startsWith("/rug-check") || pathname.startsWith("/status")
     ? "verify"
     : null;
