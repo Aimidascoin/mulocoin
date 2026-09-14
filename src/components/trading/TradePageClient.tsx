@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { TradePanel } from "@/components/trading/TradePanel";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
+import { TrustReceiptCard } from "@/components/dashboard/TrustReceiptCard";
 import { TradeHeader } from "@/components/trading/TradeHeader";
 import { MarketContextBar } from "@/components/trading/MarketContextBar";
 import { GmgnIntelPanel } from "@/components/trading/GmgnIntelPanel";
@@ -39,7 +40,8 @@ export function TradePageClient() {
           <GmgnIntelPanel />
           <RecentTradesWidget />
         </div>
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-1 space-y-5">
+          <TrustReceiptCard />
           <TradePanel />
         </div>
       </div>

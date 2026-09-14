@@ -8,6 +8,8 @@ import { WalletButton } from "@/components/wallet/WalletButton";
 import { TokenLogo } from "@/components/ui/TokenLogo";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { FlashValue } from "@/components/ui/FlashValue";
+import { MULOCOIN } from "@/lib/mulocoin";
+import { ExternalIcon } from "@/components/ui/icons";
 
 
 export function Header() {
@@ -65,6 +67,15 @@ export function Header() {
               SOLANA MAINNET
             </Badge>
           </div>
+          <a
+            href={`https://solscan.io/account/${MULOCOIN.creatorWallet}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:inline-flex items-center gap-1 text-[0.65rem] font-semibold muted-text hover:text-gold-strong transition-colors"
+          >
+            Fees
+            <ExternalIcon className="h-3 w-3" />
+          </a>
           <WalletButton />
         </div>
       </div>
