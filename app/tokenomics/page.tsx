@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
 
 export const metadata: Metadata = {
   title: "MuloCoin Tokenomics",
@@ -235,6 +236,15 @@ export default function TokenomicsPage() {
       <section>
         <Eyebrow>Circulating Supply</Eyebrow>
         <SectionTitle>Supply Breakdown</SectionTitle>
+        <p className="mt-3 text-sm muted-text max-w-3xl leading-relaxed">
+          The figures below are read live from the Solana blockchain — supply
+          moves out of the bonding curve as buyers purchase MULO.
+        </p>
+
+        <div className="mt-6">
+          <LiveSupplyPanel />
+        </div>
+
         <div className="mt-6 glass-card p-6 md:p-8 space-y-4 text-sm muted-text leading-relaxed">
           <p>
             At launch, the total supply of{" "}
