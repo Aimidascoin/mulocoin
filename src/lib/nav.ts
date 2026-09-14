@@ -34,6 +34,7 @@ export const RESOURCES_NAV_ITEMS: NavItem[] = [
   { href: "/about", label: "About", icon: InfoIcon },
   { href: "/creator", label: "Creator", icon: CreatorIcon },
   { href: "/launch", label: "Launch", icon: RocketIcon, badge: "Game 2" },
+  { href: "/status", label: "Data Status", icon: AnalyticsIcon },
 ];
 
 export const LEGAL_NAV_ITEMS: NavItem[] = [
