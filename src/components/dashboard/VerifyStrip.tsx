@@ -32,6 +32,14 @@ const MORE_LINKS = [
   },
   { label: "GMGN", href: `https://gmgn.ai/sol/token/${MULOCOIN.mint}` },
   {
+    label: "BubbleMaps",
+    href: `https://bubblemaps.io/solana/token/${MULOCOIN.mint}`,
+  },
+  {
+    label: "Honeypot Check",
+    href: `https://honeypot.is/Solana/${MULOCOIN.mint}`,
+  },
+  {
     label: "GeckoTerminal",
     href: `https://www.geckoterminal.com/solana/pools/${MULO_BONDING_CURVE}`,
   },
