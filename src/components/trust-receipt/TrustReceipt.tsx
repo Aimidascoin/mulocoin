@@ -6,8 +6,11 @@ import { useTrustPack } from "@/hooks/useTrustPack";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { useSupply } from "@/hooks/useSupply";
 import { CheckIcon, ClockIcon } from "@/components/ui/icons";
+import { useToast } from "@/components/ui/toast";
 import { formatCompact, formatNumber, shortenAddress } from "@/lib/formatting";
 import { MULOCOIN } from "@/lib/mulocoin";
+
+const RECEIPT_URL = "https://www.mulocoin.online/trust-receipt";
 
 type RowStatus = "pass" | "pending";
 
@@ -153,6 +156,56 @@ export function TrustReceipt() {
 
   const passed = rows.filter((r) => r.status === "pass").length;
 
+  const { notify } = useToast();
+
+  function receiptText(): string {
+    const lines = [
+      "MULO TRUST RECEIPT — verified on-chain",
+      `Mint: ${MULOCOIN.mint}`,
+      `${passed} / ${rows.length} checks passed`,
+      ...rows.map((r) => `${r.label}: ${r.value}`),
+      `Creator wallet: ${MULOCOIN.creatorWallet}`,
+      `Verify: ${RECEIPT_URL}`,
+    ];
+    return lines.join("\n");
+  }
+
+  async function copyAsText() {
+    const text = receiptText();
+    try {
+      await navigator.clipboard.writeText(text);
+      notify({
+        title: "Copied ✓",
+        message: "Trust receipt copied as text — paste it anywhere.",
+        variant: "success",
+      });
+    } catch {
+      notify({
+        title: "Copy unavailable",
+        message: "Select the receipt text manually to copy it.",
+        variant: "warning",
+      });
+    }
+  }
+
+  const shareText = receiptText();
+  const shareUrlEnc = encodeURIComponent(RECEIPT_URL);
+  const shareTextEnc = encodeURIComponent(shareText);
+  const shareServices = [
+    {
+      label: "WhatsApp",
+      href: `https://wa.me/?text=${shareTextEnc}`,
+    },
+    {
+      label: "Telegram",
+      href: `https://t.me/share/url?url=${shareUrlEnc}&text=${shareTextEnc}`,
+    },
+    {
+      label: "Twitter",
+      href: `https://twitter.com/intent/tweet?text=${shareTextEnc}`,
+    },
+  ];
+
   return (
     <div className="max-w-lg mx-auto">
       {/* Receipt */}
@@ -214,6 +267,36 @@ export function TrustReceipt() {
       <p className="mt-4 text-center text-[0.62rem] muted-text uppercase tracking-widest">
         Screenshot and share — every check links to its on-chain source
       </p>
+
+      <div className="mt-5 glass-card p-4">
+        <p className="text-[0.65rem] font-bold uppercase tracking-widest muted-text mb-3">
+          One-tap share
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {shareServices.map((service) => (
+            <a
+              key={service.label}
+              href={service.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost text-xs px-5 py-2.5"
+            >
+              {service.label}
+            </a>
+          ))}
+          <button
+            type="button"
+            onClick={copyAsText}
+            className="btn btn-outline text-xs px-5 py-2.5"
+          >
+            Copy as text
+          </button>
+        </div>
+        <p className="mt-2.5 text-[0.62rem] muted-text text-center leading-relaxed">
+          Posts the live receipt: checks, wallet addresses and a verify link —
+          with the mint + creator addresses included.
+        </p>
+      </div>
     </div>
   );
 }
