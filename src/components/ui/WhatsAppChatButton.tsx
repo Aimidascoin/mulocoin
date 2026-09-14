@@ -37,7 +37,7 @@ const QUICK_QUESTIONS: {
   },
 ];
 
-function orderedQuestions(pathname: string) {
+function orderedQuestions(pathname: string, preset: string | null) {
   const contextKey = pathname.startsWith("/trade")
     ? "buy"
     : pathname.startsWith("/trust-receipt")
@@ -47,16 +47,34 @@ function orderedQuestions(pathname: string) {
     : pathname.startsWith("/rug-check") || pathname.startsWith("/status")
     ? "verify"
     : null;
-  const rest = QUICK_QUESTIONS.filter((q) => q.key !== contextKey);
-  const lead = QUICK_QUESTIONS.find((q) => q.key === contextKey);
+  const leadKey =
+    preset && QUICK_QUESTIONS.some((q) => q.key === preset) ? preset : contextKey;
+  const rest = QUICK_QUESTIONS.filter((q) => q.key !== leadKey);
+  const lead = QUICK_QUESTIONS.find((q) => q.key === leadKey);
   return lead ? [lead, ...rest] : QUICK_QUESTIONS;
+}
+
+function presetFromSearch(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const p = new URLSearchParams(window.location.search).get("preset");
+    return p && QUICK_QUESTIONS.some((q) => q.key === p) ? p : null;
+  } catch {
+    return null;
+  }
 }
 
 export function WhatsAppChatButton() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
-  const questions = orderedQuestions(pathname);
+  const questions = orderedQuestions(pathname, presetFromSearch());
+
+  useEffect(() => {
+    if (presetFromSearch() == null) return;
+    const t = window.setTimeout(() => setOpen(true), 60);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
