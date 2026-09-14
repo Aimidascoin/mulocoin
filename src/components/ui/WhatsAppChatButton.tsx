@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { SOCIAL_LINKS } from "@/lib/constants";
 
-const QUICK_QUESTIONS = [
+const QUICK_QUESTIONS: {
+  key: string;
+  label: string;
+  text: string;
+}[] = [
   {
     key: "buy",
     label: "How do I buy $MULO?",
@@ -27,9 +32,24 @@ const QUICK_QUESTIONS = [
   },
 ];
 
+function orderedQuestions(pathname: string) {
+  const contextKey = pathname.startsWith("/trade")
+    ? "buy"
+    : pathname.startsWith("/trust-receipt")
+    ? "receipt"
+    : pathname.startsWith("/rug-check") || pathname.startsWith("/status")
+    ? "verify"
+    : null;
+  const rest = QUICK_QUESTIONS.filter((q) => q.key !== contextKey);
+  const lead = QUICK_QUESTIONS.find((q) => q.key === contextKey);
+  return lead ? [lead, ...rest] : QUICK_QUESTIONS;
+}
+
 export function WhatsAppChatButton() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const pathname = usePathname();
+  const questions = orderedQuestions(pathname);
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +94,7 @@ export function WhatsAppChatButton() {
             </div>
           </div>
           <div className="p-2">
-            {QUICK_QUESTIONS.map((q) => (
+            {questions.map((q) => (
               <a
                 key={q.key}
                 href={`https://wa.me/27712836773?text=${encodeURIComponent(q.text)}`}
