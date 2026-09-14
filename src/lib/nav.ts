@@ -1,5 +1,6 @@
 import {
   AnalyticsIcon,
+  ChatIcon,
   ChartIcon,
   CreatorIcon,
   HomeIcon,
@@ -36,6 +37,7 @@ export const RESOURCES_NAV_ITEMS: NavItem[] = [
   { href: "/launch", label: "Launch", icon: RocketIcon, badge: "Game 2" },
   { href: "/status", label: "Data Status", icon: AnalyticsIcon },
   { href: "/trust-receipt", label: "Trust Receipt", icon: ShieldIcon },
+  { href: "/contact", label: "Contact", icon: ChatIcon },
 ];
 
 export const LEGAL_NAV_ITEMS: NavItem[] = [
