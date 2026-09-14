@@ -38,6 +38,7 @@ export const RESOURCES_NAV_ITEMS: NavItem[] = [
   { href: "/status", label: "Data Status", icon: AnalyticsIcon },
   { href: "/trust-receipt", label: "Trust Receipt", icon: ShieldIcon },
   { href: "/contact", label: "Contact", icon: ChatIcon },
+  { href: "/faq", label: "FAQ", icon: InfoIcon },
 ];
 
 export const LEGAL_NAV_ITEMS: NavItem[] = [

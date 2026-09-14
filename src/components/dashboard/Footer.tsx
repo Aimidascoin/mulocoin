@@ -19,6 +19,7 @@ const LEGAL_LINKS = [
   { href: "/risk-disclosure", label: "Risk Disclosure" },
   { href: "/rug-check", label: "Rug Check Guide" },
   { href: "/trust-receipt", label: "Trust Receipt" },
+  { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ] as const;
 

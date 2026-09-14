@@ -1,0 +1,200 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { MULOCOIN } from "@/lib/mulocoin";
+
+export const metadata: Metadata = {
+  title: "Frequently Asked Questions — MuloCoin ($MULO)",
+  description:
+    "Honest answers about MuloCoin: how to buy, the 1% fee and where it goes, the bonding curve, mint & freeze authority, liquidity lock, supply, and wallet safety.",
+};
+
+const FAQ_GROUPS: {
+  title: string;
+  items: { q: string; a: string; href?: string; hrefLabel?: string }[];
+}[] = [
+  {
+    title: "Buying & trading",
+    items: [
+      {
+        q: "How do I buy $MULO?",
+        a: `Connect a Solana wallet on the Trade page and swap SOL for MULO. There is no presale and no team allocation — everyone, including us, buys the same way through the open bonding curve.`,
+        href: "/trade",
+        hrefLabel: "Go to Trade →",
+      },
+      {
+        q: "What price does the site show, and where does it come from?",
+        a: "The price is pulled live from the pump.fun bonding curve (or Jupiter once graduated). You can watch the exact source and latency of every number on the Data Status page.",
+        href: "/status",
+        hrefLabel: "View Data Status →",
+      },
+      {
+        q: "Is there a trading fee?",
+        a: `Yes — ${MULOCOIN.tradingFeePct * 100}% per swap. It is split between the creator ecosystem, the treasury, and a Buyback Fund (40% / 40% / 20%). Buybacks are executed manually as fees accumulate — there is no automatic burn contract, and we don't claim there is.`,
+      },
+    ],
+  },
+  {
+    title: "Trust & verification",
+    items: [
+      {
+        q: "How do I know this isn't a rug?",
+        a: `Run the five checks yourself: mint authority, freeze authority, holder concentration, third-party risk score, and liquidity. Every check on our site links to its live on-chain source. We score 100/100 on RugCheck with zero flagged risks, the mint renounced and freeze unset.`,
+        href: "/rug-check",
+        hrefLabel: "Open the verification guide →",
+      },
+      {
+        q: "Who controls the mint? Can more tokens be created?",
+        a: `No one. ${MULOCOIN.name}'s mint authority is renounced on-chain, so no new tokens can ever be minted. The total supply is fixed at 1,000,000,000. You can verify this directly on Solscan.`,
+        href: `https://solscan.io/token/${MULOCOIN.mint}`,
+        hrefLabel: "Verify on Solscan ↗",
+      },
+      {
+        q: "Can your team freeze my tokens?",
+        a: "No. The freeze authority is unset, so nobody can lock or freeze wallets. Verified on-chain via Solscan.",
+        href: `https://solscan.io/token/${MULOCOIN.mint}`,
+        hrefLabel: "Verify on Solscan ↗",
+      },
+      {
+        q: "What is the trust receipt?",
+        a: "A live, screenshot-ready snapshot of every check — RugCheck score, authorities, holder concentration, creator holdings, curve progress and supply — generated in real time and ready to share.",
+        href: "/trust-receipt",
+        hrefLabel: "Get your receipt →",
+      },
+    ],
+  },
+  {
+    title: "Tokenomics",
+    items: [
+      {
+        q: "What is the total supply and how is it allocated?",
+        a: `Total supply is fixed at ${MULOCOIN.totalSupply.toLocaleString("en-US")} ${MULOCOIN.symbol} (6 decimals, Token-2022). 79.31% flows to the bonding curve for public trading, and 20.69% is the ecosystem pool.`,
+      },
+      {
+        q: "Where did the 20.69% ecosystem pool come from?",
+        a: "It is allocated out of the total fixed supply alongside the curve share. Details are shown on the Tokenomics page with live balances.",
+        href: "/tokenomics",
+        hrefLabel: "View Tokenomics →",
+      },
+      {
+        q: "Are tokens burned?",
+        a: `Currently no automatic burn contract exists. The Buyback Fund (20% of trading fees) buys back tokens manually as fees accumulate and removes them from circulation where the team decides to execute it. We state this plainly rather than claiming a perpetual burn.`,
+      },
+    ],
+  },
+  {
+    title: "Bonding curve & liquidity",
+    items: [
+      {
+        q: "What is the bonding curve?",
+        a: `A pump.fun-style curve that sets the price from real buy/sell supply and demand. The curve starts at zero and gains liquidity as people trade. ${MULOCOIN.graduationTargetSol} SOL of virtual reserves is the graduation target.`,
+      },
+      {
+        q: "Why is curve progress low if people are buying?",
+        a: `Progress is measured against the curve's virtual reserves (${MULOCOIN.graduationTargetSol} SOL target), not just the real SOL deposited. That's why progress percentage can look small even while the price ticks up — it's a feature of the model, not a bug.`,
+        href: "/analytics",
+        hrefLabel: "Check current progress →",
+      },
+      {
+        q: "What happens at graduation?",
+        a: "When the curve hits its target, liquidity is deposited into a Raydium pool and the LP tokens are burned — no one, including the creator, can ever withdraw the pool.",
+        href: "/tokenomics",
+        hrefLabel: "Read the liquidity explainer →",
+      },
+    ],
+  },
+  {
+    title: "Wallet & safety",
+    items: [
+      {
+        q: "Will MULO work in my wallet?",
+        a: "Yes. MULO is a Token-2022 (Token Extensions) token, supported by Phantom and Solflare. If your wallet can't display it, import the token address manually.",
+      },
+      {
+        q: "Does anyone ever ask for my seed phrase?",
+        a: "Never. Not on our site, not on WhatsApp, not on Telegram. Anyone asking for your seed phrase is a scammer pretending to be us. Report and block them.",
+        href: "/contact",
+        hrefLabel: "Report to us →",
+      },
+      {
+        q: "How do I see my holdings?",
+        a: "Connect your wallet — the Portfolio page shows your MULO balance, value and transaction history.",
+        href: "/portfolio",
+        hrefLabel: "Open Portfolio →",
+      },
+    ],
+  },
+];
+
+export default function FaqPage() {
+  return (
+    <div className="space-y-12 md:space-y-16">
+      {/* Hero */}
+      <section className="text-center max-w-3xl mx-auto">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
+          FAQ
+        </p>
+        <h1 className="mt-5 text-4xl md:text-5xl font-black leading-tight text-white">
+          Straight answers
+        </h1>
+        <p className="mt-4 text-sm md:text-base muted-text leading-relaxed max-w-2xl mx-auto">
+          No hype, no vague marketing. If we can&apos;t back a claim, we say so
+          — and we link the on-chain source for everything we do claim.
+        </p>
+      </section>
+
+      {/* Groups */}
+      {FAQ_GROUPS.map((group) => (
+        <section key={group.title}>
+          <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+            {group.title}
+          </p>
+          <div className="mt-4 space-y-3">
+            {group.items.map((item) => (
+              <div key={item.q} className="glass-card p-5">
+                <h3 className="text-sm md:text-base font-bold text-foreground">
+                  {item.q}
+                </h3>
+                <p className="mt-2 text-[0.85rem] muted-text leading-relaxed max-w-4xl">
+                  {item.a}
+                </p>
+                {item.href && (
+                  <Link
+                    href={item.href}
+                    target={item.href.startsWith("http") ? "_blank" : undefined}
+                    rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                    className="mt-3 inline-flex text-xs font-semibold gold-text hover:text-gold-strong transition-colors"
+                  >
+                    {item.hrefLabel ?? item.href}
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {/* Not answered? */}
+      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] px-6 md:px-10 py-10 text-center">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          Not answered?
+        </p>
+        <h3 className="text-2xl md:text-3xl font-black uppercase tracking-wide text-white leading-tight">
+          Ask a real human
+        </h3>
+        <p className="mt-3 text-sm muted-text leading-relaxed max-w-2xl mx-auto">
+          Everything else on this site is verified on the{" "}
+          <Link href="/status" className="gold-text hover:text-gold-strong">
+            Data Status page
+          </Link>
+          . For the rest, we&apos;re one tap away.
+        </p>
+        <Link
+          href="/contact"
+          className="mt-6 inline-flex items-center justify-center rounded-full bg-[#25D366] px-10 py-3.5 text-sm font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+        >
+          CONTACT US
+        </Link>
+      </section>
+    </div>
+  );
+}
