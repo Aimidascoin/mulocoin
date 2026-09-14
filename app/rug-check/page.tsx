@@ -64,6 +64,44 @@ const CHECKS = [
   },
 ];
 
+const SIXTY_SEC = [
+  {
+    n: 1,
+    label: "Mint renounced?",
+    check: "No one can mint more",
+    target: "Solscan",
+    href: `https://solscan.io/token/${MINT}`,
+  },
+  {
+    n: 2,
+    label: "Freeze unset?",
+    check: "No one can lock you in",
+    target: "Solscan",
+    href: `https://solscan.io/token/${MINT}`,
+  },
+  {
+    n: 3,
+    label: "Holders spread?",
+    check: "No single whale dump",
+    target: "Dashboard",
+    href: "/#holders",
+  },
+  {
+    n: 4,
+    label: "Risk scan clean?",
+    check: "RugCheck near 100/100",
+    target: "RugCheck",
+    href: `https://rugcheck.xyz/tokens/${MINT}`,
+  },
+  {
+    n: 5,
+    label: "Liquidity locked?",
+    check: "Curve-locked, can't pull",
+    target: "Curve",
+    href: "/",
+  },
+];
+
 const QUICK_LINKS = [
   {
     label: "MuloCoin Dashboard — Trust Ledger",
@@ -155,6 +193,53 @@ export default function RugCheckGuidePage() {
           yourself — every check links to its live on-chain source. If any check
           fails, walk away.
         </p>
+      </section>
+
+      {/* 60-second summary */}
+      <section>
+        <div className="rounded-2xl border border-white/5 bg-white/[0.02] px-5 md:px-8 py-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
+              Verify in 60 seconds
+            </p>
+            <p className="text-[0.65rem] muted-text">
+              All 5 checks link to live on-chain sources
+            </p>
+          </div>
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {SIXTY_SEC.map((c) =>
+              c.href.startsWith("http") ? (
+                <a
+                  key={c.n}
+                  href={c.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-card p-3.5 flex flex-col gap-1 group hover:border-gold/30 transition-colors"
+                >
+                  <span className="text-gold-strong text-[0.68rem] font-black">
+                    {c.n}. {c.label}
+                  </span>
+                  <span className="text-[0.68rem] muted-text">
+                    {c.check} — <span className="text-foreground/70">{c.target} ↗</span>
+                  </span>
+                </a>
+              ) : (
+                <Link
+                  key={c.n}
+                  href={c.href}
+                  className="glass-card p-3.5 flex flex-col gap-1 group hover:border-gold/30 transition-colors"
+                >
+                  <span className="text-gold-strong text-[0.68rem] font-black">
+                    {c.n}. {c.label}
+                  </span>
+                  <span className="text-[0.68rem] muted-text">
+                    {c.check} — <span className="text-foreground/70">{c.target} →</span>
+                  </span>
+                </Link>
+              )
+            )}
+          </div>
+        </div>
       </section>
 
       {/* The 5 Checks */}

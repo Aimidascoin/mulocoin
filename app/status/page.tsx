@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { formatNumber, shortenAddress } from "@/lib/formatting";
+import { WhatsAppIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = {
   title: "Data Status — Every Number on This Dashboard, Explained",
@@ -374,6 +375,31 @@ export default async function StatusPage() {
             </a>
           ))}
         </div>
+      </section>
+
+      {/* Ask us */}
+      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] px-6 md:px-10 py-10 text-center">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
+          See a red status?
+        </p>
+        <h3 className="text-2xl md:text-3xl font-black uppercase tracking-wide text-white leading-tight">
+          Ask us directly on WhatsApp
+        </h3>
+        <p className="mt-3 text-sm muted-text leading-relaxed max-w-2xl mx-auto">
+          Spotted a discrepancy between two sources? A real human on the MuloCoin
+          team will investigate and link the on-chain proof.
+        </p>
+        <a
+          href={`https://wa.me/27712836773?text=${encodeURIComponent(
+            "Hi MuloCoin team — the /status page shows something I want to double-check. Can you point me to the on-chain proof?"
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-6 inline-flex items-center gap-3 rounded-full bg-[#25D366] px-10 py-3.5 text-sm font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+        >
+          <WhatsAppIcon className="h-5 w-5" />
+          ASK US ON WHATSAPP
+        </a>
       </section>
     </div>
   );
