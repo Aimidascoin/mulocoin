@@ -31,8 +31,23 @@ const ROADMAP: { status: Status; title: string; text: string }[] = [
   },
   {
     status: "completed",
+    title: "Trust receipts",
+    text: "One-tap, screenshot-ready proof of every on-chain check — mint authority, freeze authority, holder spread, RugCheck risk and third-party scan — each linking back to its live source.",
+  },
+  {
+    status: "completed",
+    title: "Verify Official page",
+    text: "Anti-impersonation page: the one official mint, official channels, common scam patterns, and a report route — published on every page sidebar and footer.",
+  },
+  {
+    status: "completed",
     title: "GMGN chart + smart-money radar",
     text: "Professional charting plus whale, KOL and smart-wallet signals via the GMGN API.",
+  },
+  {
+    status: "completed",
+    title: "Game 2 DBC launcher",
+    text: "Launch your own community token on Meteora's Dynamic Bonding Curve — anti-sniper fees, automatic DAMM v2 migration at a fixed SOL threshold, and a permanent LP lock.",
   },
   {
     status: "completed",
@@ -40,14 +55,24 @@ const ROADMAP: { status: Status; title: string; text: string }[] = [
     text: "Buy and sell MULO on the bonding curve directly from Phantom and other Solana wallets with live slippage control.",
   },
   {
+    status: "completed",
+    title: "WhatsApp support",
+    text: "Direct access to the MuloCoin team via WhatsApp with one-tap quick questions — buy, verify, receipt help, launch alerts, impersonation reports.",
+  },
+  {
+    status: "completed",
+    title: "Open Graph cards",
+    text: "Dynamic OG/Twitter cards for every page, plus the trust receipt card — shared links render the brand, not a blank box.",
+  },
+  {
     status: "in_progress",
     title: "Curve graduation",
-    text: "The bonding curve is filling toward its 85 SOL target. On graduation, liquidity migrates to a Raydium AMM pool with the LP burned.",
+    text: "The bonding curve is filling toward its 85 SOL target. On graduation, liquidity migrates to a Meteora DAMM v2 pool with permanent LP lock.",
   },
   {
     status: "planned",
     title: "Post-graduation listings",
-    text: "Exchange and aggregator integrations are planned once the curve graduates.",
+    text: "CMC and CoinGecko listing applications are queued; approval requires an active DAMM v2 pool post-migration.",
   },
   {
     status: "planned",

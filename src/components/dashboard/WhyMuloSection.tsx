@@ -24,7 +24,7 @@ const PILLARS = [
   {
     icon: VaultIcon,
     title: "Buyback vault",
-    text: "20% of the 1% trading fee is collected in a vault that automatically buys back and burns MULO every 0.1 SOL, progressively reducing the available supply.",
+    text: "20% of the 1% trading fee is collected in a buyback vault. The team converts it into buybacks as fees accumulate, progressively reducing the circulating supply — tracked openly, with no automatic burn contract.",
   },
 ];
 

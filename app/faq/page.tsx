@@ -38,7 +38,7 @@ const FAQ_GROUPS: {
     items: [
       {
         q: "How do I know this isn't a rug?",
-        a: `Run the five checks yourself: mint authority, freeze authority, holder concentration, third-party risk score, and liquidity. Every check on our site links to its live on-chain source. We score 100/100 on RugCheck with zero flagged risks, the mint renounced and freeze unset.`,
+        a: `Run the five checks yourself: mint authority, freeze authority, holder concentration, third-party risk score, and liquidity. Every check on our site links to its live on-chain source. RugCheck shows our live risk score on the dashboard — currently 100/100 with zero flagged risks, the mint renounced and freeze unset.`,
         href: "/rug-check",
         hrefLabel: "Open the verification guide →",
       },
