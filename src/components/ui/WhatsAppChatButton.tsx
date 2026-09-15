@@ -26,6 +26,11 @@ const QUICK_QUESTIONS: {
     text: "Hi MuloCoin team — I need help reading one of the checks on my trust receipt.",
   },
   {
+    key: "notify",
+    label: "Notify me when $MULO graduates",
+    text: "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to DAMM v2.",
+  },
+  {
     key: "other",
     label: "Something else",
     text: "Hi MuloCoin team — I have a question about $MULO.",

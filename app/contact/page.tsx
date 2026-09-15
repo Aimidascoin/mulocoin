@@ -29,6 +29,10 @@ const WHATSAPP_PRESETS = [
     label: "Something else",
     text: "Hi MuloCoin team — I have a question about $MULO.",
   },
+  {
+    label: "Notify me when $MULO graduates",
+    text: "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to DAMM v2.",
+  },
 ];
 
 const FAQS = [

@@ -1,0 +1,98 @@
+"use client";
+
+import { MULOCOIN } from "@/lib/mulocoin";
+import { SOCIAL_LINKS } from "@/lib/constants";
+import { useBondingCurve } from "@/hooks/useBondingCurve";
+import { formatNumber, formatSolShort } from "@/lib/formatting";
+import { WhatsAppIcon } from "@/components/ui/icons";
+
+const NOTIFY_TEXT =
+  "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to DAMM v2.";
+
+export function GraduationAlertCard() {
+  const { data: curve } = useBondingCurve();
+  const ready = curve.status === "ready";
+  const pct = curve.progressPct ?? 0;
+  const current = curve.currentSol ?? null;
+  const target = curve.targetSol;
+  const href = `${SOCIAL_LINKS.whatsapp || "https://wa.me/27712836773"}?text=${encodeURIComponent(
+    NOTIFY_TEXT
+  )}`;
+
+  return (
+    <section className="rounded-2xl border border-emerald-500/20 bg-[#08080a] p-6 md:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-emerald-400">
+            Launch alert
+          </p>
+          <h2 className="mt-1.5 text-lg md:text-xl font-black uppercase tracking-wide text-white leading-tight">
+            Get notified when $MULO graduates
+          </h2>
+          <p className="mt-1.5 text-xs muted-text leading-relaxed max-w-md">
+            One tap lands you in our private launch-alert list. When the curve
+            hits its target and liquidity migrates, you&apos;ll know first —
+            no spamming, and you can reply STOP anytime.
+          </p>
+        </div>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+        >
+          <WhatsAppIcon className="h-4 w-4" />
+          WHATSAPP ALERT
+        </a>
+      </div>
+
+      <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3">
+          <p className="text-lg md:text-xl font-black tabular-nums text-emerald-400">
+            {ready ? `${formatNumber(pct, 1)}%` : "--"}
+          </p>
+          <p className="mt-0.5 text-[0.6rem] uppercase tracking-widest muted-text">
+            Curve filled
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3">
+          <p className="text-lg md:text-xl font-black tabular-nums text-white">
+            {ready && current !== null ? formatSolShort(current) : "--"}
+          </p>
+          <p className="mt-0.5 text-[0.6rem] uppercase tracking-widest muted-text">
+            SOL on curve
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3">
+          <p className="text-lg md:text-xl font-black tabular-nums text-white">
+            {formatSolShort(target)}
+          </p>
+          <p className="mt-0.5 text-[0.6rem] uppercase tracking-widest muted-text">
+            Target
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/5">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
+          style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+        />
+      </div>
+      <p className="mt-1.5 text-[0.65rem] muted-text">
+        {pct >= 100
+          ? "Graduated — liquidity has migrated to a DAMM v2 pool."
+          : `${formatNumber(pct, 1)}% of the ${formatNumber(target, 1)} SOL graduation target${
+              ready ? " filled" : " (live data)"
+            }. At graduation the curve migrates to a Meteora DAMM v2 pool with permanent LP lock.`}
+      </p>
+
+      <p className="mt-4 text-[0.62rem] muted-text leading-relaxed">
+        The list is owned and read by the MuloCoin team only. We will never ask
+        for your seed phrase, and the only thing we send is launch progress —
+        {MULOCOIN.symbol} verifies everything on-chain at{" "}
+        <span className="text-emerald-400">/verify</span>.
+      </p>
+    </section>
+  );
+}

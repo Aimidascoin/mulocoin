@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { TradePanel } from "@/components/trading/TradePanel";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { TrustReceiptCard } from "@/components/dashboard/TrustReceiptCard";
+import { GraduationAlertCard } from "@/components/dashboard/GraduationAlertCard";
 import { TradeHeader } from "@/components/trading/TradeHeader";
 import { MarketContextBar } from "@/components/trading/MarketContextBar";
 import { GmgnIntelPanel } from "@/components/trading/GmgnIntelPanel";
@@ -43,6 +44,7 @@ export function TradePageClient() {
         <div className="lg:col-span-1 space-y-5">
           <TrustReceiptCard />
           <TradePanel />
+          <GraduationAlertCard />
         </div>
       </div>
     </div>
