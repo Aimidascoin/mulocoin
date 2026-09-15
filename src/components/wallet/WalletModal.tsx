@@ -32,6 +32,12 @@ const KNOWN_WALLETS: Array<{
     tagline: "Native Solana wallet, staking and NFT views",
   },
   {
+    name: "Jupiter",
+    url: "https://jup.ag/",
+    chains: "Solana",
+    tagline: "Jupiter Wallet Extension — self-custodial, secure, with swap built in",
+  },
+  {
     name: "MetaMask",
     url: "https://metamask.io/",
     chains: "20+ EVM chains · Bitcoin · Solana · TRON",
