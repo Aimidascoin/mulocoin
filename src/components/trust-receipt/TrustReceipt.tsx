@@ -11,6 +11,7 @@ import { formatCompact, formatNumber, shortenAddress } from "@/lib/formatting";
 import { MULOCOIN } from "@/lib/mulocoin";
 
 const RECEIPT_URL = "https://www.mulocoin.online/trust-receipt";
+const MANIFEST_URL = "https://www.mulocoin.online/api/mulocoin/manifest";
 
 type RowStatus = "pass" | "pending";
 
@@ -188,6 +189,34 @@ export function TrustReceipt() {
     }
   }
 
+  async function downloadManifest() {
+    try {
+      const res = await fetch(MANIFEST_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as { generatedAt?: string };
+      const blob = new Blob([JSON.stringify(json, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mulo-trust-manifest.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      notify({
+        title: "Manifest downloaded ✓",
+        message: "Machine-readable evidence manifest saved — every check links to its source.",
+        variant: "success",
+      });
+    } catch {
+      notify({
+        title: "Download failed",
+        message: "Could not reach the manifest endpoint — try again shortly.",
+        variant: "warning",
+      });
+    }
+  }
+
   const shareText = receiptText();
   const shareUrlEnc = encodeURIComponent(RECEIPT_URL);
   const shareTextEnc = encodeURIComponent(shareText);
@@ -291,10 +320,37 @@ export function TrustReceipt() {
           >
             Copy as text
           </button>
+          <button
+            type="button"
+            onClick={downloadManifest}
+            className="btn btn-outline text-xs px-5 py-2.5"
+          >
+            Download JSON manifest
+          </button>
         </div>
         <p className="mt-2.5 text-[0.62rem] muted-text text-center leading-relaxed">
           Posts the live receipt: checks, wallet addresses and a verify link —
           with the mint + creator addresses included.
+        </p>
+        <p className="mt-1 text-[0.62rem] muted-text text-center leading-relaxed">
+          Machine-readable JSON also at{" "}
+          <a
+            href={MANIFEST_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-gold-strong hover:underline"
+          >
+            /api/mulocoin/manifest
+          </a>{" "}
+          — every check as structured evidence with its on-chain source.{" "}
+          <a
+            href="https://www.mulocoin.online/manifest.schema.json"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-gold-strong hover:underline"
+          >
+            JSON Schema
+          </a>
         </p>
       </div>
     </div>
