@@ -2,6 +2,7 @@
 
 import { MULOCOIN } from "@/lib/mulocoin";
 import { SOCIAL_LINKS } from "@/lib/constants";
+import Link from "next/link";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { formatNumber, formatSolShort } from "@/lib/formatting";
 import { WhatsAppIcon } from "@/components/ui/icons";
@@ -15,6 +16,7 @@ export function GraduationAlertCard() {
   const pct = curve.progressPct ?? 0;
   const current = curve.currentSol ?? null;
   const target = curve.targetSol;
+  const graduated = ready && pct >= 100;
   const href = `${SOCIAL_LINKS.whatsapp || "https://wa.me/27712836773"}?text=${encodeURIComponent(
     NOTIFY_TEXT
   )}`;
@@ -24,26 +26,35 @@ export function GraduationAlertCard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-emerald-400">
-            Launch alert
+            {graduated ? "Graduation" : "Launch alert"}
           </p>
           <h2 className="mt-1.5 text-lg md:text-xl font-black uppercase tracking-wide text-white leading-tight">
-            Get notified when $MULO graduates
+            {graduated ? "$MULO has graduated" : "Get notified when $MULO graduates"}
           </h2>
           <p className="mt-1.5 text-xs muted-text leading-relaxed max-w-md">
-            One tap lands you in our private launch-alert list. When the curve
-            hits its target and liquidity migrates, you&apos;ll know first —
-            no spamming, and you can reply STOP anytime.
+            {graduated
+              ? "The bonding curve has filled. Liquidity has migrated to a Meteora DAMM v2 pool — trading continues on the trade page with live aggregator prices."
+              : "One tap lands you in our private launch-alert list. When the curve hits its target and liquidity migrates, you&apos;ll know first — no spamming, and you can reply STOP anytime."}
           </p>
         </div>
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
-        >
-          <WhatsAppIcon className="h-4 w-4" />
-          WHATSAPP ALERT
-        </a>
+        {graduated ? (
+          <Link
+            href="/trade"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+          >
+            TRADE $MULO
+          </Link>
+        ) : (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            WHATSAPP ALERT
+          </a>
+        )}
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-3 text-center">
