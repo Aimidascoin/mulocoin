@@ -96,7 +96,7 @@ const FAQ_GROUPS: {
       },
       {
         q: "What happens at graduation?",
-        a: "When the curve hits its target, liquidity is deposited into a Raydium pool and the LP tokens are burned — no one, including the creator, can ever withdraw the pool.",
+        a: "When the curve hits its target, liquidity is deposited into a PumpSwap pool and the LP tokens are burned — no one, including the creator, can ever withdraw the pool.",
         href: "/tokenomics",
         hrefLabel: "Read the liquidity explainer →",
       },

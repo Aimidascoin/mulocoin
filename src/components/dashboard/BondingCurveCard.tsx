@@ -184,7 +184,7 @@ export function BondingCurveCard() {
               ),
               title: "Graduation at 85 SOL",
               body:
-                "When the curve reaches 85 SOL, it 'graduates': the remaining curve tokens are deposited into a Raydium AMM liquidity pool alongside the launch reserve.",
+                "When the curve reaches 85 SOL, it 'graduates': the remaining curve tokens are deposited into a PumpSwap AMM pool alongside the launch reserve.",
             },
             {
               icon: (
@@ -218,7 +218,7 @@ export function BondingCurveCard() {
             </div>
           ))}
           <p className="text-xs muted-text pt-2 border-t border-white/5 mt-2">
-            Trades move to the Raydium pool after graduation. The exact timing is
+            Trades move to the PumpSwap pool after graduation. The exact timing is
             public on-chain state that this dashboard tracks live.
           </p>
         </div>

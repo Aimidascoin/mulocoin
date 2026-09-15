@@ -8,7 +8,7 @@ Send the moment the curve passes 85 SOL (NOT before — verify the live status p
 
 > 🪙 $MULO GRADUATED
 >
-> The bonding curve just hit 85 SOL and liquidity is migrating to Meteora DAMM v2.
+> The bonding curve just hit 85 SOL and liquidity is migrating to PumpSwap.
 >
 > 🔍 Verify on-chain: https://www.mulocoin.online/status
 > 💱 Trade now: https://www.mulocoin.online/trade
@@ -17,23 +17,36 @@ Send the moment the curve passes 85 SOL (NOT before — verify the live status p
 > This is the alert you asked for. Everything stays verifiable on the dashboard.
 > Reply STOP anytime.
 
+## 1b. First 24h — the post-graduation handoff (don't skip)
+
+Most graduated pools die in the first 24h: thin liquidity, momentum fades, and one big
+sell punches through. Handle the anticlimax *before* it happens:
+
+- Send the follow-up (below) **only after the pool is live** — verify it, don't guess.
+- Point the community at **live verifiable numbers**, not hype: pool liquidity + top-10
+  holder concentration on /status, price on /trade.
+- Set the expectation in channel copy: liquidity stays non-withdrawable (LP burned at
+  graduation). Thin early liquidity normal; it thickens as volume returns.
+- Watch the first 24h: if volume is real, spread the number. If it's flat, don't chase it
+  with fake hype — credibility outlives any single day.
+
 ## 2. Follow-up (2–4 hours after migration, only if pool is live)
 
-> The DAMM v2 pool is live. CMC + CoinGecko applications are submitted.
+> The PumpSwap pool is live. CMC + CoinGecko applications are submitted.
 > Early holders who want the next update can reply HERE (you're already on the list).
 > If this isn't you, ignore.
 
 ## 3. Channel-shortened variants
 
 **Telegram announcement:**
-> 🪙 $MULO graduated — curve at 85 SOL, migrating to a Meteora DAMM v2 pool with permanent LP lock.
+> 🪙 $MULO graduated — curve at 85 SOL, migrating to PumpSwap with permanent LP lock.
 > Live data: /status · Trade: /trade · Offical sources only: /verify
 
 **Discord announcement:**
 > 🎉 The bonding curve hit its 85 SOL target. Liquidity is migrating. Trust receipt + live statuses in #verify.
 
 **WhatsApp status:**
-> $MULO just graduated. 85 SOL. DAMM v2 migration in progress. Live: mulocoin.online
+> $MULO just graduated. 85 SOL. PumpSwap migration in progress. Live: mulocoin.online
 
 ## 4. DM reply script (team copy-paste)
 

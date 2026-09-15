@@ -8,7 +8,7 @@ import { formatNumber, formatSolShort } from "@/lib/formatting";
 import { WhatsAppIcon } from "@/components/ui/icons";
 
 const NOTIFY_TEXT =
-  "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to DAMM v2.";
+  "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to a public pool.";
 
 export function GraduationAlertCard() {
   const { data: curve } = useBondingCurve();
@@ -33,7 +33,7 @@ export function GraduationAlertCard() {
           </h2>
           <p className="mt-1.5 text-xs muted-text leading-relaxed max-w-md">
             {graduated
-              ? "The bonding curve has filled. Liquidity has migrated to a Meteora DAMM v2 pool — trading continues on the trade page with live aggregator prices."
+              ? "The bonding curve has filled. Liquidity has migrated to a public AMM pool — trading continues on the trade page with live aggregator prices."
               : "One tap lands you in our private launch-alert list. When the curve hits its target and liquidity migrates, you&apos;ll know first — no spamming, and you can reply STOP anytime."}
           </p>
         </div>
@@ -92,10 +92,10 @@ export function GraduationAlertCard() {
       </div>
       <p className="mt-1.5 text-[0.65rem] muted-text">
         {pct >= 100
-          ? "Graduated — liquidity has migrated to a DAMM v2 pool."
+          ? "Graduated — liquidity has migrated to a public AMM pool."
           : `${formatNumber(pct, 1)}% of the ${formatNumber(target, 1)} SOL graduation target${
               ready ? " filled" : " (live data)"
-            }. At graduation the curve migrates to a Meteora DAMM v2 pool with permanent LP lock.`}
+            }. At graduation the curve migrates to a public PumpSwap AMM pool with permanent LP lock.`}
       </p>
 
       <p className="mt-4 text-[0.62rem] muted-text leading-relaxed">

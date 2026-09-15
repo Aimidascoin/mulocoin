@@ -67,12 +67,12 @@ const ROADMAP: { status: Status; title: string; text: string }[] = [
   {
     status: "in_progress",
     title: "Curve graduation",
-    text: "The bonding curve is filling toward its 85 SOL target. On graduation, liquidity migrates to a Meteora DAMM v2 pool with permanent LP lock.",
+    text: "The bonding curve is filling toward its 85 SOL target. On graduation, liquidity migrates to a PumpSwap pool with permanent LP lock.",
   },
   {
     status: "planned",
     title: "Post-graduation listings",
-    text: "CMC and CoinGecko listing applications are queued; approval requires an active DAMM v2 pool post-migration.",
+    text: "CMC and CoinGecko listing applications are queued; approval requires an active DEX pool post-migration.",
   },
   {
     status: "planned",

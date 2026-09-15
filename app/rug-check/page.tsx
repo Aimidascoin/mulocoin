@@ -56,7 +56,7 @@ const CHECKS = [
     step: 5,
     title: "Is the liquidity locked?",
     why: "If liquidity can be withdrawn, the creator can pull the pool and leave holders with worthless tokens. Locked/burned liquidity means the pool is permanent.",
-    how: "For MULO, the bonding curve holds all liquidity until graduation (85 SOL), then auto-deposits into a Raydium pool and burns the LP tokens. No one — including the creator — can withdraw it.",
+    how: "For MULO, the bonding curve holds all liquidity until graduation (85 SOL), then auto-deposits into a PumpSwap pool and burns the LP tokens. No one — including the creator — can withdraw it.",
     liveLink: "/",
     liveLabel: "View Bonding Curve Progress",
     explorerLink: `https://rugcheck.xyz/tokens/${MINT}`,

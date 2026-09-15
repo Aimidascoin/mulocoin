@@ -32,7 +32,7 @@ const ALLOCATION = [
     amount: "793,100,000",
     color: "bg-gold",
     description:
-      "Available for public purchase on the pump.fun bonding curve. As buyers purchase MULO with SOL, tokens move from the curve to holders. When the curve reaches 85 SOL, it graduates to a Raydium AMM pool.",
+      "Available for public purchase on the pump.fun bonding curve. As buyers purchase MULO with SOL, tokens move from the curve to holders. When the curve reaches 85 SOL, it graduates to a PumpSwap AMM pool.",
   },
   {
     label: "Launch Reserve",
@@ -40,7 +40,7 @@ const ALLOCATION = [
     amount: "206,900,000",
     color: "bg-sky-400",
     description:
-      "Held by the pump.fun protocol as the launch reserve. These tokens are allocated to the liquidity pool at graduation (Raydium migration) and are not available for purchase on the bonding curve.",
+      "Held by the pump.fun protocol as the launch reserve. These tokens are allocated to the liquidity pool at graduation (PumpSwap migration) and are not available for purchase on the bonding curve.",
   },
 ];
 
@@ -172,7 +172,7 @@ export default function TokenomicsPage() {
             When the bonding curve pool reaches{" "}
             <span className="text-gold-strong font-semibold">85 SOL</span>, the
             curve &quot;graduates&quot; — all remaining curve tokens plus the
-            launch reserve are deposited into a Raydium AMM liquidity pool. The
+            launch reserve are deposited into a PumpSwap AMM liquidity pool. The
             LP tokens are burned, making the liquidity permanent and
             non-withdrawable.
           </p>
@@ -267,7 +267,7 @@ export default function TokenomicsPage() {
               <span className="text-sky-400 mt-0.5">●</span>
               <span>
                 <span className="text-foreground font-semibold">Launch reserve tokens</span>{" "}
-                enter circulation at graduation when deposited into the Raydium
+                enter circulation at graduation when deposited into the PumpSwap
                 AMM pool.
               </span>
             </li>
@@ -307,7 +307,7 @@ export default function TokenomicsPage() {
             <li className="flex gap-3">
               <span className="text-sky-400 mt-0.5">●</span>
               <span>
-                Launch reserve — released to the Raydium pool at graduation.
+                Launch reserve — released to the PumpSwap pool at graduation.
               </span>
             </li>
             <li className="flex gap-3">

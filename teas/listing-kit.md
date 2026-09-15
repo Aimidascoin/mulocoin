@@ -28,7 +28,7 @@ Prepared: September 15, 2026
 
 ## Caveat (read first)
 
-CMC and CoinGecko typically require the token to be on an **active DEX pool** (post-migration, e.g. Meteora DAMM v2), not only a bonding-curve pool. Submit now, but expect approval to wait for migration day.
+CMC and CoinGecko typically require the token to be on an **active DEX pool** (post-migration, e.g. PumpSwap), not only a bonding-curve pool. Submit now, but expect approval to wait for migration day.
 
 ## Anti-impersonation notes
 

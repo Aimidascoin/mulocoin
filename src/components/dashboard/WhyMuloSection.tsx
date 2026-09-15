@@ -19,7 +19,7 @@ const PILLARS = [
   {
     icon: RocketIcon,
     title: "Graduation",
-    text: "At 85 SOL the curve graduates: remaining tokens are deposited into a Raydium AMM pool and the liquidity is burned — permanent on-chain liquidity, no rug switch.",
+    text: "At 85 SOL the curve graduates: remaining tokens are deposited into a PumpSwap AMM pool and the liquidity is burned — permanent on-chain liquidity, no rug switch.",
   },
   {
     icon: VaultIcon,
