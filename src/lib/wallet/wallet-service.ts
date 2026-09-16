@@ -52,19 +52,22 @@ type OptionalSigners = {
 
 export function detectWallets(
   wallets: DetectedWalletLike[],
-  capabilities: Pick<WalletCapabilities, "signMessage" | "signTransaction">
+  capabilities: Pick<WalletCapabilities, "signMessage" | "signTransaction">,
+  isMobile = false
 ): WalletOption[] {
   return wallets
     .map(({ adapter, readyState }) => {
       const optional = adapter as OptionalSigners;
+      const usable =
+        readyState === "Installed" || (readyState === "Loadable" && isMobile);
       return {
         name: adapter.name,
         icon: adapter.icon || null,
         url: adapter.url,
         readyState,
-        available: readyState === "Installed" || readyState === "Loadable",
+        available: usable,
         capabilities: {
-          address: readyState === "Installed" || readyState === "Loadable",
+          address: usable,
           signMessage:
             capabilities.signMessage && optional.signMessage != null,
           signTransaction:
@@ -89,6 +92,94 @@ export function getWalletCapabilities(
   return {
     signMessage: Boolean(adapter && adapter.signMessage != null),
     signTransaction: Boolean(adapter && adapter.signTransaction != null),
+  };
+}
+
+/** Picks the wallet the app should auto-connect to, or null to show the modal. */
+export function pickAutoConnectOption(
+  options: WalletOption[],
+  isMobile: boolean
+): WalletOption | null {
+  const installed = options.filter(
+    (option) => option.readyState === "Installed"
+  );
+  if (installed.length > 0) return installed[0];
+  if (isMobile) {
+    const loadable = options.filter(
+      (option) => option.readyState === "Loadable"
+    );
+    if (loadable.length > 0) return loadable[0];
+  }
+  return null;
+}
+
+export interface HandoffListenerTarget {
+  addEventListener(type: string, handler: () => void): unknown;
+  removeEventListener(type: string, handler: () => void): unknown;
+}
+
+export interface HandoffDocument extends HandoffListenerTarget {
+  visibilityState: string;
+}
+
+export interface HandoffGuard {
+  departed: Promise<boolean>;
+  left: boolean;
+  dispose(): void;
+}
+
+/**
+ * Watches for the page losing foreground focus — the signal that a mobile
+ * wallet app opened. `departed` resolves true when the user was handed off to
+ * the wallet, false when the timeout elapses without the app opening.
+ */
+export function createHandoffGuard(
+  win: HandoffListenerTarget | null,
+  doc: HandoffDocument | null,
+  timeoutMs: number
+): HandoffGuard {
+  let done = false;
+  let left = false;
+  const box: { timer: ReturnType<typeof setTimeout> | null } = { timer: null };
+  let resolveDeparted: (leftToWallet: boolean) => void = () => {};
+  const departed = new Promise<boolean>((resolve) => {
+    resolveDeparted = resolve;
+  });
+
+  const onBlur = () => finish(true);
+  const onPageHide = () => finish(true);
+  const onVisibility = () => {
+    if (doc?.visibilityState === "hidden") finish(true);
+  };
+
+  const cleanup = () => {
+    win?.removeEventListener("blur", onBlur);
+    win?.removeEventListener("pagehide", onPageHide);
+    doc?.removeEventListener("visibilitychange", onVisibility);
+    if (box.timer) clearTimeout(box.timer);
+  };
+
+  function finish(leftToWallet: boolean) {
+    if (done) return;
+    done = true;
+    if (leftToWallet) left = true;
+    cleanup();
+    resolveDeparted(leftToWallet);
+  }
+
+  win?.addEventListener("blur", onBlur);
+  win?.addEventListener("pagehide", onPageHide);
+  doc?.addEventListener("visibilitychange", onVisibility);
+  box.timer = setTimeout(() => finish(false), timeoutMs);
+
+  return {
+    departed,
+    get left() {
+      return left;
+    },
+    dispose() {
+      finish(false);
+    },
   };
 }
 

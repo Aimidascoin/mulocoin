@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import {
   buildExplorerUrl,
+  createHandoffGuard,
   detectWallets,
   getFriendlyError,
   getWalletCapabilities,
+  pickAutoConnectOption,
 } from "@/lib/wallet/wallet-service";
 
 function fakeWallet(name: string, readyState: WalletReadyState, opts: { signMessage?: boolean; signTransaction?: boolean } = {}) {
@@ -49,10 +51,132 @@ describe("detectWallets", () => {
     expect(options[0].capabilities.signTransaction).toBe(false);
   });
 
-  it("keeps loadable wallets available", () => {
+  it("keeps loadable wallets available on mobile (deeplink connect)", () => {
     const wallets = [fakeWallet("Mobile", WalletReadyState.Loadable)];
-    const options = detectWallets(wallets, { signMessage: false, signTransaction: false });
+    const options = detectWallets(wallets, { signMessage: false, signTransaction: false }, true);
     expect(options[0].available).toBe(true);
+  });
+
+  it("does not offer a loadable wallet on desktop (would only open an install prompt)", () => {
+    const wallets = [fakeWallet("Mobile", WalletReadyState.Loadable)];
+    const options = detectWallets(wallets, { signMessage: false, signTransaction: false }, false);
+    expect(options[0].available).toBe(false);
+  });
+});
+
+describe("pickAutoConnectOption", () => {
+  it("picks the top-ranked installed wallet before any loadable mobile wallet", () => {
+    const options = detectWallets(
+      [
+        fakeWallet("Phantom", WalletReadyState.Installed),
+        fakeWallet("Solflare", WalletReadyState.Loadable),
+      ],
+      { signMessage: true, signTransaction: true }
+    );
+    expect(pickAutoConnectOption(options, true)?.name).toBe("Phantom");
+    expect(pickAutoConnectOption(options, false)?.name).toBe("Phantom");
+  });
+
+  it("auto-connects a loadable wallet on mobile (e.g. Solflare app installed)", () => {
+    const options = detectWallets(
+      [
+        fakeWallet("Phantom", WalletReadyState.NotDetected),
+        fakeWallet("Solflare", WalletReadyState.Loadable),
+      ],
+      { signMessage: true, signTransaction: true }
+    );
+    expect(pickAutoConnectOption(options, true)?.name).toBe("Solflare");
+  });
+
+  it("does not auto-launch a loadable wallet on desktop (no deeplink without a wallet app)", () => {
+    const options = detectWallets(
+      [fakeWallet("Solflare", WalletReadyState.Loadable)],
+      { signMessage: true, signTransaction: true }
+    );
+    expect(pickAutoConnectOption(options, false)).toBeNull();
+  });
+
+  it("returns null when nothing is installed or loadable on mobile", () => {
+    const options = detectWallets(
+      [
+        fakeWallet("Phantom", WalletReadyState.NotDetected),
+        fakeWallet("Solflare", WalletReadyState.NotDetected),
+      ],
+      { signMessage: true, signTransaction: true }
+    );
+    expect(pickAutoConnectOption(options, true)).toBeNull();
+  });
+
+  it("ranks multiple installed wallets by the table order (Phantom before Solflare)", () => {
+    const options = detectWallets(
+      [
+        fakeWallet("Solflare", WalletReadyState.Installed),
+        fakeWallet("Phantom", WalletReadyState.Installed),
+      ],
+      { signMessage: true, signTransaction: true }
+    );
+    expect(pickAutoConnectOption(options, false)?.name).toBe("Phantom");
+  });
+});
+
+describe("createHandoffGuard", () => {
+  function fakeTarget() {
+    const map = new Map<string, () => void>();
+    return {
+      addEventListener: vi.fn((type: string, handler: () => void) => map.set(type, handler)),
+      removeEventListener: vi.fn((type: string) => map.delete(type)),
+      emit: (type: string) => map.get(type)?.(),
+      size: () => map.size,
+    };
+  }
+
+  it("resolves departed=true when the window blurs (wallet app opened)", async () => {
+    vi.useFakeTimers();
+    const win = fakeTarget();
+    const doc = { ...fakeTarget(), visibilityState: "visible" };
+    const guard = createHandoffGuard(win as never, doc as never, 5000);
+    win.emit("blur");
+    await expect(guard.departed).resolves.toBe(true);
+    expect(guard.left).toBe(true);
+    guard.dispose();
+    vi.useRealTimers();
+  });
+
+  it("resolves departed=true when the document turns hidden", async () => {
+    vi.useFakeTimers();
+    const win = fakeTarget();
+    const doc = { ...fakeTarget(), visibilityState: "hidden" };
+    const guard = createHandoffGuard(win as never, doc as never, 5000);
+    doc.emit("visibilitychange");
+    await expect(guard.departed).resolves.toBe(true);
+    guard.dispose();
+    vi.useRealTimers();
+  });
+
+  it("resolves departed=false on timeout when no wallet app opens", async () => {
+    vi.useFakeTimers();
+    const win = fakeTarget();
+    const doc = { ...fakeTarget(), visibilityState: "visible" };
+    const guard = createHandoffGuard(win as never, doc as never, 2500);
+    vi.advanceTimersByTime(2500);
+    await expect(guard.departed).resolves.toBe(false);
+    expect(guard.left).toBe(false);
+    expect(win.removeEventListener).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("dispose resolves departed=false and removes its listeners", async () => {
+    vi.useFakeTimers();
+    const win = fakeTarget();
+    const doc = { ...fakeTarget(), visibilityState: "visible" };
+    const guard = createHandoffGuard(win as never, doc as never, 5000);
+    const before = win.size();
+    guard.dispose();
+    await expect(guard.departed).resolves.toBe(false);
+    expect(win.size()).toBe(0);
+    expect(doc.size()).toBe(0);
+    expect(before).toBeGreaterThan(0);
+    vi.useRealTimers();
   });
 });
 

@@ -10,6 +10,7 @@ import {
   type WalletOption,
 } from "@/lib/wallet/wallet-service";
 import { useToast } from "@/components/ui/toast";
+import { useAppPlatform } from "@/hooks/useAppPlatform";
 
 const KNOWN_WALLETS: Array<{
   name: string;
@@ -143,16 +144,23 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     signTransaction,
   } = useWallet();
   const { notify } = useToast();
+  const platform = useAppPlatform();
   const [pendingName, setPendingName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const isMobile = platform === "android" || platform === "ios";
+
   const options = useMemo(
     () =>
-      detectWallets(wallets, {
-        signMessage: Boolean(signMessage),
-        signTransaction: Boolean(signTransaction),
-      }),
-    [wallets, signMessage, signTransaction]
+      detectWallets(
+        wallets,
+        {
+          signMessage: Boolean(signMessage),
+          signTransaction: Boolean(signTransaction),
+        },
+        isMobile
+      ),
+    [wallets, signMessage, signTransaction, isMobile]
   );
 
   useEffect(() => {
@@ -202,6 +210,9 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     window.open("https://phantom.app/", "_blank", "noopener,noreferrer");
   }
 
+  const phantomAvailable =
+    options.find((option) => option.name === "Phantom")?.available ?? false;
+
   return createPortal(
     <div className="fixed inset-0 z-50 flex overflow-y-auto p-4">
       <div
@@ -240,15 +251,17 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={openPhantom}
-          className="mt-5 w-full rounded-xl bg-gold px-4 py-3 text-sm font-black uppercase tracking-widest text-[#0d0b07] transition enabled:hover:brightness-110"
-        >
-          {pendingName === "Phantom"
-            ? "Connecting…"
-            : "Continue with Phantom"}
-        </button>
+        {phantomAvailable && (
+          <button
+            type="button"
+            onClick={openPhantom}
+            className="mt-5 w-full rounded-xl bg-gold px-4 py-3 text-sm font-black uppercase tracking-widest text-[#0d0b07] transition enabled:hover:brightness-110"
+          >
+            {pendingName === "Phantom"
+              ? "Connecting…"
+              : "Continue with Phantom"}
+          </button>
+        )}
 
         <div className="mt-6 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
           {KNOWN_WALLETS.map((known) => {
@@ -313,7 +326,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                       rel="noopener noreferrer"
                       className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition hover:bg-gold/20"
                     >
-                      Sign in ↗
+                      Get wallet ↗
                     </a>
                   )}
                 </span>
