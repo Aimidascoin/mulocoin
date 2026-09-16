@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useMarketData } from "@/hooks/useMarketData";
 import { formatPercent, formatNumber } from "@/lib/formatting";
 import { Badge } from "@/components/ui/Badge";
@@ -8,12 +9,15 @@ import { WalletButton } from "@/components/wallet/WalletButton";
 import { TokenLogo } from "@/components/ui/TokenLogo";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { FlashValue } from "@/components/ui/FlashValue";
+import { MobileMenu } from "@/components/dashboard/MobileMenu";
+import { DownloadAppButton } from "@/components/dashboard/DownloadAppButton";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { ExternalIcon } from "@/components/ui/icons";
 
 
 export function Header() {
   const { data: market } = useMarketData();
+  const pathname = usePathname();
   const priceReady = market.status === "ready" && market.priceUsd !== null;
   const change = market.change24hPct;
 
@@ -76,7 +80,11 @@ export function Header() {
             Fees
             <ExternalIcon className="h-3 w-3" />
           </a>
+          <div className="hidden md:block">
+            <DownloadAppButton size="sm" />
+          </div>
           <WalletButton />
+          <MobileMenu pathname={pathname} />
         </div>
       </div>
     </header>

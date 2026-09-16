@@ -42,3 +42,8 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# android signing (never commit keystores)
+android-app/keystore.properties
+*.jks
+*.keystore

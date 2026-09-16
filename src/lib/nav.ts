@@ -3,6 +3,7 @@ import {
   ChatIcon,
   ChartIcon,
   CreatorIcon,
+  DownloadIcon,
   HomeIcon,
   InfoIcon,
   RocketIcon,
@@ -32,6 +33,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
 export const RESOURCES_NAV_ITEMS: NavItem[] = [
   { href: "/muva", label: "Ecosystem · MUVA", icon: VaultIcon, badge: "Live" },
   { href: "/community", label: "Community", icon: UsersIcon },
+  { href: "/download", label: "Get the App", icon: DownloadIcon, badge: "Android" },
   { href: "/about", label: "About", icon: InfoIcon },
   { href: "/creator", label: "Creator", icon: CreatorIcon },
   { href: "/launch", label: "Launch", icon: RocketIcon, badge: "Game 2" },

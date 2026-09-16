@@ -13,6 +13,7 @@ import { MULOCOIN } from "@/lib/mulocoin";
 import { ExternalIcon } from "@/components/ui/icons";
 
 const LEGAL_LINKS = [
+  { href: "/download", label: "Get the App" },
   { href: "/about", label: "About" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },

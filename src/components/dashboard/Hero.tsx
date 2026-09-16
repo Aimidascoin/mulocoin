@@ -11,6 +11,7 @@ import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { useHolders } from "@/hooks/useHolders";
 import { useTrustPack } from "@/hooks/useTrustPack";
 import { ShieldIcon, ExternalIcon, WhatsAppIcon } from "@/components/ui/icons";
+import { DownloadAppButton } from "@/components/dashboard/DownloadAppButton";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { SOCIAL_LINKS } from "@/lib/constants";
 import {
@@ -85,6 +86,7 @@ export function Hero() {
                 Why MULO?
               </Button>
             </Link>
+            <DownloadAppButton size="lg" />
             {SOCIAL_LINKS.whatsapp && (
               <a
                 href={SOCIAL_LINKS.whatsapp}

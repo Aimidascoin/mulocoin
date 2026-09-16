@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">MuloCoin</string>
+    <string name="error_title">Can\'t reach MuloCoin</string>
+    <string name="error_msg">Check your connection and try again.</string>
+    <string name="retry">Retry</string>
+    <string name="exit">Exit</string>
+    <string name="no_app_for_link">No app found to open this link</string>
+    <string name="download_started">Download started</string>
+    <string name="download_failed">Download failed</string>
+</resources>
