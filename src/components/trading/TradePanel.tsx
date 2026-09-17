@@ -20,6 +20,8 @@ import {
 import { buildTradeEstimates } from "@/lib/trading/estimates";
 import {
   executeTradeWithTimeout,
+  createWalletSigner,
+  createWalletSender,
   toErrorMessage,
 } from "@/lib/trading/execute";
 import { MULOCOIN } from "@/lib/mulocoin";
@@ -33,7 +35,7 @@ const SELL_QUICK = [0.25, 0.5, 0.75, 1];
 const PLATFORM_FEE_PCT = 0.01;
 
 export function TradePanel() {
-  const { connected, publicKey, sendTransaction, signTransaction } = useWallet();
+  const { connected, publicKey, sendTransaction, signTransaction, wallet } = useWallet();
   const { connection } = useConnection();
   const { walletState } = useWalletConnection();
   const { data: market } = useMarketData();
@@ -147,8 +149,13 @@ export function TradePanel() {
         deps: {
           connection,
           signTransaction:
-            typeof signTransaction === "function" ? signTransaction : undefined,
-          sendTransaction,
+            typeof signTransaction === "function"
+              ? createWalletSigner(signTransaction, wallet?.adapter?.name)
+              : undefined,
+          sendTransaction: createWalletSender(
+            sendTransaction,
+            wallet?.adapter?.name
+          ),
           fetch,
           wallet: publicKey.toBase58(),
         },

@@ -4,8 +4,11 @@ import {
   executeTradeWithTimeout,
   refreshBlockhash,
   assembleSignedTx,
+  createWalletSigner,
+  createWalletSender,
   toErrorMessage,
 } from "@/lib/trading/execute";
+import type { WalletSigner, WalletSender } from "@/lib/trading/execute";
 import type { TradeExecutionDeps } from "@/lib/trading/execute";
 import {
   MessageV0,
@@ -333,6 +336,47 @@ describe("assembleSignedTx", () => {
     expect(() => assembleSignedTx(tx, [new Uint8Array(64)])).toThrow(
       "without a signature"
     );
+  });
+});
+
+describe("createWalletSigner", () => {
+  it("returns the original signer for non-Solflare wallets", () => {
+    const inner = vi.fn(async (tx: VersionedTransaction) => tx);
+    expect(createWalletSigner(inner, "Phantom")).toBe(inner);
+    expect(createWalletSigner(inner, undefined)).toBe(inner);
+  });
+
+  it("feeds Solflare serialized bytes and rebuilds a VersionedTransaction", async () => {
+    const inner = vi.fn(async () => Uint8Array.from([9, 9, 9]));
+    const wrapped = createWalletSigner(
+      inner as unknown as WalletSigner,
+      "Solflare"
+    );
+    const tx = fakeTx();
+    const out = await wrapped(tx);
+    expect(
+      Array.from((inner.mock.calls[0] as unknown as [Uint8Array])[0])
+    ).toEqual([1, 2, 3]);
+    expect(out.message.version).toBe(0);
+  });
+});
+
+describe("createWalletSender", () => {
+  it("returns the original sender for non-Solflare wallets", () => {
+    const inner = vi.fn(async () => "sig");
+    expect(createWalletSender(inner as unknown as WalletSender, "Phantom")).toBe(
+      inner
+    );
+  });
+
+  it("serializes to bytes before handing off to Solflare", async () => {
+    const inner = vi.fn(async () => "sig");
+    const wrapped = createWalletSender(inner as unknown as WalletSender, "Solflare");
+    const tx = fakeTx();
+    await wrapped(tx, {} as never);
+    expect(
+      Array.from((inner.mock.calls[0] as unknown as [Uint8Array])[0])
+    ).toEqual([1, 2, 3]);
   });
 });
 
