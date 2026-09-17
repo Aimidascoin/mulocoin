@@ -243,22 +243,89 @@ export function buildExplorerUrl(kind: "address" | "transaction", value: string)
 
 const FRIENDLY_ERROR_MATCHERS: Array<[RegExp, string]> = [
   [
-    /User rejected the request|User rejected|Rejected/g,
+    /User rejected the request|User rejected|Request was rejected|rejected by the|denied the request|denied by the/i,
     "Wallet connection was cancelled.",
   ],
-  [/not detected|not found|not installed|wallet not|not available/i,
+  [/not detected|not found|not installed|not ready|wallet not |isn't installed|not available|no wallet/i,
     "This wallet is not available on this device.",
   ],
-  [/unsupported|not supported/i,
+  [/window was closed|closed the window|popup was blocked|popup blocked|blocked by your browser/i,
+    "Your browser blocked or closed the wallet window. Allow popups, then try again.",
+  ],
+  [/timed out|timeout/i,
+    "Connecting to your wallet timed out. Please try again.",
+  ],
+  [/seed phrase|create a wallet|new user|onboarding|onboard/i,
+    "This device has no wallet set up yet — create or unlock one first.",
+  ],
+  [/unsupported|not supported|doesn't support/,
     "This wallet is not currently supported.",
   ],
 ];
 
+type WalletErrorLike = {
+  name?: string;
+  message?: string;
+  error?: unknown;
+};
+
+const ERROR_NAME_MESSAGES: Record<string, string> = {
+  WalletNotReadyError: "The wallet isn't installed on this device yet. Install it, then connect again.",
+  WalletWindowClosedError: "The wallet window closed before you approved. Try again.",
+  WalletWindowBlockedError: "Your browser blocked the wallet window. Allow popups for this site, then try again.",
+  WalletTimeoutError: "Connecting to your wallet timed out. Please try again.",
+  WalletLoadError: "Your wallet couldn't be loaded on this device. Try again.",
+  WalletConfigError: "This wallet isn't configured on this device. Set it up, then try again.",
+  WalletAccountError: "Your wallet didn't return an account. Unlock it and try again.",
+  WalletDisconnectedError: "Your wallet disconnected before the connect finished. Try again.",
+  WalletPublicKeyError: "Your wallet didn't share its address. Unlock it and try again.",
+  WalletKeypairError: "Your wallet couldn't complete the request. Try again.",
+};
+
+function deepErrorMessage(raw: unknown): string {
+  const seen = new Set<object>();
+  const genericNames = new Set([
+    "Error",
+    "TypeError",
+    "RangeError",
+    "ReferenceError",
+    "EvalError",
+    "SyntaxError",
+    "URIError",
+    "AggregateError",
+  ]);
+  let current: unknown = raw;
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    seen.add(current);
+    const candidate = current as WalletErrorLike;
+    if (candidate.message && String(candidate.message).trim()) {
+      return String(candidate.message).trim();
+    }
+    if (
+      candidate.name &&
+      !genericNames.has(candidate.name) &&
+      String(candidate.name).trim()
+    ) {
+      return String(candidate.name).trim();
+    }
+    current = candidate.error;
+  }
+  const fallback = typeof raw === "string" ? raw : "";
+  return fallback.trim();
+}
+
 export function getFriendlyError(raw: unknown): string {
-  const message = raw instanceof Error ? raw.message : String(raw);
+  const message = deepErrorMessage(raw);
+
   for (const [pattern, friendly] of FRIENDLY_ERROR_MATCHERS) {
     if (pattern.test(message)) return friendly;
   }
+
+  if (message && ERROR_NAME_MESSAGES[message]) {
+    return ERROR_NAME_MESSAGES[message];
+  }
+
+  if (message) return message;
   return "Unable to connect to your wallet. Please try again.";
 }
 

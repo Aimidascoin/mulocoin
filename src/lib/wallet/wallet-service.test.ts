@@ -300,8 +300,32 @@ describe("getFriendlyError", () => {
     );
   });
 
-  it("falls back to a safe generic message", () => {
+  it("falls back to the raw error when it is real and unmapped", () => {
     expect(getFriendlyError(new Error("Some raw internal error: 0xdeadbeef"))).toBe(
+      "Some raw internal error: 0xdeadbeef"
+    );
+  });
+
+  it("labels typed wallet errors that carry no message", () => {
+    const err = new Error();
+    err.name = "WalletNotReadyError";
+    expect(getFriendlyError(err)).toBe(
+      "The wallet isn't installed on this device yet. Install it, then connect again."
+    );
+  });
+
+  it("digs into the adapter wrapper to find the provider message", () => {
+    const inner = new Error("User rejected the request in the wallet UI");
+    const wrapper = new Error();
+    (wrapper as unknown as { error: Error }).error = inner;
+    expect(getFriendlyError(wrapper)).toBe("Wallet connection was cancelled.");
+  });
+
+  it("keeps a safe generic message when there is nothing to explain", () => {
+    expect(getFriendlyError(new Error())).toBe(
+      "Unable to connect to your wallet. Please try again."
+    );
+    expect(getFriendlyError(undefined)).toBe(
       "Unable to connect to your wallet. Please try again."
     );
   });
