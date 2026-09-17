@@ -14,80 +14,10 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { useAppPlatform } from "@/hooks/useAppPlatform";
 
-const KNOWN_WALLETS: Array<{
-  name: string;
-  url: string;
-  chains: string;
-  tagline: string;
-  recommended?: boolean;
-}> = [
-  {
-    name: "Phantom",
-    url: "https://phantom.app/",
-    chains: "Solana · Ethereum · Polygon · Base · Sui · Bitcoin",
-    tagline: "Clean UI, Jupiter swap integration, scam detection",
-    recommended: true,
-  },
-  {
-    name: "Solflare",
-    url: "https://solflare.com/",
-    chains: "Solana",
-    tagline: "Native Solana wallet, staking and NFT views",
-  },
-  {
-    name: "Jupiter",
-    url: "https://jup.ag/",
-    chains: "Solana",
-    tagline: "Jupiter Wallet Extension — self-custodial, secure, with swap built in",
-  },
-  {
-    name: "MetaMask",
-    url: "https://metamask.io/",
-    chains: "20+ EVM chains · Bitcoin · Solana · TRON",
-    tagline: "Broad dApp reach, hardware wallet integration",
-  },
-  {
-    name: "Ledger",
-    url: "https://www.ledger.com/",
-    chains: "15,000+ assets",
-    tagline: "Hardware wallet · Bluetooth, NFC, USB-C, secure chip",
-  },
-  {
-    name: "Trezor",
-    url: "https://trezor.io/",
-    chains: "Thousands of coins",
-    tagline: "Hardware wallet · open-source firmware",
-  },
-  {
-    name: "Trust Wallet",
-    url: "https://trustwallet.com/",
-    chains: "100+ blockchains",
-    tagline: "Built-in staking, dApp browser",
-  },
-  {
-    name: "Exodus",
-    url: "https://www.exodus.com/",
-    chains: "50+ chains",
-    tagline: "Swaps, staking, Solana NFT support",
-  },
-  {
-    name: "Rabby",
-    url: "https://rabby.io/",
-    chains: "140+ EVM chains",
-    tagline: "Safer signing, testnet support",
-  },
-  {
-    name: "Zengo",
-    url: "https://zengo.com/",
-    chains: "Multi-chain",
-    tagline: "No seed phrase, biometric login",
-  },
-  {
-    name: "Coinbase Wallet",
-    url: "https://www.coinbase.com/wallet",
-    chains: "EVM chains · Base",
-    tagline: "Easy onboarding, cloud backup",
-  },
+const WALLETS: Array<{ name: string; url: string }> = [
+  { name: "Phantom", url: "https://phantom.app/" },
+  { name: "Solflare", url: "https://solflare.com/" },
+  { name: "Jupiter", url: "https://jup.ag/" },
 ];
 
 interface WalletModalProps {
@@ -205,10 +135,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     }
   }
 
-  async function handleOpenWallet(
-    name: string,
-    links: { scheme: string; https: string }
-  ) {
+  async function handleOpenWallet(name: string, links: { scheme: string; https: string }) {
     setAppMiss((miss) => ({ ...miss, [name]: false }));
     const opened = await launchMobileWallet(links, window, document, 1500);
     if (!opened) {
@@ -236,10 +163,10 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
               MuloCoin
             </p>
             <h2 className="mt-2 text-xl md:text-2xl font-black tracking-wide text-foreground">
-              CONNECT YOUR WALLET
+              CONNECT WALLET
             </h2>
             <p className="mt-1 text-xs muted-text">
-              Select a wallet — signing in happens securely inside your wallet.
+              Pick a Solana wallet. You approve the connection inside your wallet.
             </p>
           </div>
           <button
@@ -255,7 +182,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
         </div>
 
         <div className="mt-6 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
-          {KNOWN_WALLETS.map((known) => {
+          {WALLETS.map((known) => {
             const detected =
               options.find((option) => option.name === known.name) ?? null;
             const mobileLinks = isMobile
@@ -265,58 +192,41 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                   window.location.origin
                 )
               : null;
+            const canConnect = Boolean(detected && detected.available);
             return (
               <div
                 key={known.name}
                 className="flex w-full items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
               >
-                <a
-                  href={known.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Sign in with ${known.name}`}
-                  className="flex min-w-0 flex-1 items-center gap-3.5 transition hover:opacity-90"
-                >
-                  <WalletIcon icon={detected?.icon ?? null} name={known.name} />
-                  <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-foreground">
-                        {known.name}
-                      </span>
-                      {known.recommended && (
-                        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-widest text-gold-strong">
-                          Recommended
-                        </span>
-                      )}
-                    </span>
-                    <span className="block text-[0.68rem] muted-text">
-                      {known.chains}
-                    </span>
-                    <span className="block truncate text-[0.68rem] muted-text">
-                      {known.tagline}
+                <WalletIcon icon={detected?.icon ?? null} name={known.name} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-foreground">
+                      {known.name}
                     </span>
                   </span>
-                </a>
+                  <span className="block text-[0.68rem] muted-text">
+                    {canConnect && detected
+                      ? detected.readyState === "Loadable"
+                        ? "Ready — opens on this device"
+                        : "Detected on this browser"
+                      : mobileLinks
+                        ? "Native Solana app"
+                        : isMobile
+                          ? "No native app on this device"
+                          : "Browser extension required"}
+                  </span>
+                </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">
-                  {detected && detected.available ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={connecting}
-                        onClick={() => handleConnect(detected)}
-                        className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {pendingName === known.name ? "Connecting…" : "Connect"}
-                      </button>
-                      <a
-                        href={known.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[0.62rem] font-semibold uppercase tracking-widest muted-text transition hover:text-foreground"
-                      >
-                        Sign in ↗
-                      </a>
-                    </>
+                  {canConnect ? (
+                    <button
+                      type="button"
+                      disabled={connecting}
+                      onClick={() => handleConnect(detected)}
+                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {pendingName === known.name ? "Connecting…" : "Connect"}
+                    </button>
                   ) : mobileLinks ? (
                     <>
                       <button

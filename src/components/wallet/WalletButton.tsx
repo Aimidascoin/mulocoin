@@ -10,6 +10,15 @@ import { useToast } from "@/components/ui/toast";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 
+function WalletIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="6" width="18" height="13" rx="3" />
+      <path d="M15.5 12h.01" strokeWidth="3" />
+    </svg>
+  );
+}
+
 export function WalletButton() {
   const { connected, publicKey, wallet, disconnect } = useWallet();
   const { walletState, refresh } = useWalletConnection();
@@ -24,9 +33,26 @@ export function WalletButton() {
     }
   }, [connected]);
 
-  async function copyAddress(address: string) {
+  if (!connected || !publicKey) {
+    return (
+      <>
+        <Button variant="gold" onClick={() => setModalOpen(true)}>
+          <WalletIcon />
+          Connect Wallet
+        </Button>
+        <WalletModal open={modalOpen} onClose={() => setModalOpen(false)} />
+      </>
+    );
+  }
+
+  const address = publicKey.toBase58();
+  const short = shortenAddress(address);
+  const walletName = walletState.walletName ?? wallet?.adapter.name ?? "Wallet";
+  const wrongNetwork = walletState.network === "wrong-network";
+
+  async function copyAddress(addressValue: string) {
     try {
-      await navigator.clipboard.writeText(address);
+      await navigator.clipboard.writeText(addressValue);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -40,34 +66,11 @@ export function WalletButton() {
     notify({ title: "Wallet disconnected", variant: "info" });
   }
 
-  if (!connected || !publicKey) {
-    return (
-      <>
-        <Button variant="gold" onClick={() => setModalOpen(true)}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <rect x="3" y="6" width="18" height="13" rx="3" />
-            <path d="M15.5 12h.01" strokeWidth="3" />
-          </svg>
-          Connect Wallet
-        </Button>
-        <WalletModal open={modalOpen} onClose={() => setModalOpen(false)} />
-      </>
-    );
-  }
-
-  const address = publicKey.toBase58();
-  const short = shortenAddress(address);
-  const walletName = walletState.walletName ?? wallet?.adapter.name ?? "Wallet";
-  const wrongNetwork = walletState.network === "wrong-network";
-
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => {
-          setMenuOpen((v) => !v);
-          setModalOpen(false);
-        }}
+        onClick={() => setMenuOpen((v) => !v)}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         className="btn btn-gold !py-2 !px-3"
