@@ -100,6 +100,12 @@ const FAQ_GROUPS: {
         href: "/tokenomics",
         hrefLabel: "Read the liquidity explainer →",
       },
+      {
+        q: "Does MULO go up automatically when Solana (SOL) goes up?",
+        a: `No. SOL provides the network, the trading pair and the attention — but MULO's price on the curve is set by MULO's own buy/sell demand. A rising SOL can help by drawing more people and liquidity to Solana tokens, and the USD value of your MULO can rise even if MULO's SOL price stays flat, because MULO is priced against SOL. But SOL going up does not guarantee MULO goes up: every buy moves the curve price up, every sell pulls it down. MULO's own demand decides MULO's market price.`,
+        href: "/trade",
+        hrefLabel: "Trade MULO on the curve →",
+      },
     ],
   },
   {

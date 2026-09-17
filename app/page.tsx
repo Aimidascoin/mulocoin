@@ -8,6 +8,7 @@ import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
 import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
 import { GraduationAlertCard } from "@/components/dashboard/GraduationAlertCard";
+import { MuloValueExplainer } from "@/components/dashboard/MuloValueExplainer";
 import { AntiRugCard } from "@/components/dashboard/AntiRugCard";
 import { TrustReceiptCard } from "@/components/dashboard/TrustReceiptCard";
 import { ThirdPartyRiskCard } from "@/components/dashboard/ThirdPartyRiskCard";
@@ -48,6 +49,8 @@ export default function HomePage() {
       </div>
 
       <GraduationAlertCard />
+
+      <MuloValueExplainer />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <TrustReceiptCard />
