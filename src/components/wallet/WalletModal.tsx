@@ -99,7 +99,8 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [appMiss, setAppMiss] = useState<Record<string, boolean>>({});
 
-  const isMobile = platform === "android" || platform === "ios";
+  const isMobile =
+    platform === "android" || platform === "ios" || platform === "in-app";
 
   const options = useMemo(
     () =>
