@@ -113,30 +113,57 @@ export function pickAutoConnectOption(
   return null;
 }
 
+export interface MobileWalletLinks {
+  scheme: string;
+  https: string;
+}
+
 const MOBILE_OPEN_LINKS: Record<
   string,
-  (currentUrl: string, origin: string) => string
+  (currentUrl: string, origin: string) => MobileWalletLinks
 > = {
-  Phantom: (currentUrl, origin) =>
-    `https://phantom.app/ul/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
-  Solflare: (currentUrl, origin) =>
-    `https://solflare.com/ul/v1/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+  Phantom: (currentUrl, origin) => ({
+    scheme: `phantom://ul/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+    https: `https://phantom.app/ul/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+  }),
+  Solflare: (currentUrl, origin) => ({
+    scheme: `solflare://ul/v1/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+    https: `https://solflare.com/ul/v1/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+  }),
 };
 
 /**
- * Mobile wallets can't be detected from a browser, so installed wallet apps
- * are reached through their universal open-in-app link. Returns the link for
- * wallets with a real mobile app (opens the app when installed instead of
- * asking the user to download), or null when the wallet has no app and the
- * install/download link is the honest choice.
+ * Mobile wallet apps can't be detected from a browser or WebView, so they are
+ * launched straight through the wallet's native deep link. The custom scheme
+ * (phantom://, solflare://) opens the installed app directly without ever
+ * visiting the wallet website; the https link is the fallback (universal link
+ * -> app, else the wallet's own open/download page). Returns null when a
+ * wallet has no native mobile app.
  */
-export function getMobileWalletOpenUrl(
+export function getMobileWalletOpenLinks(
   name: string,
   currentUrl: string,
   origin: string
-): string | null {
+): MobileWalletLinks | null {
   const build = MOBILE_OPEN_LINKS[name];
   return build ? build(currentUrl, origin) : null;
+}
+
+/**
+ * Launches the wallet app via its custom scheme and reports whether the page
+ * actually handed off (blur/visibility before the timeout). Resolves true when
+ * the wallet app took over the screen; false when nothing did (app missing, or
+ * the OS blocked the scheme) so the caller can offer a fallback link.
+ */
+export async function launchMobileWallet(
+  links: MobileWalletLinks,
+  win: HandoffListenerTarget & { location: { href: string } },
+  doc: HandoffDocument | null,
+  timeoutMs: number
+): Promise<boolean> {
+  const guard = createHandoffGuard(win, doc, timeoutMs);
+  win.location.href = links.scheme;
+  return guard.departed;
 }
 
 export interface HandoffListenerTarget {

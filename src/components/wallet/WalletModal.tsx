@@ -7,7 +7,8 @@ import type { WalletName } from "@solana/wallet-adapter-base";
 import {
   detectWallets,
   getFriendlyError,
-  getMobileWalletOpenUrl,
+  getMobileWalletOpenLinks,
+  launchMobileWallet,
   type WalletOption,
 } from "@/lib/wallet/wallet-service";
 import { useToast } from "@/components/ui/toast";
@@ -148,6 +149,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   const platform = useAppPlatform();
   const [pendingName, setPendingName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [appMiss, setAppMiss] = useState<Record<string, boolean>>({});
 
   const isMobile = platform === "android" || platform === "ios";
 
@@ -169,6 +171,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
       window.setTimeout(() => {
         setPendingName(null);
         setError(null);
+        setAppMiss({});
       }, 0);
     }
   }, [open]);
@@ -199,6 +202,17 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
       notify({ title: "Connection failed", message: getFriendlyError(err), variant: "error" });
     } finally {
       setPendingName(null);
+    }
+  }
+
+  async function handleOpenWallet(
+    name: string,
+    links: { scheme: string; https: string }
+  ) {
+    setAppMiss((miss) => ({ ...miss, [name]: false }));
+    const opened = await launchMobileWallet(links, window, document, 1500);
+    if (!opened) {
+      setAppMiss((miss) => ({ ...miss, [name]: true }));
     }
   }
 
@@ -244,8 +258,8 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           {KNOWN_WALLETS.map((known) => {
             const detected =
               options.find((option) => option.name === known.name) ?? null;
-            const mobileOpenUrl = isMobile
-              ? getMobileWalletOpenUrl(
+            const mobileLinks = isMobile
+              ? getMobileWalletOpenLinks(
                   known.name,
                   window.location.href,
                   window.location.origin
@@ -303,13 +317,26 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                         Sign in ↗
                       </a>
                     </>
-                  ) : mobileOpenUrl ? (
-                    <a
-                      href={mobileOpenUrl}
-                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition hover:bg-gold/20"
-                    >
-                      Open in wallet ↗
-                    </a>
+                  ) : mobileLinks ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenWallet(known.name, mobileLinks)}
+                        className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition hover:bg-gold/20"
+                      >
+                        Open in wallet
+                      </button>
+                      {appMiss[known.name] && (
+                        <a
+                          href={mobileLinks.https}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[0.62rem] font-semibold uppercase tracking-widest muted-text transition hover:text-foreground"
+                        >
+                          Didn&apos;t open? Use page ↗
+                        </a>
+                      )}
+                    </>
                   ) : (
                     <a
                       href={known.url}

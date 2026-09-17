@@ -5,8 +5,9 @@ import {
   createHandoffGuard,
   detectWallets,
   getFriendlyError,
-  getMobileWalletOpenUrl,
+  getMobileWalletOpenLinks,
   getWalletCapabilities,
+  launchMobileWallet,
   pickAutoConnectOption,
 } from "@/lib/wallet/wallet-service";
 
@@ -181,26 +182,80 @@ describe("createHandoffGuard", () => {
   });
 });
 
-describe("getMobileWalletOpenUrl", () => {
+describe("getMobileWalletOpenLinks", () => {
   const url = "https://www.mulocoin.online/?tab=pool";
   const origin = "https://www.mulocoin.online";
 
-  it("builds the Phantom universal open-in-app link", () => {
-    const link = getMobileWalletOpenUrl("Phantom", url, origin)!;
-    expect(link).toContain("https://phantom.app/ul/browse/");
-    expect(link).toContain(encodeURIComponent(url));
-    expect(link).toContain(`ref=${encodeURIComponent(origin)}`);
+  it("builds the Phantom scheme link that opens the app directly", () => {
+    const links = getMobileWalletOpenLinks("Phantom", url, origin)!;
+    expect(links.scheme.startsWith("phantom://ul/browse/")).toBe(true);
+    expect(links.scheme).toContain(encodeURIComponent(url));
+    expect(links.scheme).toContain(`ref=${encodeURIComponent(origin)}`);
   });
 
-  it("builds the Solflare universal open-in-app link", () => {
-    const link = getMobileWalletOpenUrl("Solflare", url, origin)!;
-    expect(link).toContain("https://solflare.com/ul/v1/browse/");
-    expect(link).toContain(encodeURIComponent(url));
+  it("builds the Phantom https fallback link", () => {
+    const links = getMobileWalletOpenLinks("Phantom", url, origin)!;
+    expect(links.https.startsWith("https://phantom.app/ul/browse/")).toBe(true);
+    expect(links.https).toContain(encodeURIComponent(url));
+  });
+
+  it("builds the Solflare scheme link that opens the app directly", () => {
+    const links = getMobileWalletOpenLinks("Solflare", url, origin)!;
+    expect(links.scheme.startsWith("solflare://ul/v1/browse/")).toBe(true);
+    expect(links.scheme).toContain(encodeURIComponent(url));
+    expect(links.https.startsWith("https://solflare.com/ul/v1/browse/")).toBe(true);
   });
 
   it("returns null for wallets without a mobile app", () => {
-    expect(getMobileWalletOpenUrl("Ledger", url, origin)).toBeNull();
-    expect(getMobileWalletOpenUrl("MetaMask", url, origin)).toBeNull();
+    expect(getMobileWalletOpenLinks("Ledger", url, origin)).toBeNull();
+    expect(getMobileWalletOpenLinks("MetaMask", url, origin)).toBeNull();
+  });
+});
+
+describe("launchMobileWallet", () => {
+  function makeWin() {
+    const listeners = new Map<string, Array<() => void>>();
+    return {
+      location: { href: "" },
+      listeners,
+      addEventListener(type: string, handler: () => void) {
+        const list = listeners.get(type) ?? [];
+        list.push(handler);
+        listeners.set(type, list);
+      },
+      removeEventListener(type: string, handler: () => void) {
+        const list = (listeners.get(type) ?? []).filter((h) => h !== handler);
+        listeners.set(type, list);
+      },
+      emit(type: string) {
+        for (const handler of listeners.get(type) ?? []) handler();
+      },
+    };
+  }
+
+  it("navigates to the custom scheme", async () => {
+    const win = makeWin();
+    const links = getMobileWalletOpenLinks("Phantom", "https://dapp.dev/", "https://dapp.dev")!;
+    void launchMobileWallet(links, win, null, 500);
+    expect(win.location.href).toBe(
+      "phantom://ul/browse/https%3A%2F%2Fdapp.dev%2F?ref=https%3A%2F%2Fdapp.dev"
+    );
+    win.emit("blur");
+    await new Promise((r) => setTimeout(r, 10));
+  });
+
+  it("resolves true when the app takes over the page", async () => {
+    const win = makeWin();
+    const links = getMobileWalletOpenLinks("Solflare", "https://dapp.dev/", "https://dapp.dev")!;
+    const result = launchMobileWallet(links, win, null, 500);
+    win.emit("blur");
+    await expect(result).resolves.toBe(true);
+  });
+
+  it("resolves false when no app opens", async () => {
+    const win = makeWin();
+    const links = getMobileWalletOpenLinks("Solflare", "https://dapp.dev/", "https://dapp.dev")!;
+    await expect(launchMobileWallet(links, win, null, 10)).resolves.toBe(false);
   });
 });
 
