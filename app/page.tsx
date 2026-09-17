@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Hero } from "@/components/dashboard/Hero";
+import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
 import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
@@ -31,6 +32,7 @@ export default function HomePage() {
   return (
     <div className="space-y-3">
       <Hero />
+      <WalletBalanceCard />
       <VerifyStrip />
       <WhyMuloSection />
 
