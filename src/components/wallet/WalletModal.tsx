@@ -5,10 +5,11 @@ import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { WalletName } from "@solana/wallet-adapter-base";
 import {
+  createHandoffGuard,
   detectWallets,
   getFriendlyError,
   getMobileWalletOpenLinks,
-  launchMobileWallet,
+  type MobileWalletLinks,
   type WalletOption,
 } from "@/lib/wallet/wallet-service";
 import { useToast } from "@/components/ui/toast";
@@ -23,6 +24,23 @@ const WALLETS: Array<{ name: string; url: string }> = [
 interface WalletModalProps {
   open: boolean;
   onClose: () => void;
+}
+
+/**
+ * Shells out to the OS with a real anchor click. A programmatic `location.href`
+ * to a custom scheme (phantom://) is swallowed silently by Chromium WebViews,
+ * while an actual link click reliably reaches shouldOverrideUrlLoading / the OS
+ * intent resolver. `target=_blank` keeps normal browsers from navigating away.
+ */
+function openExternalUrl(url: string, sameTab = false) {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.target = sameTab ? "" : "_blank";
+  anchor.rel = "noopener noreferrer";
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
 }
 
 function WalletGlyph() {
@@ -135,11 +153,36 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     }
   }
 
-  async function handleOpenWallet(name: string, links: { scheme: string; https: string }) {
+  /**
+   * Watch for the wallet app replacing our page (blur/visibility). If nothing
+   * takes over within 1.5s it didn't open — surface the fallback link.
+   */
+  function trackOpenWallet(name: string) {
     setAppMiss((miss) => ({ ...miss, [name]: false }));
-    const opened = await launchMobileWallet(links, window, document, 1500);
-    if (!opened) {
-      setAppMiss((miss) => ({ ...miss, [name]: true }));
+    const guard = createHandoffGuard(window, document, 1500);
+    void guard.departed.then((opened) => {
+      if (!opened) {
+        setAppMiss((miss) => ({ ...miss, [name]: true }));
+      }
+    });
+  }
+
+  function openInWallet(name: string, links: MobileWalletLinks) {
+    trackOpenWallet(name);
+    openExternalUrl(links.scheme, true);
+  }
+
+  function performRowAction(
+    known: { name: string; url: string },
+    detected: WalletOption | null,
+    links: MobileWalletLinks | null
+  ) {
+    if (links) {
+      openInWallet(known.name, links);
+    } else if (detected && detected.available) {
+      void handleConnect(detected);
+    } else {
+      openExternalUrl(known.url);
     }
   }
 
@@ -166,7 +209,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
               CONNECT WALLET
             </h2>
             <p className="mt-1 text-xs muted-text">
-              Pick a Solana wallet. You approve the connection inside your wallet.
+              Pick a wallet — it opens, and you approve the connection inside it.
             </p>
           </div>
           <button
@@ -185,18 +228,31 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           {WALLETS.map((known) => {
             const detected =
               options.find((option) => option.name === known.name) ?? null;
-            const mobileLinks = isMobile
+            const links = isMobile
               ? getMobileWalletOpenLinks(
                   known.name,
                   window.location.href,
                   window.location.origin
                 )
               : null;
-            const canConnect = Boolean(detected && detected.available);
+            const canConnect =
+              Boolean(detected && detected.available) && links === null;
             return (
               <div
                 key={known.name}
-                className="flex w-full items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+                role="button"
+                tabIndex={0}
+                aria-label={`Open ${known.name}`}
+                onClick={() =>
+                  performRowAction(known, detected, links)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    performRowAction(known, detected, links);
+                  }
+                }}
+                className="flex w-full cursor-pointer select-none items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition group hover:border-gold/40 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
               >
                 <WalletIcon icon={detected?.icon ?? null} name={known.name} />
                 <span className="min-w-0 flex-1">
@@ -206,52 +262,58 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                     </span>
                   </span>
                   <span className="block text-[0.68rem] muted-text">
-                    {canConnect && detected
-                      ? detected.readyState === "Loadable"
-                        ? "Ready — opens on this device"
-                        : "Detected on this browser"
-                      : mobileLinks
-                        ? "Native Solana app"
+                    {links
+                      ? "Native Solana app"
+                      : detected && detected.available
+                        ? "Detected on this browser"
                         : isMobile
                           ? "No native app on this device"
                           : "Browser extension required"}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">
-                  {canConnect ? (
-                    <button
-                      type="button"
-                      disabled={connecting}
-                      onClick={() => handleConnect(detected)}
-                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {pendingName === known.name ? "Connecting…" : "Connect"}
-                    </button>
-                  ) : mobileLinks ? (
+                  {links ? (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenWallet(known.name, mobileLinks)}
-                        className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition hover:bg-gold/20"
+                      <a
+                        href={links.scheme}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          trackOpenWallet(known.name);
+                        }}
+                        className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition group-hover:bg-gold/20"
                       >
                         Open in wallet
-                      </button>
+                      </a>
                       {appMiss[known.name] && (
                         <a
-                          href={mobileLinks.https}
+                          href={links.https}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={(event) => event.stopPropagation()}
                           className="text-[0.62rem] font-semibold uppercase tracking-widest muted-text transition hover:text-foreground"
                         >
                           Didn&apos;t open? Use page ↗
                         </a>
                       )}
                     </>
+                  ) : canConnect ? (
+                    <button
+                      type="button"
+                      disabled={connecting}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleConnect(detected);
+                      }}
+                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {pendingName === known.name ? "Connecting…" : "Connect"}
+                    </button>
                   ) : (
                     <a
                       href={known.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(event) => event.stopPropagation()}
                       className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition hover:bg-gold/20"
                     >
                       Get wallet ↗
@@ -262,6 +324,12 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
             );
           })}
         </div>
+
+        {isMobile && (
+          <p className="mt-5 text-center text-[0.68rem] muted-text">
+            Opening your wallet app — approve the connection back here.
+          </p>
+        )}
 
         {error && (
           <div className="mt-6 rounded-2xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-xs font-semibold text-red-300">
