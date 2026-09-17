@@ -113,6 +113,32 @@ export function pickAutoConnectOption(
   return null;
 }
 
+const MOBILE_OPEN_LINKS: Record<
+  string,
+  (currentUrl: string, origin: string) => string
+> = {
+  Phantom: (currentUrl, origin) =>
+    `https://phantom.app/ul/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+  Solflare: (currentUrl, origin) =>
+    `https://solflare.com/ul/v1/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent(origin)}`,
+};
+
+/**
+ * Mobile wallets can't be detected from a browser, so installed wallet apps
+ * are reached through their universal open-in-app link. Returns the link for
+ * wallets with a real mobile app (opens the app when installed instead of
+ * asking the user to download), or null when the wallet has no app and the
+ * install/download link is the honest choice.
+ */
+export function getMobileWalletOpenUrl(
+  name: string,
+  currentUrl: string,
+  origin: string
+): string | null {
+  const build = MOBILE_OPEN_LINKS[name];
+  return build ? build(currentUrl, origin) : null;
+}
+
 export interface HandoffListenerTarget {
   addEventListener(type: string, handler: () => void): unknown;
   removeEventListener(type: string, handler: () => void): unknown;

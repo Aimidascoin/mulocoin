@@ -5,6 +5,7 @@ import {
   createHandoffGuard,
   detectWallets,
   getFriendlyError,
+  getMobileWalletOpenUrl,
   getWalletCapabilities,
   pickAutoConnectOption,
 } from "@/lib/wallet/wallet-service";
@@ -177,6 +178,29 @@ describe("createHandoffGuard", () => {
     expect(doc.size()).toBe(0);
     expect(before).toBeGreaterThan(0);
     vi.useRealTimers();
+  });
+});
+
+describe("getMobileWalletOpenUrl", () => {
+  const url = "https://www.mulocoin.online/?tab=pool";
+  const origin = "https://www.mulocoin.online";
+
+  it("builds the Phantom universal open-in-app link", () => {
+    const link = getMobileWalletOpenUrl("Phantom", url, origin)!;
+    expect(link).toContain("https://phantom.app/ul/browse/");
+    expect(link).toContain(encodeURIComponent(url));
+    expect(link).toContain(`ref=${encodeURIComponent(origin)}`);
+  });
+
+  it("builds the Solflare universal open-in-app link", () => {
+    const link = getMobileWalletOpenUrl("Solflare", url, origin)!;
+    expect(link).toContain("https://solflare.com/ul/v1/browse/");
+    expect(link).toContain(encodeURIComponent(url));
+  });
+
+  it("returns null for wallets without a mobile app", () => {
+    expect(getMobileWalletOpenUrl("Ledger", url, origin)).toBeNull();
+    expect(getMobileWalletOpenUrl("MetaMask", url, origin)).toBeNull();
   });
 });
 

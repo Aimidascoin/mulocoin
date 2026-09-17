@@ -7,6 +7,7 @@ import type { WalletName } from "@solana/wallet-adapter-base";
 import {
   detectWallets,
   getFriendlyError,
+  getMobileWalletOpenUrl,
   type WalletOption,
 } from "@/lib/wallet/wallet-service";
 import { useToast } from "@/components/ui/toast";
@@ -243,6 +244,13 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           {KNOWN_WALLETS.map((known) => {
             const detected =
               options.find((option) => option.name === known.name) ?? null;
+            const mobileOpenUrl = isMobile
+              ? getMobileWalletOpenUrl(
+                  known.name,
+                  window.location.href,
+                  window.location.origin
+                )
+              : null;
             return (
               <div
                 key={known.name}
@@ -295,6 +303,13 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                         Sign in ↗
                       </a>
                     </>
+                  ) : mobileOpenUrl ? (
+                    <a
+                      href={mobileOpenUrl}
+                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition hover:bg-gold/20"
+                    >
+                      Open in wallet ↗
+                    </a>
                   ) : (
                     <a
                       href={known.url}
