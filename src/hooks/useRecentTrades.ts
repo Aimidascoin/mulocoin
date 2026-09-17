@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Trade } from "@/types";
 import { DEMO_MODE } from "@/lib/constants";
 import { demoTrades, MULO_DEMO_WALLETS } from "@/lib/demo";
+
+export const TRADE_EVENT = "mulocoin:new-trade";
 
 export interface TradesResult {
   status: "loading" | "ready" | "error" | "unavailable";
@@ -21,18 +23,29 @@ const INITIAL: TradesResult = {
 
 export function useRecentTrades(refreshMs = 15_000) {
   const [data, setData] = useState<TradesResult>(INITIAL);
+  const newestSig = useRef<string | null>(null);
+
+  const notifyNewTrade = useCallback((trades: Trade[]) => {
+    const latest = trades[0]?.signature ?? null;
+    if (latest && latest !== newestSig.current) {
+      newestSig.current = latest;
+      window.dispatchEvent(new CustomEvent(TRADE_EVENT));
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (DEMO_MODE) {
+      const trades = demoTrades().map((t) => ({
+        ...t,
+        wallet: t.wallet ?? MULO_DEMO_WALLETS.alice,
+      }));
       setData({
         status: "ready",
-        trades: demoTrades().map((t) => ({
-          ...t,
-          wallet: t.wallet ?? MULO_DEMO_WALLETS.alice,
-        })),
+        trades,
         available: true,
         source: "demo",
       });
+      notifyNewTrade(trades);
       return;
     }
     try {
@@ -43,6 +56,7 @@ export function useRecentTrades(refreshMs = 15_000) {
       } | null;
       if (json?.success && json?.data) {
         setData(json.data);
+        notifyNewTrade(json.data.trades);
       } else {
         setData({ ...INITIAL, status: "unavailable" });
       }
@@ -50,7 +64,7 @@ export function useRecentTrades(refreshMs = 15_000) {
       console.error("Trades error:", err);
       setData({ ...INITIAL, status: "error", error: "Failed to load trades." });
     }
-  }, []);
+  }, [notifyNewTrade]);
 
   useEffect(() => {
     const timer = setTimeout(load, 0);

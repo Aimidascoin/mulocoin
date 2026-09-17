@@ -40,7 +40,7 @@ export interface QuoteResult {
   effectivePriceSol: number | null;
   quoteTimestamp: number | null;
   expiry: number | null;
-  source: "pumpfun" | "none";
+  source: "pumpfun" | "jupiter" | "none";
   reason?: string;
 }
 

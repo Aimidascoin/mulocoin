@@ -1,5 +1,6 @@
 import { VersionedTransaction } from "@solana/web3.js";
 import bs58 from "bs58";
+import { normalizeTransaction } from "@/lib/trading/bytes";
 import { assertServerOnly } from "@/lib/server-safe";
 import { getServerConnection } from "@/services/solana/server";
 
@@ -195,7 +196,9 @@ export async function requestUnsignedTrade(
     throw new GatewayError("Trading gateway returned an invalid transaction.");
   }
 
-  const keys = tx.message.staticAccountKeys;
+  const normalized = normalizeTransaction(tx);
+
+  const keys = normalized.message.staticAccountKeys;
   const payer = keys[0]?.toBase58() ?? null;
   if (payer !== request.publicKey) {
     throw new GatewayError(
@@ -205,7 +208,7 @@ export async function requestUnsignedTrade(
 
   const programIds: string[] = [];
   const seen = new Set<string>();
-  for (const instruction of tx.message.compiledInstructions) {
+  for (const instruction of normalized.message.compiledInstructions) {
     const programId = keys[instruction.programIdIndex]?.toBase58();
     if (programId && !seen.has(programId)) {
       seen.add(programId);
@@ -214,7 +217,7 @@ export async function requestUnsignedTrade(
   }
 
   return {
-    serializedTxBase64: Buffer.from(txBytes).toString("base64"),
+    serializedTxBase64: Buffer.from(normalized.serialize()).toString("base64"),
     programIds,
     payer,
   };

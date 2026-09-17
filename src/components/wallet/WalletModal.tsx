@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { WalletName } from "@solana/wallet-adapter-base";
@@ -99,6 +99,14 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [appMiss, setAppMiss] = useState<Record<string, boolean>>({});
 
+  // live mirror of the connection state so async handlers can verify that a
+  // real wallet session actually materialized instead of trusting a resolved
+  // promise from the adapter (which can resolve without a public key).
+  const connectedRef = useRef<boolean>(false);
+  useEffect(() => {
+    connectedRef.current = Boolean(connected && publicKey);
+  }, [connected, publicKey]);
+
   const isMobile =
     platform === "android" || platform === "ios" || platform === "in-app";
 
@@ -131,16 +139,39 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     }
   }, [open, connected, publicKey, connecting, onClose]);
 
+  /**
+   * Wait (with a timeout) until the wallet's connect event has actually landed,
+   * so we never report "connected" while no session exists.
+   */
+  function waitForRealConnection(timeoutMs: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const started = Date.now();
+      const tick = () => {
+        if (connectedRef.current) return resolve();
+        if (Date.now() - started >= timeoutMs) {
+          return reject(
+            new Error(
+              "The wallet did not complete the connection. Approve the request in your wallet, then try again."
+            )
+          );
+        }
+        window.setTimeout(tick, 200);
+      };
+      tick();
+    });
+  }
+
   if (!open) return null;
 
   async function handleConnect(option: WalletOption | null, name?: string) {
     setError(null);
     setPendingName(name ?? (option ? option.name : "wallet"));
     try {
-      if (option && !connected) {
+      if (option && !connectedRef.current) {
         select(option.name as WalletName);
       }
       await connect();
+      await waitForRealConnection(15_000);
       notify({
         title: "Wallet connected",
         variant: "success",

@@ -22,9 +22,8 @@ export async function POST(request: Request) {
     );
   }
 
-  let wallet: PublicKey;
   try {
-    wallet = new PublicKey(body.wallet ?? "");
+    new PublicKey(body.wallet ?? "");
   } catch {
     return NextResponse.json(
       { success: false, error: "A valid wallet address is required." },

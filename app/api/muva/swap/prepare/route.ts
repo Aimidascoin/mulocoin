@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import { PublicKey, Transaction } from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
 import { BN } from "bn.js";
 import {
   DynamicBondingCurveClient,
   getCurrentPoint,
   swapQuote,
-  type PoolConfig,
-  type VirtualPool,
 } from "@meteora-ag/dynamic-bonding-curve-sdk";
 import { getServerConnection } from "@/services/solana/server";
 import { MUVA } from "@/lib/muva";

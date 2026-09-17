@@ -1,8 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
-import { DynamicBondingCurveClient } from "@meteora-ag/dynamic-bonding-curve-sdk";
-import { getServerConnection } from "@/services/solana/server";
 import { MUVA } from "@/lib/muva";
-import { MULOCOIN } from "@/lib/mulocoin";
 
 export interface MuvaCreatorIncome {
   status: "ready" | "unavailable";

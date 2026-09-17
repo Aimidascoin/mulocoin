@@ -43,18 +43,8 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ signature: string; explorerUrl: string } | null>(null);
 
-  const [muvaBalance, setMuvaBalance] = useState<number | null>(null);
-  const [solBalance, setSolBalance] = useState<number | null>(null);
-
   const quoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quoteSeq = useRef(0);
-
-  useEffect(() => {
-    if (walletState.publicKey && walletState.balancesStatus === "ready") {
-      setMuvaBalance(walletState.muvaBalance);
-      setSolBalance(walletState.solBalance);
-    }
-  }, [walletState]);
 
   const prepare = useCallback(
     async (sideArg: Side, amountNum: number, slippageArg: number) => {
@@ -113,8 +103,11 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
   );
 
   useEffect(() => {
-    scheduleQuote(side, amountIn, slippage);
+    const timer = setTimeout(() => {
+      scheduleQuote(side, amountIn, slippage);
+    }, 0);
     return () => {
+      clearTimeout(timer);
       if (quoteTimer.current) clearTimeout(quoteTimer.current);
     };
   }, [scheduleQuote, side, amountIn, slippage]);
@@ -127,7 +120,7 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
     setPhase("idle");
   };
 
-  const availableBalance = side === "buy" ? solBalance : muvaBalance;
+  const availableBalance = side === "buy" ? walletState.solBalance : walletState.muvaBalance;
 
   const confirmSwap = async () => {
     if (!connected || !publicKey || !signTransaction || !signedTx || !quote) return;

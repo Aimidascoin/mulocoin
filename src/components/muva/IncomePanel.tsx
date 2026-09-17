@@ -30,7 +30,10 @@ export function IncomePanel({ className }: IncomePanelProps) {
   }, [connected, publicKey]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   if (!connected || !publicKey) return null;

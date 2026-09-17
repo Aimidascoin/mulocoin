@@ -5,12 +5,10 @@ import {
   parseSignedTx,
   submitSignedTransaction,
 } from "@/lib/trading/pumpfun/gateway";
-import { getServerConnection } from "@/services/solana/server";
+import { pollSignatureConfirmation } from "@/lib/trading/confirmation";
+import { invalidateTradesCache } from "@/services/trades/feed";
 
 export const runtime = "nodejs";
-
-const CONFIRM_POLL_MS = 500;
-const CONFIRM_MAX_POLLS = 24;
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -51,7 +49,11 @@ export async function POST(request: Request) {
 
     const result = await submitSignedTransaction(body.signedTxBase64);
 
-    const confirmation = await waitForConfirmation(result.signature);
+    const confirmation = await pollSignatureConfirmation(result.signature);
+
+    if (confirmation.confirmed) {
+      invalidateTradesCache();
+    }
 
     console.log(
       `[trade/submit] sig=${result.signature} routed=${result.routedVia} confirmed=${confirmation.confirmed} slot=${confirmation.slot} err=${confirmation.err ?? "null"}`
@@ -86,71 +88,4 @@ function isValidPubkey(value: string): boolean {
   } catch {
     return false;
   }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitForConfirmation(signature: string): Promise<{
-  confirmed: boolean;
-  slot: number | null;
-  err: string | null;
-}> {
-  const connection = getServerConnection();
-
-  for (let attempt = 0; attempt < CONFIRM_MAX_POLLS; attempt++) {
-    try {
-      const status = await connection.getSignatureStatus(signature, {
-        searchTransactionHistory: false,
-      });
-      const value = status?.value;
-      if (value) {
-        if (value.err) {
-          const raw = compactErr(value.err);
-          return {
-            confirmed: true,
-            slot: value.slot ?? null,
-            err: friendlyErr(raw),
-          };
-        }
-        if (
-          value.confirmationStatus === "confirmed" ||
-          value.confirmationStatus === "finalized"
-        ) {
-          return { confirmed: true, slot: value.slot ?? null, err: null };
-        }
-      }
-    } catch {
-      // transient RPC read failure — keep polling
-    }
-    await sleep(CONFIRM_POLL_MS);
-  }
-
-  return { confirmed: false, slot: null, err: null };
-}
-
-function compactErr(err: unknown): string {
-  try {
-    if (Array.isArray(err)) {
-      const instructionIndex = err[0];
-      return `InstructionError[${instructionIndex}] ${JSON.stringify(err[1])}`;
-    }
-    return typeof err === "string" ? err : JSON.stringify(err);
-  } catch {
-    return String(err);
-  }
-}
-
-function friendlyErr(raw: string): string {
-  const has6002 = raw.includes("6002");
-  const has6001 = raw.includes("6001");
-  const firstLine = raw.slice(0, 120);
-  if (has6002) {
-    return `pump.fun rejected the trade (slippage exceeded, custom 6002). Raise slippage or retry immediately after re-quoting. (${firstLine})`;
-  }
-  if (has6001) {
-    return `pump.fun rejected the trade (slippage exceeded, custom 6001). Raise slippage or retry.`;
-  }
-  return `Transaction rejected on-chain: ${firstLine}`;
 }

@@ -5,6 +5,7 @@ import type { BondingCurveState } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { DEMO_MODE } from "@/lib/constants";
 import { demoBondingCurve } from "@/lib/demo";
+import { TRADE_EVENT } from "@/hooks/useRecentTrades";
 
 const NOT_AVAILABLE: BondingCurveState = {
   status: "unavailable",
@@ -62,9 +63,14 @@ export function useBondingCurve() {
   useEffect(() => {
     const id = setTimeout(load, 0);
     const poll = setInterval(load, 30_000);
+    const onTrade = () => {
+      load();
+    };
+    window.addEventListener(TRADE_EVENT, onTrade);
     return () => {
       clearTimeout(id);
       clearInterval(poll);
+      window.removeEventListener(TRADE_EVENT, onTrade);
     };
   }, [load]);
 

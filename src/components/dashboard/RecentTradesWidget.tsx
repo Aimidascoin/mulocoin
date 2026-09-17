@@ -67,6 +67,11 @@ export function RecentTradesWidget() {
         <h3 className="text-sm font-bold uppercase tracking-widest">
           Recent Trades
         </h3>
+        {data.status === "ready" && data.trades.length > 0 && (
+          <span className="rounded-full bg-gold/10 border border-gold/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider gold-text tabular-nums">
+            {formatCompact(data.trades.length)} all-time
+          </span>
+        )}
       </div>
 
       <DataState

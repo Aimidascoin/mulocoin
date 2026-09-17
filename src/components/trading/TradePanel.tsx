@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
-import { VersionedTransaction } from "@solana/web3.js";
 import { useMarketData } from "@/hooks/useMarketData";
 import { useTradingIntegration } from "@/hooks/useTradingIntegration";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
@@ -18,6 +17,11 @@ import {
   formatSolShort,
   formatRelativeTime,
 } from "@/lib/formatting";
+import { buildTradeEstimates } from "@/lib/trading/estimates";
+import {
+  executeTradeWithTimeout,
+  toErrorMessage,
+} from "@/lib/trading/execute";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { buildTradePreview } from "@/lib/trading";
 import { DEMO_MODE, MULO_MINT } from "@/lib/constants";
@@ -27,11 +31,6 @@ type Side = "buy" | "sell";
 const BUY_QUICK = [0.1, 0.5, 1, 5];
 const SELL_QUICK = [0.25, 0.5, 0.75, 1];
 const PLATFORM_FEE_PCT = 0.01;
-
-function errorMessage(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  return String(err ?? "Unknown wallet error.");
-}
 
 export function TradePanel() {
   const { connected, publicKey, sendTransaction, signTransaction } = useWallet();
@@ -57,38 +56,20 @@ export function TradePanel() {
 
   const totalFeePct = PLATFORM_FEE_PCT + partnerFeePct;
 
-  const fee = useMemo(() => {
-    if (!amountValid || priceSol === null || priceSol <= 0) return null;
-    return parsedAmount * totalFeePct;
-  }, [parsedAmount, amountValid, priceSol, totalFeePct]);
+  const estimates = useMemo(
+    () =>
+      buildTradeEstimates({
+        side,
+        amount: parsedAmount,
+        priceSol,
+        slippage,
+        totalFeePct,
+      }),
+    [side, parsedAmount, priceSol, slippage, totalFeePct]
+  );
 
-  const netAmount = useMemo(() => {
-    if (fee === null) return null;
-    return parsedAmount - fee;
-  }, [parsedAmount, fee]);
-
-  const feeAdjustedEstimate = useMemo(() => {
-    if (netAmount === null || priceSol === null || priceSol <= 0) return null;
-    if (side === "buy") return netAmount / priceSol;
-    return netAmount * priceSol;
-  }, [side, netAmount, priceSol]);
-
-  const avgPrice = useMemo(() => {
-    if (priceSol === null || priceSol <= 0) return null;
-    return side === "buy" ? priceSol : 1 / priceSol;
-  }, [side, priceSol]);
-
-  const avgPriceUnit = side === "buy" ? "MULO/SOL" : "SOL/MULO";
-
-  const minimumReceived = useMemo(() => {
-    if (feeAdjustedEstimate === null) return null;
-    return feeAdjustedEstimate * (1 - slippage);
-  }, [feeAdjustedEstimate, slippage]);
-
-  const effectivePrice = useMemo(() => {
-    if (feeAdjustedEstimate === null || feeAdjustedEstimate <= 0) return null;
-    return parsedAmount / feeAdjustedEstimate;
-  }, [parsedAmount, feeAdjustedEstimate]);
+  const { fee, feeAdjustedEstimate, avgPrice, avgPriceUnit, minimumReceived, effectivePrice } =
+    estimates;
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -136,194 +117,6 @@ export function TradePanel() {
       })
     : null;
 
-  const TX_TIMEOUT_MS = 180_000;
-
-  function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(
-        () =>
-          reject(
-            new Error(
-              "Your wallet approval is taking too long. If a Solana transaction is failing, retry with a fresh amount or a slightly higher slippage."
-            )
-          ),
-        ms
-      );
-      promise.then(
-        (value) => {
-          clearTimeout(timer);
-          resolve(value);
-        },
-        (err) => {
-          clearTimeout(timer);
-          reject(err);
-        }
-      );
-    });
-  }
-
-  async function executeTrade(): Promise<{
-    signature: string;
-    broadcast: string;
-    confirmed: boolean;
-  }> {
-    if (!publicKey) throw new Error("Wallet is not connected.");
-    const wallet = publicKey.toBase58();
-
-    const quoteRes = await fetch(
-      `/api/quote?side=${side}&amount=${parsedAmount}&mint=${MULO_MINT}&slippage=${slippage}&wallet=${wallet}`,
-      { cache: "no-store" }
-    );
-    const quoteJson = (await quoteRes.json().catch(() => null)) as {
-      success?: boolean;
-      error?: string;
-      data?: { status?: string; reason?: string } | null;
-    } | null;
-    if (!quoteJson?.success || quoteJson.data?.status !== "ready") {
-      throw new Error(
-        quoteJson?.data?.reason ??
-          quoteJson?.error ??
-          "Could not obtain a fresh quote."
-      );
-    }
-
-    const prepareRes = await fetch("/api/trade/prepare", {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        side,
-        amount: parsedAmount,
-        mint: MULO_MINT,
-        slippage,
-        wallet,
-        quote: quoteJson.data,
-      }),
-    });
-    const prepareJson = (await prepareRes.json().catch(() => null)) as {
-      success?: boolean;
-      data?: { status?: string; serializedTxBase64?: string | null; reason?: string } | null;
-    } | null;
-    const serialized = prepareJson?.data?.serializedTxBase64;
-    if (prepareJson?.data?.status !== "ready" || !serialized) {
-      throw new Error(
-        prepareJson?.data?.reason ?? "Transaction preparation failed."
-      );
-    }
-
-    const transaction = VersionedTransaction.deserialize(
-      Buffer.from(serialized, "base64")
-    );
-
-    let signature = "";
-    let broadcast = "";
-    let confirmed = false;
-    const attemptWalletBroadcast = async (): Promise<void> => {
-      signature = await sendTransaction(transaction, connection);
-      broadcast = "client";
-      try {
-        await connection.confirmTransaction(signature, "confirmed");
-        confirmed = true;
-      } catch {
-        confirmed = false;
-      }
-    };
-
-    if (typeof signTransaction === "function") {
-      const walletErrors: string[] = [];
-      let signedTxBase64: string | null = null;
-      try {
-        const signed = await signTransaction(transaction);
-        signedTxBase64 = Buffer.from(signed.serialize()).toString("base64");
-      } catch (signErr) {
-        walletErrors.push(errorMessage(signErr));
-      }
-
-      if (signedTxBase64) {
-        let confirmedSell = false;
-        try {
-          const submitRes = await fetch("/api/trade/submit", {
-            method: "POST",
-            cache: "no-store",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              signedTxBase64,
-              wallet,
-            }),
-          });
-          const submitJson = (await submitRes.json().catch(() => null)) as {
-            success?: boolean;
-            data?: {
-              status?: string;
-              signature?: string;
-              broadcast?: string;
-              confirmed?: boolean;
-              err?: string | null;
-            } | null;
-            error?: string;
-          } | null;
-          if (
-            submitJson?.success &&
-            submitJson.data?.status === "submitted" &&
-            submitJson.data.signature
-          ) {
-            signature = submitJson.data.signature;
-            broadcast = submitJson.data.broadcast ?? "server";
-            confirmed = Boolean(submitJson.data.confirmed);
-            if (submitJson.data.err) {
-              throw new Error(submitJson.data.err);
-            }
-            return { signature, broadcast, confirmed };
-          }
-          throw new Error(
-            submitJson?.error ?? "Server broadcast failed; retrying raw broadcast."
-          );
-        } catch (submitErr) {
-          // The transaction is already signed — do NOT ask the wallet to sign
-          // again (that produces a second approval prompt and a failure loop).
-          // Resend the exact signed bytes once via our RPC as a fallback.
-          try {
-            const signedResend = VersionedTransaction.deserialize(
-              Buffer.from(signedTxBase64, "base64")
-            );
-            const resent = await connection.sendRawTransaction(
-              signedResend.serialize(),
-              { skipPreflight: true, preflightCommitment: "confirmed" }
-            );
-            signature = resent;
-            broadcast = "rpc-fallback";
-            try {
-              await connection.confirmTransaction(resent, "confirmed");
-              confirmedSell = true;
-            } catch {
-              confirmedSell = false;
-            }
-            confirmed = confirmedSell;
-            return { signature, broadcast, confirmed };
-          } catch (rawErr) {
-            throw new Error(
-              `${errorMessage(submitErr)} · raw broadcast failed: ${errorMessage(rawErr)}`
-            );
-          }
-        }
-      }
-
-      // signTransaction threw — only now fall back to sendTransaction, which
-      // presents exactly one wallet approval.
-      try {
-        await attemptWalletBroadcast();
-        return { signature, broadcast, confirmed };
-      } catch (walletErr) {
-        throw new Error(
-          `${walletErrors[0] ?? "The wallet did not sign the transaction."} · ${errorMessage(walletErr)}`
-        );
-      }
-    }
-
-    await attemptWalletBroadcast();
-    return { signature, broadcast, confirmed };
-  }
-
   async function confirmTrade() {
     setPreviewOpen(false);
     if (DEMO_MODE) {
@@ -335,10 +128,31 @@ export function TradePanel() {
       });
       return;
     }
+    if (!publicKey) {
+      notify({
+        title: "Trade failed",
+        message: "Wallet is not connected.",
+        variant: "error",
+      });
+      return;
+    }
 
     setTxLoading(true);
     try {
-      const result = await withTimeout(executeTrade(), TX_TIMEOUT_MS);
+      const result = await executeTradeWithTimeout({
+        side,
+        amount: parsedAmount,
+        slippage,
+        mint: MULO_MINT,
+        deps: {
+          connection,
+          signTransaction:
+            typeof signTransaction === "function" ? signTransaction : undefined,
+          sendTransaction,
+          fetch,
+          wallet: publicKey.toBase58(),
+        },
+      });
       const shortSig = result.signature.slice(0, 8);
       notify({
         title: result.confirmed
@@ -358,7 +172,7 @@ export function TradePanel() {
     } catch (err) {
       notify({
         title: "Trade failed",
-        message: errorMessage(err),
+        message: toErrorMessage(err),
         variant: "error",
       });
     } finally {
