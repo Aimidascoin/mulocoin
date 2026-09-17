@@ -201,18 +201,6 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     }
   }
 
-  function openPhantom() {
-    const phantom = options.find((option) => option.name === "Phantom") ?? null;
-    if (phantom && phantom.available) {
-      handleConnect(phantom);
-      return;
-    }
-    window.open("https://phantom.app/", "_blank", "noopener,noreferrer");
-  }
-
-  const phantomAvailable =
-    options.find((option) => option.name === "Phantom")?.available ?? false;
-
   return createPortal(
     <div className="fixed inset-0 z-50 flex overflow-y-auto p-4">
       <div
@@ -251,18 +239,6 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           </button>
         </div>
 
-        {phantomAvailable && (
-          <button
-            type="button"
-            onClick={openPhantom}
-            className="mt-5 w-full rounded-xl bg-gold px-4 py-3 text-sm font-black uppercase tracking-widest text-[#0d0b07] transition enabled:hover:brightness-110"
-          >
-            {pendingName === "Phantom"
-              ? "Connecting…"
-              : "Continue with Phantom"}
-          </button>
-        )}
-
         <div className="mt-6 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
           {KNOWN_WALLETS.map((known) => {
             const detected =
@@ -300,11 +276,11 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                   </span>
                 </a>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">
-                  {detected ? (
+                  {detected && detected.available ? (
                     <>
                       <button
                         type="button"
-                        disabled={!detected.available || connecting}
+                        disabled={connecting}
                         onClick={() => handleConnect(detected)}
                         className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
                       >

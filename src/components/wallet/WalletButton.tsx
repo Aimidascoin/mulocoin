@@ -1,123 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { WalletName } from "@solana/wallet-adapter-base";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
-import { useAppPlatform } from "@/hooks/useAppPlatform";
 import { formatSolShort, formatMulo, shortenAddress } from "@/lib/formatting";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/toast";
 import { WalletModal } from "@/components/wallet/WalletModal";
-import {
-  buildExplorerUrl,
-  createHandoffGuard,
-  detectWallets,
-  getFriendlyError,
-  pickAutoConnectOption,
-} from "@/lib/wallet/wallet-service";
+import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 
 export function WalletButton() {
-  const {
-    connected,
-    publicKey,
-    wallet,
-    disconnect,
-    wallets,
-    select,
-    connect,
-    signMessage,
-    signTransaction,
-  } = useWallet();
+  const { connected, publicKey, wallet, disconnect } = useWallet();
   const { walletState, refresh } = useWalletConnection();
   const { notify } = useToast();
-  const platform = useAppPlatform();
   const [modalOpen, setModalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [autoConnecting, setAutoConnecting] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  const isMobile = platform === "android" || platform === "ios";
-
-  async function handleConnectWallet() {
-    if (autoConnecting) return;
-    setModalOpen(false);
-
-    const options = detectWallets(
-      wallets,
-      {
-        signMessage: Boolean(signMessage),
-        signTransaction: Boolean(signTransaction),
-      },
-      isMobile
-    );
-    const target = pickAutoConnectOption(options, isMobile);
-    if (!target) {
-      setModalOpen(true);
-      return;
-    }
-
-    setAutoConnecting(true);
-    try {
-      select(target.name as WalletName);
-    } catch {
-      setAutoConnecting(false);
-      setModalOpen(true);
-      return;
-    }
-
-    try {
-      if (target.readyState === "Installed") {
-        await connect();
-        notify({
-          title: "Wallet connected",
-          variant: "success",
-          message: "Your address and balances are now active.",
-        });
-        return;
-      }
-
-      const guard = createHandoffGuard(window, document, 2500);
-      try {
-        const outcome = await Promise.race([
-          connect().then(() => "connected" as const),
-          guard.departed.then((leftToWallet) =>
-            leftToWallet ? ("left" as const) : ("timeout" as const)
-          ),
-        ]);
-
-        if (outcome === "connected") {
-          notify({
-            title: "Wallet connected",
-            variant: "success",
-            message: "Your address and balances are now active.",
-          });
-        } else if (outcome === "left") {
-          notify({
-            title: "Check your wallet",
-            variant: "info",
-            message: "Approve the connection and enter your password to finish.",
-          });
-        } else {
-          setModalOpen(true);
-        }
-      } catch (err) {
-        if (!guard.left) setModalOpen(true);
-        else {
-          notify({
-            title: "Connection failed",
-            message: getFriendlyError(err),
-            variant: "error",
-          });
-        }
-      } finally {
-        guard.dispose();
-      }
-    } finally {
-      setAutoConnecting(false);
-    }
-  }
 
   useEffect(() => {
     if (!connected) {
@@ -144,19 +43,12 @@ export function WalletButton() {
   if (!connected || !publicKey) {
     return (
       <>
-        <Button
-          variant="gold"
-          onClick={() => void handleConnectWallet()}
-          disabled={autoConnecting}
-        >
-          {autoConnecting ? (
-            "Connecting…"
-          ) : (
-            <><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <Button variant="gold" onClick={() => setModalOpen(true)}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <rect x="3" y="6" width="18" height="13" rx="3" />
             <path d="M15.5 12h.01" strokeWidth="3" />
-          </svg>Connect Wallet</>
-          )}
+          </svg>
+          Connect Wallet
         </Button>
         <WalletModal open={modalOpen} onClose={() => setModalOpen(false)} />
       </>
