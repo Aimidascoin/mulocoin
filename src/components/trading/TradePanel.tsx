@@ -119,6 +119,19 @@ export function TradePanel() {
       })
     : null;
 
+  async function reportDiagnostics(payload: Record<string, unknown>) {
+    try {
+      await fetch("/api/trade/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      });
+    } catch {
+      // reporting must never break the trade itself
+    }
+  }
+
   async function confirmTrade() {
     setPreviewOpen(false);
     if (DEMO_MODE) {
@@ -135,6 +148,16 @@ export function TradePanel() {
         title: "Trade failed",
         message: "Wallet is not connected.",
         variant: "error",
+      });
+      void reportDiagnostics({
+        stage: "confirm-no-wallet",
+        error: "Wallet is not connected.",
+        connected,
+        hasPublicKey: false,
+        adapter: wallet?.adapter?.name ?? null,
+        side,
+        amount: parsedAmount,
+        url: typeof window !== "undefined" ? window.location.href : null,
       });
       return;
     }
@@ -160,6 +183,18 @@ export function TradePanel() {
           wallet: publicKey.toBase58(),
         },
       });
+      void reportDiagnostics({
+        stage: "confirmed",
+        error: null,
+        connected,
+        hasPublicKey: true,
+        adapter: wallet?.adapter?.name ?? null,
+        side,
+        amount: parsedAmount,
+        confirmed: result.confirmed,
+        broadcast: result.broadcast,
+        url: typeof window !== "undefined" ? window.location.href : null,
+      });
       const shortSig = result.signature.slice(0, 8);
       notify({
         title: result.confirmed
@@ -178,6 +213,16 @@ export function TradePanel() {
       });
     } catch (err) {
       console.error("[trade] failed", { side, amount: parsedAmount, slippage, wallet: publicKey?.toBase58() }, err);
+      void reportDiagnostics({
+        stage: "failed",
+        error: toErrorMessage(err),
+        connected,
+        hasPublicKey: true,
+        adapter: wallet?.adapter?.name ?? null,
+        side,
+        amount: parsedAmount,
+        url: typeof window !== "undefined" ? window.location.href : null,
+      });
       notify({
         title: "Trade failed",
         message: toErrorMessage(err),
