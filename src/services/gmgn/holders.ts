@@ -13,13 +13,24 @@ const GMGN_API_KEY = process.env.GMGN_API_KEY || "";
 
 const HOLDERS_LIMIT = 30;
 const MAX_ENRICHED = 5;
-const ENRICH_PACE_MS = 1200;
 const CACHE_MS = 90_000;
 
 let holderCache: { at: number; value: GmgnHoldersSnapshot | null } = {
   at: 0,
   value: null,
 };
+
+const enrichedByAddress = new Map<
+  string,
+  {
+    fundFrom: string | null;
+    fundFromAddress: string | null;
+    fundAmount: number | null;
+    createdTokenCount: number | null;
+    name: string | null;
+    twitter: string | null;
+  }
+>();
 
 export interface GmgnHolder {
   address: string;
@@ -230,8 +241,6 @@ async function enrichWallet(
   };
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
   if (!gmgnKeyConfigured()) return null;
   if (holderCache.value && Date.now() - holderCache.at < CACHE_MS) {
@@ -255,39 +264,76 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
 
   const holders = rawList.map(normalizeHolder);
 
-  const enriched: GmgnHolder[] = [];
-  let enrichedCount = 0;
-  for (const holder of holders) {
-    const target = { ...holder };
-    if (holder.addrType === 0 && enrichedCount < MAX_ENRICHED) {
-      const extra = await enrichWallet(holder.address);
-      target.fundFrom = extra.fundFrom;
-      target.fundFromAddress = extra.fundFromAddress;
-      target.fundAmount = extra.fundAmount;
-      target.createdTokenCount = extra.createdTokenCount;
-      target.name = target.name ?? extra.name;
-      target.twitter = target.twitter ?? extra.twitter;
-      enrichedCount += 1;
-      if (enrichedCount < MAX_ENRICHED) await sleep(ENRICH_PACE_MS);
+  const enrichedList: GmgnHolder[] = [];
+  let enrichedThisRun = false;
+  for (let i = 0; i < holders.length; i += 1) {
+    const holder = holders[i];
+    const cachedExtra = enrichedByAddress.get(holder.address);
+    if (cachedExtra) {
+      enrichedList.push({
+        ...holder,
+        fundFrom: cachedExtra.fundFrom,
+        fundFromAddress: cachedExtra.fundFromAddress,
+        fundAmount: cachedExtra.fundAmount,
+        createdTokenCount: cachedExtra.createdTokenCount,
+        name: holder.name ?? cachedExtra.name,
+        twitter: holder.twitter ?? cachedExtra.twitter,
+      });
+      continue;
     }
-    enriched.push(target);
+    if (
+      !enrichedThisRun &&
+      holder.addrType === 0 &&
+      enrichedByAddress.size < MAX_ENRICHED
+    ) {
+      enrichedThisRun = true;
+      const extra = await enrichWallet(holder.address);
+      const merged: GmgnHolder = {
+        ...holder,
+        fundFrom: extra.fundFrom,
+        fundFromAddress: extra.fundFromAddress,
+        fundAmount: extra.fundAmount,
+        createdTokenCount: extra.createdTokenCount,
+        name: holder.name ?? extra.name,
+        twitter: holder.twitter ?? extra.twitter,
+      };
+      if (
+        extra.fundFrom ||
+        extra.fundFromAddress ||
+        extra.createdTokenCount != null
+      ) {
+        enrichedByAddress.set(holder.address, {
+          fundFrom: extra.fundFrom,
+          fundFromAddress: extra.fundFromAddress,
+          fundAmount: extra.fundAmount,
+          createdTokenCount: extra.createdTokenCount,
+          name: extra.name,
+          twitter: extra.twitter,
+        });
+      }
+      enrichedList.push(merged);
+      continue;
+    }
+    enrichedList.push(holder);
   }
 
   const supply =
-    holders.reduce((acc, h) => acc + Math.max(h.supplyPct, 0), 0) || 1;
+    enrichedList.reduce((acc, h) => acc + Math.max(h.supplyPct, 0), 0) || 1;
 
-  const pool = holders.find(
+  const pool = enrichedList.find(
     (h) => h.addrType === 2 || h.address === MULO_BONDING_CURVE
   );
-  const burn = holders.find((h) => h.addrType === 1);
-  const dev = holders.find((h) => h.tags.includes("creator") || h.tags.includes("dev"));
+  const burn = enrichedList.find((h) => h.addrType === 1);
+  const dev = enrichedList.find(
+    (h) => h.tags.includes("creator") || h.tags.includes("dev")
+  );
 
   const poolShare = pool ? Math.max(pool.supplyPct, 0) : null;
   const burnShare = burn ? Math.max(burn.supplyPct, 0) : null;
   const devShare = dev ? Math.max(dev.supplyPct, 0) : null;
 
-  const top10 = holders.slice(0, 10).reduce((a, h) => a + h.supplyPct, 0);
-  const top20 = holders.slice(0, 20).reduce((a, h) => a + h.supplyPct, 0);
+  const top10 = enrichedList.slice(0, 10).reduce((a, h) => a + h.supplyPct, 0);
+  const top20 = enrichedList.slice(0, 20).reduce((a, h) => a + h.supplyPct, 0);
 
   const floatPct = Math.max(
     (1 - (poolShare ?? 0) - (burnShare ?? 0)) / supply,
@@ -296,7 +342,7 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
   const degenerateFloat = floatPct < 0.02;
 
   const countTags = (pred: (h: GmgnHolder) => boolean) =>
-    holders.filter(pred).length;
+    enrichedList.filter(pred).length;
 
   const summary: GmgnHoldersSummary = {
     available: true,
@@ -319,7 +365,7 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
     },
   };
 
-  const snapshot: GmgnHoldersSnapshot = { summary, holders: enriched };
+  const snapshot: GmgnHoldersSnapshot = { summary, holders: enrichedList };
   holderCache = { at: Date.now(), value: snapshot };
   return snapshot;
 }
