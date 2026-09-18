@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.SystemClock
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity(), DownloadListener {
     private lateinit var retryButton: Button
     private lateinit var backButton: Button
     private var launchUrl: String? = null
+    private var pausedAt: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +82,9 @@ class MainActivity : ComponentActivity(), DownloadListener {
         backButton.setOnClickListener { finish() }
 
         registerBackCallback()
+        // A cold start must always show the latest deployed site, never a cached
+        // copy of an older build. This is why the app "updates like the browser".
+        webView.clearCache(true)
         loadHome(launchUrl)
     }
 
@@ -120,6 +125,10 @@ class MainActivity : ComponentActivity(), DownloadListener {
         settings.mediaPlaybackRequiresUserGesture = true
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
+
+        // Ignore the device's system font scale in the WebView: it would overflow
+        // the fixed desktop-style layout horizontally and look "cut off on the right".
+        settings.textZoom = 100
 
         // Give the site a stable, mobile-friendly user agent.
         val defaultUa = settings.userAgentString
@@ -365,6 +374,7 @@ class MainActivity : ComponentActivity(), DownloadListener {
 
     override fun onPause() {
         super.onPause()
+        pausedAt = SystemClock.elapsedRealtime()
         webView.onPause()
         webView.pauseTimers()
     }
@@ -373,6 +383,14 @@ class MainActivity : ComponentActivity(), DownloadListener {
         super.onResume()
         webView.onResume()
         webView.resumeTimers()
+        // Returning after a long background period means the page may predate the
+        // latest web deploy — reload once so the app keeps showing the current site.
+        if (pausedAt != 0L && SystemClock.elapsedRealtime() - pausedAt > 5 * 60 * 1000L) {
+            pausedAt = 0L
+            if (!webView.originalUrl.isNullOrEmpty()) {
+                webView.reload()
+            }
+        }
     }
 
     override fun onDestroy() {
