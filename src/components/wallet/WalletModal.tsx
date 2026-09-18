@@ -182,11 +182,35 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     });
   }
 
+  async function reportWalletDiagnostics(payload: Record<string, unknown>) {
+    try {
+      await fetch("/api/trade/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      });
+    } catch {
+      // reporting must never break the connect flow itself
+    }
+  }
+
   if (!open) return null;
 
   async function handleConnect(option: WalletOption | null, name?: string) {
     setError(null);
     setPendingName(name ?? (option ? option.name : "wallet"));
+    const base = {
+      name: option?.name ?? name ?? null,
+      adapter: option?.name ?? name ?? null,
+      platform,
+      isMobile,
+      connected,
+      hasPublicKey: Boolean(publicKey),
+      detected: Boolean(option?.available),
+      readyState: option?.readyState ?? null,
+      url: typeof window !== "undefined" ? window.location.href : null,
+    };
     try {
       if (option && !connectedRef.current) {
         select(option.name as WalletName);
@@ -198,9 +222,26 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
         variant: "success",
         message: "Your address and balances are now active.",
       });
+      void reportWalletDiagnostics({
+        ...base,
+        stage: "connect-success",
+        error: null,
+      });
     } catch (err) {
-      setError(getFriendlyError(err));
-      notify({ title: "Connection failed", message: getFriendlyError(err), variant: "error" });
+      const raw = err instanceof Error ? err.message : String(err);
+      const friendly = getFriendlyError(err);
+      setError(friendly);
+      notify({
+        title: "Connection failed",
+        message: friendly,
+        variant: "error",
+      });
+      void reportWalletDiagnostics({
+        ...base,
+        stage: "connect-error",
+        error: friendly,
+        raw,
+      });
     } finally {
       setPendingName(null);
     }
@@ -223,6 +264,13 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   function openInWallet(name: string, links: MobileWalletLinks) {
     trackOpenWallet(name);
     openExternalUrl(links.scheme, true);
+    void reportWalletDiagnostics({
+      stage: "wallet-opened",
+      name,
+      platform,
+      isMobile,
+      url: typeof window !== "undefined" ? window.location.href : null,
+    });
   }
 
   function performRowAction(
@@ -230,10 +278,10 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     detected: WalletOption | null,
     links: MobileWalletLinks | null
   ) {
-    if (links) {
-      openInWallet(name, links);
-    } else if (detected && detected.available) {
+    if (detected && detected.available) {
       void handleConnect(detected);
+    } else if (links) {
+      openInWallet(name, links);
     } else {
       openExternalUrl(url);
     }
@@ -286,8 +334,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                   window.location.origin
                 )
               : null;
-            const canConnect =
-              Boolean(detected && detected.available) && links === null;
+            const canConnect = Boolean(detected && detected.available);
             return (
               <div
                 key={name}
@@ -313,17 +360,29 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                     </span>
                   </span>
                   <span className="block text-[0.68rem] muted-text">
-                    {links
-                      ? "Native Solana app"
-                      : detected && detected.available
-                        ? "Detected on this browser"
+                    {canConnect
+                      ? "Detected on this browser"
+                      : links
+                        ? "Native Solana app"
                         : isMobile
                           ? "No native app on this device"
                           : "Browser extension required"}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">
-                  {links ? (
+                  {canConnect ? (
+                    <button
+                      type="button"
+                      disabled={connecting}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleConnect(detected);
+                      }}
+                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {pendingName === name ? "Connecting…" : "Connect"}
+                    </button>
+                  ) : links ? (
                     <>
                       <a
                         href={links.scheme}
@@ -347,18 +406,6 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                         </a>
                       )}
                     </>
-                  ) : canConnect ? (
-                    <button
-                      type="button"
-                      disabled={connecting}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void handleConnect(detected);
-                      }}
-                      className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {pendingName === name ? "Connecting…" : "Connect"}
-                    </button>
                   ) : (
                     <a
                       href={url}

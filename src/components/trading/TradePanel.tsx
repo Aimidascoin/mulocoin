@@ -179,7 +179,8 @@ export function TradePanel() {
             sendTransaction,
             wallet?.adapter?.name
           ),
-          fetch,
+          fetch: (url: RequestInfo | URL, init?: RequestInit) =>
+            fetch(url, init),
           wallet: publicKey.toBase58(),
         },
       });

@@ -14,6 +14,13 @@ const ALLOWED_KEYS = new Set([
   "confirmed",
   "broadcast",
   "url",
+  "name",
+  "raw",
+  "platform",
+  "isMobile",
+  "detected",
+  "readyState",
+  "adapterReady",
 ]);
 
 export async function POST(request: Request) {
