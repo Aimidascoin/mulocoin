@@ -92,6 +92,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     connecting,
     signMessage,
     signTransaction,
+    wallet,
   } = useWallet();
   const { notify } = useToast();
   const platform = useAppPlatform();
@@ -106,6 +107,11 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   useEffect(() => {
     connectedRef.current = Boolean(connected && publicKey);
   }, [connected, publicKey]);
+
+  const selectedWalletRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedWalletRef.current = wallet?.adapter.name ?? null;
+  }, [wallet]);
 
   const isMobile =
     platform === "android" || platform === "ios" || platform === "in-app";
@@ -213,7 +219,16 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     };
     try {
       if (option && !connectedRef.current) {
-        select(option.name as WalletName);
+        const target = option?.name ?? name;
+        let attempts = 0;
+        while (selectedWalletRef.current !== target && attempts < 100) {
+          select(target as WalletName);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          attempts += 1;
+        }
+        if (selectedWalletRef.current !== target) {
+          throw new Error("This wallet could not be selected. Please try again.");
+        }
       }
       await connect();
       await waitForRealConnection(15_000);
