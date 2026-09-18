@@ -113,6 +113,16 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     selectedWalletRef.current = wallet?.adapter.name ?? null;
   }, [wallet]);
 
+  // wallet-adapter-react's `connect` is a closure bound to the wallet that was
+  // SELECTED at render time. Calling it right after `select()` throws
+  // WalletNotSelectedError because it still closes over wallet=null. Mirror the
+  // latest connect (which is re-created on every render with the current
+  // wallet) through a ref so we always connect with the freshly selected one.
+  const connectRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
+
   const isMobile =
     platform === "android" || platform === "ios" || platform === "in-app";
 
@@ -189,16 +199,32 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   }
 
   async function reportWalletDiagnostics(payload: Record<string, unknown>) {
-    try {
-      await fetch("/api/trade/diagnostics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      });
-    } catch {
-      // reporting must never break the connect flow itself
-    }
+    const body = JSON.stringify(payload);
+    let sent = false;
+    const send = () => {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+          sent = navigator.sendBeacon(
+            "/api/trade/diagnostics",
+            new Blob([body], { type: "application/json" })
+          );
+        }
+      } catch {
+        sent = false;
+      }
+      if (!sent && typeof fetch === "function") {
+        void fetch("/api/trade/diagnostics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+    send();
+    // The wallet app/popup steals focus mid-connect and can abort the first
+    // attempt; retry shortly after so the payload survives the handoff.
+    window.setTimeout(send, 1200);
   }
 
   if (!open) return null;
@@ -230,7 +256,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           throw new Error("This wallet could not be selected. Please try again.");
         }
       }
-      await connect();
+      await connectRef.current();
       await waitForRealConnection(15_000);
       notify({
         title: "Wallet connected",
