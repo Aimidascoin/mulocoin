@@ -23,7 +23,7 @@ const CandleChartCard = dynamic(
         <div className="mb-4">
           <Skeleton className="w-32 h-6" />
         </div>
-        <Skeleton className="h-96 w-full" />
+        <Skeleton className="h-[380px] w-full" />
       </GlassCard>
     ),
   }
@@ -31,17 +31,18 @@ const CandleChartCard = dynamic(
 
 export function TradePageClient() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <TradeHeader />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        <div className="lg:col-span-2 space-y-5">
+      <MarketContextBar />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="lg:col-span-2 space-y-4">
           <CandleChartCard />
-          <MarketContextBar />
           <GmgnIntelPanel />
           <RecentTradesWidget />
         </div>
-        <div className="lg:col-span-1 space-y-5">
+        <div className="lg:col-span-1 space-y-4">
           <TrustReceiptCard />
           <TradePanel />
           <GraduationAlertCard />

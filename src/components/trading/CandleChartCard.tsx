@@ -200,7 +200,7 @@ export function CandleChartCard() {
     const chart = createChart(el, {
       autoSize: false,
       width: el.clientWidth,
-      height: 440,
+      height: 380,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: "#8f8f88",

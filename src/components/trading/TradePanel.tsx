@@ -42,7 +42,7 @@ function HowToBuyGuide({
   onToggle: () => void;
 }) {
   return (
-    <div className="mt-5 rounded-xl border border-emerald-400/30 bg-emerald-950/20 overflow-hidden">
+    <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/20 overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -56,9 +56,9 @@ function HowToBuyGuide({
         </span>
       </button>
       {open && (
-        <div className="px-4 pb-4 space-y-4 text-[0.8rem] leading-relaxed muted-text">
+        <div className="px-4 pb-3.5 space-y-2.5 text-[0.78rem] leading-relaxed muted-text">
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               A simple guide for new MuloCoin buyers
             </h4>
             <p>
@@ -68,7 +68,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 1 — Connect your wallet
             </h4>
             <p>
@@ -87,7 +87,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 2 — Approve the wallet connection
             </h4>
             <p>
@@ -95,7 +95,7 @@ function HowToBuyGuide({
               Review the request and approve the connection if you want to
               connect your wallet to the MuloCoin website.
             </p>
-            <p className="mt-1 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-amber-200/90">
+            <p className="mt-1 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 text-amber-200/90">
               IMPORTANT: Connecting your wallet does not give MuloCoin access to
               your private keys or seed phrase. Never give your seed phrase or
               private key to anyone.
@@ -103,7 +103,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 3 — Choose how much MULO you want to buy
             </h4>
             <p>
@@ -116,7 +116,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 4 — Click BUY MULO
             </h4>
             <p>
@@ -127,7 +127,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 5 — Review the transaction in your wallet
             </h4>
             <p>
@@ -144,7 +144,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 6 — Approve the purchase
             </h4>
             <p>
@@ -155,7 +155,7 @@ function HowToBuyGuide({
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-foreground mb-1">
+            <h4 className="text-[0.68rem] font-bold text-foreground mb-0.5">
               STEP 7 — Check your $MULO
             </h4>
             <p>
