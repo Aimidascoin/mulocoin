@@ -242,33 +242,23 @@ export type WalletSigner = NonNullable<TradeExecutionDeps["signTransaction"]>;
 export type WalletSender = TradeExecutionDeps["sendTransaction"];
 
 /**
- * Solflare's wallet stack (`wallet-adapter-solflare` 0.6.34 →
- * `@solflare-wallet/sdk` 1.4.2) transport is a base58 string:
- * `WebAdapter.signTransaction` runs `bs58.encode(transaction)` on whatever it
- * is handed. `bs58.encode` only accepts bytes — passing a
- * VersionedTransaction/Transaction object throws `TypeError: Expected Buffer`
- * before the wallet extension is ever reached. Phantom's injected provider
- * deserializes the object itself, so it works with the object unchanged.
+ * Solflare's wallet stack (`wallet-adapter-solflare` → `@solflare-wallet/sdk`
+ * default `Solflare` class) signs a Transaction / VersionedTransaction OBJECT:
+ * the SDK serializes it internally via `transaction.serialize()` and returns a
+ * freshly deserialized signed object. Phantom-like injected providers
+ * deserialize the object themselves, so they also expect the object unchanged.
  *
- * This wrapper serializes the versioned transaction to bytes for Solflare and
- * converts the returned signed bytes back into a VersionedTransaction so the
- * rest of the pipeline is identical for every wallet.
+ * Handing either wallet raw bytes breaks the contract: the SDK calls
+ * `tx.serialize()` on the byte array and throws `e.serialize is not a
+ * function`. The object pass-through below is the single correct shape for
+ * every wallet, so this helper is intentionally a no-op.
  */
 export function createWalletSigner(
   signTransaction: WalletSigner,
   adapterName: string | undefined
 ): WalletSigner {
-  if (!isSolflareAdapter(adapterName)) return signTransaction;
-  return async (transaction: VersionedTransaction) => {
-    const serialized = transaction.serialize();
-    const result = (await signTransaction(
-      serialized as unknown as VersionedTransaction
-    )) as unknown;
-    if (result instanceof Uint8Array) {
-      return VersionedTransaction.deserialize(Uint8Array.from(result));
-    }
-    return result as VersionedTransaction;
-  };
+  void isSolflareAdapter(adapterName);
+  return signTransaction;
 }
 
 export function createWalletSender(
