@@ -34,6 +34,143 @@ const BUY_QUICK = [0.1, 0.5, 1, 5];
 const SELL_QUICK = [0.25, 0.5, 0.75, 1];
 const PLATFORM_FEE_PCT = 0.01;
 
+function HowToBuyGuide({
+  open,
+  onToggle,
+}: {
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="mt-5 rounded-xl border border-emerald-400/30 bg-emerald-950/20 overflow-hidden">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center justify-between px-4 py-3 text-left"
+      >
+        <span className="text-sm font-bold text-emerald-300 tracking-wide">
+          HOW TO BUY $MULO
+        </span>
+        <span className="text-xs text-emerald-300/70">
+          {open ? "Hide" : "Show"}
+        </span>
+      </button>
+      {open && (
+        <div className="px-4 pb-4 space-y-4 text-[0.8rem] leading-relaxed muted-text">
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              A simple guide for new MuloCoin buyers
+            </h4>
+            <p>
+              Buying MULO is simple. Follow these steps carefully and always
+              make sure you are using the official MuloCoin website.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 1 — Connect your wallet
+            </h4>
+            <p>
+              Go to the official MuloCoin website:{" "}
+              <a
+                href="https://www.mulocoin.online"
+                target="_blank"
+                rel="noreferrer"
+                className="text-emerald-300 underline"
+              >
+                www.mulocoin.online
+              </a>
+              . Click CONNECT WALLET. Choose your supported Solana wallet, such
+              as Phantom or another compatible wallet.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 2 — Approve the wallet connection
+            </h4>
+            <p>
+              Your wallet may open separately or display a connection request.
+              Review the request and approve the connection if you want to
+              connect your wallet to the MuloCoin website.
+            </p>
+            <p className="mt-1 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-amber-200/90">
+              IMPORTANT: Connecting your wallet does not give MuloCoin access to
+              your private keys or seed phrase. Never give your seed phrase or
+              private key to anyone.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 3 — Choose how much MULO you want to buy
+            </h4>
+            <p>
+              Go to the TRADE section. Enter the amount of SOL you want to use
+              to purchase MULO. The trading interface will show the amount of
+              MULO you are expected to receive based on the current
+              market/bonding-curve conditions. Review the amount carefully
+              before continuing.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 4 — Click BUY MULO
+            </h4>
+            <p>
+              When you are satisfied with the amount, click{" "}
+              <strong className="text-foreground">BUY MULO</strong>. The
+              transaction will then be prepared for your connected wallet.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 5 — Review the transaction in your wallet
+            </h4>
+            <p>
+              Your wallet will open or display a transaction approval request.
+              Check the details carefully, including:
+            </p>
+            <ul className="list-disc pl-5">
+              <li>The amount of SOL being spent</li>
+              <li>The MULO you are buying</li>
+              <li>Network/transaction fees</li>
+              <li>The destination and transaction details</li>
+            </ul>
+            <p>Only approve the transaction if everything looks correct.</p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 6 — Approve the purchase
+            </h4>
+            <p>
+              Click APPROVE, CONFIRM, or the equivalent button in your wallet.
+              Your wallet will sign the transaction and submit it to the Solana
+              network. Wait for the transaction to complete.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold text-foreground mb-1">
+              STEP 7 — Check your $MULO
+            </h4>
+            <p>
+              Once the transaction is confirmed, check your wallet and the
+              MuloCoin Portfolio/Trade section to verify your MULO balance.
+              Your purchase is recorded on-chain and can be verified on the
+              Solana blockchain.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TradePanel() {
   const { connected, publicKey, sendTransaction, signTransaction, wallet } = useWallet();
   const { connection } = useConnection();
@@ -48,6 +185,8 @@ export function TradePanel() {
   const [slippage, setSlippage] = useState<number>(MULOCOIN.defaultSlippage);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
+  const [buySucceeded, setBuySucceeded] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const priceSol = market.priceSol;
   const parsedAmount = Number(amount) || 0;
@@ -212,6 +351,10 @@ export function TradePanel() {
           : `Broadcast to the network (${result.broadcast}) — confirming… ${shortSig}…`,
         variant: result.confirmed ? "success" : "info",
       });
+      if (side === "buy") {
+        setBuySucceeded(true);
+        setGuideOpen(true);
+      }
     } catch (err) {
       console.error("[trade] failed", { side, amount: parsedAmount, slippage, wallet: publicKey?.toBase58() }, err);
       void reportDiagnostics({
@@ -441,6 +584,13 @@ export function TradePanel() {
           </p>
         )}
       </div>
+
+      {buySucceeded && (
+        <HowToBuyGuide
+          open={guideOpen}
+          onToggle={() => setGuideOpen((v) => !v)}
+        />
+      )}
 
       {previewOpen && preview && (
         <Modal
