@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
   if (!body || typeof body.signedTxBase64 !== "string") {
     return NextResponse.json(
-      { success: false, error: "A signed transaction is required." },
+      { success: false, error: TRADE_MESSAGES.SIGNED_TX_REQUIRED },
       { status: 400 }
     );
   }

@@ -7,6 +7,7 @@ import {
 } from "@/lib/trading/pumpfun/gateway";
 import { pollSignatureConfirmation } from "@/lib/trading/confirmation";
 import { invalidateTradesCache } from "@/services/trades/feed";
+import { TRADE_MESSAGES } from "@/lib/trading/messages";
 
 export const runtime = "nodejs";
 
@@ -19,13 +20,13 @@ export async function POST(request: Request) {
 
   if (!body || typeof body.signedTxBase64 !== "string") {
     return NextResponse.json(
-      { success: false, error: "A signed transaction is required." },
+      { success: false, error: TRADE_MESSAGES.SIGNED_TX_REQUIRED },
       { status: 400 }
     );
   }
   if (!body.wallet || !isValidPubkey(body.wallet)) {
     return NextResponse.json(
-      { success: false, error: "A valid wallet address is required." },
+      { success: false, error: TRADE_MESSAGES.WALLET_REQUIRED },
       { status: 400 }
     );
   }

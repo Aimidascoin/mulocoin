@@ -5,4 +5,5 @@ export const TRADE_MESSAGES = {
   INVALID_WALLET: "Invalid wallet address.",
   WALLET_REQUIRED: "A valid wallet address is required.",
   INVALID_BODY: "Invalid request body.",
+  SIGNED_TX_REQUIRED: "A signed transaction is required.",
 } as const;

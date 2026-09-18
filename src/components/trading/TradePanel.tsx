@@ -177,6 +177,7 @@ export function TradePanel() {
         variant: result.confirmed ? "success" : "info",
       });
     } catch (err) {
+      console.error("[trade] failed", { side, amount: parsedAmount, slippage, wallet: publicKey?.toBase58() }, err);
       notify({
         title: "Trade failed",
         message: toErrorMessage(err),

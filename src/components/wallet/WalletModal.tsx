@@ -18,6 +18,7 @@ import { useAppPlatform } from "@/hooks/useAppPlatform";
 const WALLETS: Array<{ name: string; url: string }> = [
   { name: "Phantom", url: "https://phantom.app/" },
   { name: "Solflare", url: "https://solflare.com/" },
+  { name: "Jupiter", url: "https://jup.ag/" },
 ];
 
 interface WalletModalProps {
@@ -122,6 +123,27 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     [wallets, signMessage, signTransaction, isMobile]
   );
 
+  // The hardcoded rows keep a stable order and offer install links for the
+  // flagship wallets; anything else detected on the device (wallet-standard
+  // wallets like Jupiter's extension or in-app browser) is appended so no
+  // connected wallet is ever hidden.
+  const rows = useMemo(() => {
+    const knownNames = new Set(WALLETS.map((wallet) => wallet.name));
+    const known = WALLETS.map((wallet) => ({
+      name: wallet.name,
+      url: wallet.url,
+      detected: options.find((option) => option.name === wallet.name) ?? null,
+    }));
+    const extras = options
+      .filter((option) => !knownNames.has(option.name))
+      .map((option) => ({
+        name: option.name,
+        url: option.url || WALLETS[2].url,
+        detected: option,
+      }));
+    return [...known, ...extras];
+  }, [options]);
+
   useEffect(() => {
     if (!open) {
       window.setTimeout(() => {
@@ -204,16 +226,16 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   }
 
   function performRowAction(
-    known: { name: string; url: string },
+    { name, url }: { name: string; url: string },
     detected: WalletOption | null,
     links: MobileWalletLinks | null
   ) {
     if (links) {
-      openInWallet(known.name, links);
+      openInWallet(name, links);
     } else if (detected && detected.available) {
       void handleConnect(detected);
     } else {
-      openExternalUrl(known.url);
+      openExternalUrl(url);
     }
   }
 
@@ -256,12 +278,10 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
         </div>
 
         <div className="mt-6 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
-          {WALLETS.map((known) => {
-            const detected =
-              options.find((option) => option.name === known.name) ?? null;
+          {rows.map(({ name, url, detected }) => {
             const links = isMobile
               ? getMobileWalletOpenLinks(
-                  known.name,
+                  name,
                   window.location.href,
                   window.location.origin
                 )
@@ -270,26 +290,26 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
               Boolean(detected && detected.available) && links === null;
             return (
               <div
-                key={known.name}
+                key={name}
                 role="button"
                 tabIndex={0}
-                aria-label={`Open ${known.name}`}
+                aria-label={`Open ${name}`}
                 onClick={() =>
-                  performRowAction(known, detected, links)
+                  performRowAction({ name, url }, detected, links)
                 }
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    performRowAction(known, detected, links);
+                    performRowAction({ name, url }, detected, links);
                   }
                 }}
                 className="flex w-full cursor-pointer select-none items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition group hover:border-gold/40 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
               >
-                <WalletIcon icon={detected?.icon ?? null} name={known.name} />
+                <WalletIcon icon={detected?.icon ?? null} name={name} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm font-bold text-foreground">
-                      {known.name}
+                      {name}
                     </span>
                   </span>
                   <span className="block text-[0.68rem] muted-text">
@@ -309,13 +329,13 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                         href={links.scheme}
                         onClick={(event) => {
                           event.stopPropagation();
-                          trackOpenWallet(known.name);
+                          trackOpenWallet(name);
                         }}
                         className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition group-hover:bg-gold/20"
                       >
                         Open in wallet
                       </a>
-                      {appMiss[known.name] && (
+                      {appMiss[name] && (
                         <a
                           href={links.https}
                           target="_blank"
@@ -337,11 +357,11 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
                       }}
                       className="rounded-full bg-gold/10 px-3 py-1 text-[0.62rem] font-bold uppercase tracking-widest text-gold-strong transition enabled:hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {pendingName === known.name ? "Connecting…" : "Connect"}
+                      {pendingName === name ? "Connecting…" : "Connect"}
                     </button>
                   ) : (
                     <a
-                      href={known.url}
+                      href={url}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(event) => event.stopPropagation()}
