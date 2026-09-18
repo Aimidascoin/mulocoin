@@ -426,4 +426,37 @@ describe("executeTrade", () => {
     });
     expect(result.broadcast).toBe("server");
   });
+
+  it("calls the injected fetch with the globalThis receiver (detached fetch fix)", async () => {
+    const fetch: FetchMock = async () =>
+      jsonBody({
+        success: true,
+        data: { status: "submitted", signature: "sig", broadcast: "server", confirmed: false, err: null },
+      });
+    const thisValues: unknown[] = [];
+    const bound = fetch.bind(globalThis);
+    const wrapped: FetchMock = async (input, init) => {
+      const res = await bound(input, init);
+      return res;
+    };
+    const probe: FetchMock = function (this: unknown, input, init) {
+      thisValues.push(this);
+      return wrapped(input, init);
+    };
+    const run = async () => {
+      const deps = buildDeps({
+        fetch: probe,
+        signTransaction: (async () => ({
+          message: { version: 0, header: { numRequiredSignatures: 1 }, serialize: () => new Uint8Array([1, 2]) },
+          serialize: () => new Uint8Array([1, 2, 3]),
+          signatures: [fakeSig()],
+        })) as unknown as SignMock,
+      });
+      return executeTrade({ side: "buy", amount: 1, slippage: 0.02, mint: "mint", deps });
+    };
+    const promise = run();
+    await promise.catch(() => {});
+    expect(thisValues.length).toBeGreaterThan(0);
+    expect(thisValues.every((value) => value === globalThis)).toBe(true);
+  });
 });

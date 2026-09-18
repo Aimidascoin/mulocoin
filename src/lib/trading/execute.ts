@@ -66,7 +66,7 @@ async function serviceFetch(
   init?: RequestInit
 ): Promise<Response> {
   try {
-    return await deps.fetch(url, init);
+    return await deps.fetch.call(globalThis, url, init);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     console.error(`[execute] ${label} network error:`, url, err);
