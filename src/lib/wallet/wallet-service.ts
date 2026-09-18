@@ -37,10 +37,6 @@ const ORDER: Record<string, number> = {
   Ledger: 6,
 };
 
-export function isWalletOptionEquivalent(name: string): boolean {
-  return ORDER[name] !== undefined;
-}
-
 export function getOrder(name: string): number {
   return ORDER[name] ?? 99;
 }
@@ -86,33 +82,6 @@ export function detectWallets(
     });
 }
 
-export function getWalletCapabilities(
-  adapter: { signMessage?: unknown; signTransaction?: unknown } | null
-): Pick<WalletCapabilities, "signMessage" | "signTransaction"> {
-  return {
-    signMessage: Boolean(adapter && adapter.signMessage != null),
-    signTransaction: Boolean(adapter && adapter.signTransaction != null),
-  };
-}
-
-/** Picks the wallet the app should auto-connect to, or null to show the modal. */
-export function pickAutoConnectOption(
-  options: WalletOption[],
-  isMobile: boolean
-): WalletOption | null {
-  const installed = options.filter(
-    (option) => option.readyState === "Installed"
-  );
-  if (installed.length > 0) return installed[0];
-  if (isMobile) {
-    const loadable = options.filter(
-      (option) => option.readyState === "Loadable"
-    );
-    if (loadable.length > 0) return loadable[0];
-  }
-  return null;
-}
-
 export interface MobileWalletLinks {
   scheme: string;
   https: string;
@@ -147,23 +116,6 @@ export function getMobileWalletOpenLinks(
 ): MobileWalletLinks | null {
   const build = MOBILE_OPEN_LINKS[name];
   return build ? build(currentUrl, origin) : null;
-}
-
-/**
- * Launches the wallet app via its custom scheme and reports whether the page
- * actually handed off (blur/visibility before the timeout). Resolves true when
- * the wallet app took over the screen; false when nothing did (app missing, or
- * the OS blocked the scheme) so the caller can offer a fallback link.
- */
-export async function launchMobileWallet(
-  links: MobileWalletLinks,
-  win: HandoffListenerTarget & { location: { href: string } },
-  doc: HandoffDocument | null,
-  timeoutMs: number
-): Promise<boolean> {
-  const guard = createHandoffGuard(win, doc, timeoutMs);
-  win.location.href = links.scheme;
-  return guard.departed;
 }
 
 export interface HandoffListenerTarget {
@@ -327,16 +279,4 @@ export function getFriendlyError(raw: unknown): string {
 
   if (message) return message;
   return "Unable to connect to your wallet. Please try again.";
-}
-
-export function getConnectLabel(walletName: string): string {
-  return `Connecting to ${walletName}...`;
-}
-
-export function getNetworkErrorLabel(): string {
-  return "Please switch to Solana Mainnet.";
-}
-
-export function getBalanceErrorLabel(): string {
-  return "Unable to retrieve your balance. Please try again.";
 }

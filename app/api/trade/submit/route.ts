@@ -49,7 +49,12 @@ export async function POST(request: Request) {
 
     const result = await submitSignedTransaction(body.signedTxBase64);
 
-    const confirmation = await pollSignatureConfirmation(result.signature);
+    const confirmation = await pollSignatureConfirmation(result.signature, {
+      maxPolls: 8,
+      pollMs: 400,
+      rpcTimeoutMs: 2_500,
+      overallBudgetMs: 6_000,
+    });
 
     if (confirmation.confirmed) {
       invalidateTradesCache();

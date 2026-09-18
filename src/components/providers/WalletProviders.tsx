@@ -9,6 +9,7 @@ import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import { useStandardWalletAdapters } from "@solana/wallet-standard-wallet-adapter-react";
 import { RPC_URL } from "@/lib/constants";
+import { WalletConnectionProvider } from "@/context/wallet/WalletConnectionProvider";
 
 export function WalletProviders({ children }: { children: ReactNode }) {
   const endpoint = useMemo(() => RPC_URL, []);
@@ -26,7 +27,7 @@ export function WalletProviders({ children }: { children: ReactNode }) {
           console.error("Wallet adapter error:", error);
         }}
       >
-        {children}
+        <WalletConnectionProvider>{children}</WalletConnectionProvider>
       </WalletProvider>
     </ConnectionProvider>
   );

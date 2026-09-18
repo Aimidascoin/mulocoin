@@ -6,9 +6,6 @@ import {
   detectWallets,
   getFriendlyError,
   getMobileWalletOpenLinks,
-  getWalletCapabilities,
-  launchMobileWallet,
-  pickAutoConnectOption,
 } from "@/lib/wallet/wallet-service";
 
 function fakeWallet(name: string, readyState: WalletReadyState, opts: { signMessage?: boolean; signTransaction?: boolean } = {}) {
@@ -63,61 +60,6 @@ describe("detectWallets", () => {
     const wallets = [fakeWallet("Mobile", WalletReadyState.Loadable)];
     const options = detectWallets(wallets, { signMessage: false, signTransaction: false }, false);
     expect(options[0].available).toBe(false);
-  });
-});
-
-describe("pickAutoConnectOption", () => {
-  it("picks the top-ranked installed wallet before any loadable mobile wallet", () => {
-    const options = detectWallets(
-      [
-        fakeWallet("Phantom", WalletReadyState.Installed),
-        fakeWallet("Solflare", WalletReadyState.Loadable),
-      ],
-      { signMessage: true, signTransaction: true }
-    );
-    expect(pickAutoConnectOption(options, true)?.name).toBe("Phantom");
-    expect(pickAutoConnectOption(options, false)?.name).toBe("Phantom");
-  });
-
-  it("auto-connects a loadable wallet on mobile (e.g. Solflare app installed)", () => {
-    const options = detectWallets(
-      [
-        fakeWallet("Phantom", WalletReadyState.NotDetected),
-        fakeWallet("Solflare", WalletReadyState.Loadable),
-      ],
-      { signMessage: true, signTransaction: true }
-    );
-    expect(pickAutoConnectOption(options, true)?.name).toBe("Solflare");
-  });
-
-  it("does not auto-launch a loadable wallet on desktop (no deeplink without a wallet app)", () => {
-    const options = detectWallets(
-      [fakeWallet("Solflare", WalletReadyState.Loadable)],
-      { signMessage: true, signTransaction: true }
-    );
-    expect(pickAutoConnectOption(options, false)).toBeNull();
-  });
-
-  it("returns null when nothing is installed or loadable on mobile", () => {
-    const options = detectWallets(
-      [
-        fakeWallet("Phantom", WalletReadyState.NotDetected),
-        fakeWallet("Solflare", WalletReadyState.NotDetected),
-      ],
-      { signMessage: true, signTransaction: true }
-    );
-    expect(pickAutoConnectOption(options, true)).toBeNull();
-  });
-
-  it("ranks multiple installed wallets by the table order (Phantom before Solflare)", () => {
-    const options = detectWallets(
-      [
-        fakeWallet("Solflare", WalletReadyState.Installed),
-        fakeWallet("Phantom", WalletReadyState.Installed),
-      ],
-      { signMessage: true, signTransaction: true }
-    );
-    expect(pickAutoConnectOption(options, false)?.name).toBe("Phantom");
   });
 });
 
@@ -209,67 +151,6 @@ describe("getMobileWalletOpenLinks", () => {
   it("returns null for wallets without a mobile app", () => {
     expect(getMobileWalletOpenLinks("Ledger", url, origin)).toBeNull();
     expect(getMobileWalletOpenLinks("MetaMask", url, origin)).toBeNull();
-  });
-});
-
-describe("launchMobileWallet", () => {
-  function makeWin() {
-    const listeners = new Map<string, Array<() => void>>();
-    return {
-      location: { href: "" },
-      listeners,
-      addEventListener(type: string, handler: () => void) {
-        const list = listeners.get(type) ?? [];
-        list.push(handler);
-        listeners.set(type, list);
-      },
-      removeEventListener(type: string, handler: () => void) {
-        const list = (listeners.get(type) ?? []).filter((h) => h !== handler);
-        listeners.set(type, list);
-      },
-      emit(type: string) {
-        for (const handler of listeners.get(type) ?? []) handler();
-      },
-    };
-  }
-
-  it("navigates to the custom scheme", async () => {
-    const win = makeWin();
-    const links = getMobileWalletOpenLinks("Phantom", "https://dapp.dev/", "https://dapp.dev")!;
-    void launchMobileWallet(links, win, null, 500);
-    expect(win.location.href).toBe(
-      "phantom://ul/browse/https%3A%2F%2Fdapp.dev%2F?ref=https%3A%2F%2Fdapp.dev"
-    );
-    win.emit("blur");
-    await new Promise((r) => setTimeout(r, 10));
-  });
-
-  it("resolves true when the app takes over the page", async () => {
-    const win = makeWin();
-    const links = getMobileWalletOpenLinks("Solflare", "https://dapp.dev/", "https://dapp.dev")!;
-    const result = launchMobileWallet(links, win, null, 500);
-    win.emit("blur");
-    await expect(result).resolves.toBe(true);
-  });
-
-  it("resolves false when no app opens", async () => {
-    const win = makeWin();
-    const links = getMobileWalletOpenLinks("Solflare", "https://dapp.dev/", "https://dapp.dev")!;
-    await expect(launchMobileWallet(links, win, null, 10)).resolves.toBe(false);
-  });
-});
-
-describe("getWalletCapabilities", () => {
-  it("reports capabilities from adapter methods", () => {
-    const caps = getWalletCapabilities({
-      signMessage: async () => new Uint8Array(),
-      signTransaction: async () => ({}),
-    });
-    expect(caps).toEqual({ signMessage: true, signTransaction: true });
-  });
-
-  it("reports none for an adapter without signer methods", () => {
-    expect(getWalletCapabilities(null)).toEqual({ signMessage: false, signTransaction: false });
   });
 });
 

@@ -18,7 +18,6 @@ import { useAppPlatform } from "@/hooks/useAppPlatform";
 const WALLETS: Array<{ name: string; url: string }> = [
   { name: "Phantom", url: "https://phantom.app/" },
   { name: "Solflare", url: "https://solflare.com/" },
-  { name: "Jupiter", url: "https://jup.ag/" },
 ];
 
 interface WalletModalProps {

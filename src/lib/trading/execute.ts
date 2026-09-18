@@ -58,10 +58,30 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+async function serviceFetch(
+  deps: TradeExecutionDeps,
+  label: string,
+  url: string,
+  init?: RequestInit
+): Promise<Response> {
+  try {
+    return await deps.fetch(url, init);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error(`[execute] ${label} network error:`, url, err);
+    throw new Error(
+      `${label} could not reach the trading API (${url}) — ${detail}. ` +
+        `Check that the dashboard server is running and reachable from this browser.`
+    );
+  }
+}
+
 async function fetchQuote(params: ExecuteTradeParams): Promise<unknown> {
   const { side, amount, slippage, mint, deps } = params;
   const wallet = deps.wallet;
-  const res = await deps.fetch(
+  const res = await serviceFetch(
+    deps,
+    "Quote request",
     `/api/quote?side=${side}&amount=${amount}&mint=${mint}&slippage=${slippage}&wallet=${wallet}`,
     { cache: "no-store" }
   );
@@ -85,7 +105,7 @@ async function prepareTrade(
 ): Promise<string> {
   const { side, amount, slippage, mint, deps } = params;
   const wallet = deps.wallet;
-  const res = await deps.fetch("/api/trade/prepare", {
+  const res = await serviceFetch(deps, "Prepare request", "/api/trade/prepare", {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
@@ -119,7 +139,7 @@ async function submitSignedTx(
   deps: TradeExecutionDeps,
   signedTxBase64: string
 ): Promise<{ signature: string; broadcast: string; confirmed: boolean; err?: string | null }> {
-  const res = await deps.fetch("/api/trade/submit", {
+  const res = await serviceFetch(deps, "Submit request", "/api/trade/submit", {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },

@@ -20,14 +20,15 @@ interface RpcStatusWrapper {
 
 async function pollRpc(
   url: string,
-  signature: string
+  signature: string,
+  timeoutMs: number
 ): Promise<
   | { ok: true; value: RpcStatusWrapper }
   | { ok: false; rateLimited: boolean }
 > {
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), RPC_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(url, {
         method: "POST",
@@ -88,15 +89,23 @@ export async function pollSignatureConfirmation(
     maxPolls?: number;
     pollMs?: number;
     rpcUrls?: string[];
+    rpcTimeoutMs?: number;
+    overallBudgetMs?: number;
   }
 ): Promise<SignatureConfirmation> {
   const urls = opts?.rpcUrls ?? getServerRpcUrls();
   const maxPolls = opts?.maxPolls ?? 24;
   const pollMs = opts?.pollMs ?? 500;
+  const rpcTimeoutMs = opts?.rpcTimeoutMs ?? RPC_TIMEOUT_MS;
+  const overallBudgetMs = opts?.overallBudgetMs ?? 8_000;
+  const startedAt = Date.now();
 
   for (let attempt = 0; attempt < maxPolls; attempt++) {
+    const remaining = overallBudgetMs - (Date.now() - startedAt);
+    if (remaining <= 0) break;
+
     const outcomes = await Promise.all(
-      urls.map((url) => pollRpc(url, signature))
+      urls.map((url) => pollRpc(url, signature, Math.min(rpcTimeoutMs, remaining)))
     );
 
     let anyOk = false;

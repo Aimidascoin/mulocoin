@@ -143,4 +143,25 @@ describe("pollSignatureConfirmation", () => {
 
     expect(result.confirmed).toBe(false);
   });
+
+  it("stops polling once the overall budget is exhausted", async () => {
+    let calls = 0;
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      calls++;
+      return {
+        json: async () => ({ result: { value: null } }),
+      } as unknown as Response;
+    });
+
+    const result = await pollSignatureConfirmation(SIG, {
+      maxPolls: 5,
+      pollMs: 0,
+      rpcUrls: ["https://a.sol"],
+      overallBudgetMs: 0,
+    });
+
+    expect(result.confirmed).toBe(false);
+    expect(calls).toBe(0);
+  });
 });
