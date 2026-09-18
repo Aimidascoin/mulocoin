@@ -185,8 +185,7 @@ export function TradePanel() {
   const [slippage, setSlippage] = useState<number>(MULOCOIN.defaultSlippage);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
-  const [buySucceeded, setBuySucceeded] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(true);
 
   const priceSol = market.priceSol;
   const parsedAmount = Number(amount) || 0;
@@ -352,7 +351,6 @@ export function TradePanel() {
         variant: result.confirmed ? "success" : "info",
       });
       if (side === "buy") {
-        setBuySucceeded(true);
         setGuideOpen(true);
       }
     } catch (err) {
@@ -585,12 +583,10 @@ export function TradePanel() {
         )}
       </div>
 
-      {buySucceeded && (
-        <HowToBuyGuide
-          open={guideOpen}
-          onToggle={() => setGuideOpen((v) => !v)}
-        />
-      )}
+      <HowToBuyGuide
+        open={guideOpen}
+        onToggle={() => setGuideOpen((v) => !v)}
+      />
 
       {previewOpen && preview && (
         <Modal
