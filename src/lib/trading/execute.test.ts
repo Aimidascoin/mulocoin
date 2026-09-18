@@ -369,14 +369,12 @@ describe("createWalletSender", () => {
     );
   });
 
-  it("serializes to bytes before handing off to Solflare", async () => {
+  it("rejects Solflare wallet broadcast instead of corrupting the transaction", async () => {
     const inner = vi.fn(async () => "sig");
     const wrapped = createWalletSender(inner as unknown as WalletSender, "Solflare");
     const tx = fakeTx();
-    await wrapped(tx, {} as never);
-    expect(
-      Array.from((inner.mock.calls[0] as unknown as [Uint8Array])[0])
-    ).toEqual([1, 2, 3]);
+    await expect(wrapped(tx, {} as never)).rejects.toThrow(/unsigned transaction/);
+    expect(inner).not.toHaveBeenCalled();
   });
 });
 

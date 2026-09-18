@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { getTradingProvider } from "@/lib/trading/provider";
 import { validateSlippage } from "@/lib/trading";
+import { TRADE_MESSAGES } from "@/lib/trading/messages";
 import { MULO_MINT } from "@/lib/constants";
 
 export const runtime = "nodejs";
@@ -15,23 +16,23 @@ export async function GET(request: Request) {
   const wallet = searchParams.get("wallet") ?? undefined;
 
   if (side !== "buy" && side !== "sell") {
-    return NextResponse.json({ success: false, error: "Invalid side." }, { status: 400 });
+    return NextResponse.json({ success: false, error: TRADE_MESSAGES.INVALID_SIDE }, { status: 400 });
   }
   if (!(amount > 0)) {
     return NextResponse.json(
-      { success: false, error: "Amount must be greater than zero." },
+      { success: false, error: TRADE_MESSAGES.INVALID_AMOUNT },
       { status: 400 }
     );
   }
   if (mint !== MULO_MINT) {
     return NextResponse.json(
-      { success: false, error: "Unsupported mint." },
+      { success: false, error: TRADE_MESSAGES.INVALID_MINT },
       { status: 400 }
     );
   }
   if (wallet && !isValidPubkey(wallet)) {
     return NextResponse.json(
-      { success: false, error: "Invalid wallet address." },
+      { success: false, error: TRADE_MESSAGES.INVALID_WALLET },
       { status: 400 }
     );
   }

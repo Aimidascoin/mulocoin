@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { getTradingProvider } from "@/lib/trading/provider";
 import { validateSlippage } from "@/lib/trading";
+import { TRADE_MESSAGES } from "@/lib/trading/messages";
 import { MULO_MINT } from "@/lib/constants";
 
 export const runtime = "nodejs";
@@ -16,28 +17,28 @@ export async function POST(request: Request) {
   } | null;
 
   if (!body) {
-    return NextResponse.json({ success: false, error: "Invalid request body." }, { status: 400 });
+    return NextResponse.json({ success: false, error: TRADE_MESSAGES.INVALID_BODY }, { status: 400 });
   }
   const { side, amount, mint, slippage, wallet } = body;
 
   if (side !== "buy" && side !== "sell") {
-    return NextResponse.json({ success: false, error: "Invalid side." }, { status: 400 });
+    return NextResponse.json({ success: false, error: TRADE_MESSAGES.INVALID_SIDE }, { status: 400 });
   }
   if (!wallet || !isValidPubkey(wallet)) {
     return NextResponse.json(
-      { success: false, error: "A valid wallet address is required." },
+      { success: false, error: TRADE_MESSAGES.WALLET_REQUIRED },
       { status: 400 }
     );
   }
   if (!(typeof amount === "number" && amount > 0)) {
     return NextResponse.json(
-      { success: false, error: "Amount must be greater than zero." },
+      { success: false, error: TRADE_MESSAGES.INVALID_AMOUNT },
       { status: 400 }
     );
   }
   if (mint && mint !== MULO_MINT) {
     return NextResponse.json(
-      { success: false, error: "Unsupported mint." },
+      { success: false, error: TRADE_MESSAGES.INVALID_MINT },
       { status: 400 }
     );
   }

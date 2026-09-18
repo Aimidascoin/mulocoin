@@ -3,11 +3,13 @@ import { PublicKey, Transaction } from "@solana/web3.js";
 import { getServerConnection } from "@/services/solana/server";
 import { EXPLORER_BASE_URL } from "@/lib/constants";
 import { MUVA } from "@/lib/muva";
+import { TRADE_MESSAGES } from "@/lib/trading/messages";
 
 export const runtime = "nodejs";
 
 const CONFIRM_POLL_MS = 500;
-const CONFIRM_MAX_POLLS = 24;
+const CONFIRM_RPC_TIMEOUT_MS = 2_000;
+const CONFIRM_BUDGET_MS = 8_000;
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -26,7 +28,7 @@ export async function POST(request: Request) {
     new PublicKey(body.wallet ?? "");
   } catch {
     return NextResponse.json(
-      { success: false, error: "A valid wallet address is required." },
+      { success: false, error: TRADE_MESSAGES.WALLET_REQUIRED },
       { status: 400 }
     );
   }
@@ -140,41 +142,76 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForConfirmation(signature: string): Promise<{
+function withTimeout<T>(work: () => Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, ms);
+    work()
+      .then((value) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(null);
+        }
+      });
+  });
+}
+
+interface ConfirmationResult {
   confirmed: boolean;
   slot: number | null;
   err: string | null;
-}> {
-  const connection = getServerConnection();
+}
 
-  for (let attempt = 0; attempt < CONFIRM_MAX_POLLS; attempt++) {
-    try {
-      const status = await connection.getSignatureStatus(signature, {
-        searchTransactionHistory: false,
-      });
-      const value = status?.value;
-      if (value) {
-        if (value.err) {
-          return {
-            confirmed: true,
-            slot: value.slot ?? null,
-            err: compactErr(value.err),
-          };
-        }
-        if (
-          value.confirmationStatus === "confirmed" ||
-          value.confirmationStatus === "finalized"
-        ) {
-          return { confirmed: true, slot: value.slot ?? null, err: null };
-        }
-      }
-    } catch {
-      // transient RPC read failure — keep polling
-    }
-    await sleep(CONFIRM_POLL_MS);
+async function waitForConfirmation(signature: string): Promise<ConfirmationResult> {
+  const connection = getServerConnection();
+  const deadline = Date.now() + CONFIRM_BUDGET_MS;
+
+  while (Date.now() < deadline) {
+    const remaining = deadline - Date.now();
+    const attempt = await withTimeout(() => pollOnce(connection, signature), Math.min(remaining, CONFIRM_RPC_TIMEOUT_MS));
+    if (attempt) return attempt;
+    await sleep(Math.min(CONFIRM_POLL_MS, Math.max(0, deadline - Date.now())));
   }
 
   return { confirmed: false, slot: null, err: null };
+}
+
+async function pollOnce(
+  connection: ReturnType<typeof getServerConnection>,
+  signature: string
+): Promise<ConfirmationResult | null> {
+  const status = await connection.getSignatureStatus(signature, {
+    searchTransactionHistory: false,
+  });
+  const value = status?.value;
+  if (!value) return null;
+  if (value.err) {
+    return {
+      confirmed: true,
+      slot: value.slot ?? null,
+      err: compactErr(value.err),
+    };
+  }
+  if (
+    value.confirmationStatus === "confirmed" ||
+    value.confirmationStatus === "finalized"
+  ) {
+    return { confirmed: true, slot: value.slot ?? null, err: null };
+  }
+  return null;
 }
 
 function compactErr(err: unknown): string {

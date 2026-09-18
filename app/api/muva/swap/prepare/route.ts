@@ -9,6 +9,7 @@ import {
 import { getServerConnection } from "@/services/solana/server";
 import { MUVA } from "@/lib/muva";
 import { fromBaseUnits } from "@/lib/formatting";
+import { TRADE_MESSAGES } from "@/lib/trading/messages";
 
 export const runtime = "nodejs";
 
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
 
   if (!body) {
     return NextResponse.json(
-      { success: false, error: "Invalid request body." },
+      { success: false, error: TRADE_MESSAGES.INVALID_BODY },
       { status: 400 }
     );
   }
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     wallet = new PublicKey(body.wallet ?? "");
   } catch {
     return NextResponse.json(
-      { success: false, error: "A valid wallet address is required." },
+      { success: false, error: TRADE_MESSAGES.WALLET_REQUIRED },
       { status: 400 }
     );
   }

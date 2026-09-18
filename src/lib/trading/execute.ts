@@ -4,6 +4,7 @@ import {
   MessageV0,
 } from "@solana/web3.js";
 import { normalizeTransaction } from "@/lib/trading/bytes";
+import { isSolflareAdapter } from "@/lib/wallet/solflare-safe";
 
 export interface TradeExecutionResult {
   signature: string;
@@ -240,10 +241,6 @@ export type WalletSigner = NonNullable<TradeExecutionDeps["signTransaction"]>;
 
 export type WalletSender = TradeExecutionDeps["sendTransaction"];
 
-function isSolflareAdapter(adapterName: string | undefined): boolean {
-  return /solflare/i.test(adapterName ?? "");
-}
-
 /**
  * Solflare's wallet stack (`wallet-adapter-solflare` 0.6.34 →
  * `@solflare-wallet/sdk` 1.4.2) transport is a base58 string:
@@ -279,11 +276,16 @@ export function createWalletSender(
   adapterName: string | undefined
 ): WalletSender {
   if (!isSolflareAdapter(adapterName)) return sendTransaction;
-  return (transaction: VersionedTransaction, connection: Connection) =>
-    sendTransaction(
-      transaction.serialize() as unknown as VersionedTransaction,
-      connection
+  // The Solflare SDK's signAndSendTransaction transport is also base58 bytes
+  // only; handing it a serialized-V0 byte slice trips the adapter's legacy
+  // Transaction.from() path and silently corrupts the message. Broadcasting
+  // an unsigned transaction is simply not possible through this wallet, so
+  // fail loudly instead of submitting garbage.
+  return async () => {
+    throw new Error(
+      "This wallet does not support broadcasting an unsigned transaction. Approve the signing prompt to continue."
     );
+  };
 }
 
 export function assembleSignedTx(

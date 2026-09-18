@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { Transaction } from "@solana/web3.js";
 import { SlippageSelector } from "@/components/ui/SlippageSelector";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { useToast } from "@/components/ui/toast";
 import { MUVA } from "@/lib/muva";
 import { formatNumber, shortenAddress } from "@/lib/formatting";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
+import {
+  signSerializedBase64,
+  type AnySigner,
+} from "@/lib/wallet/solflare-safe";
 
 type Side = "buy" | "sell";
 type Phase = "idle" | "quoting" | "signed" | "signing" | "submitting" | "success";
@@ -131,9 +134,11 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
     }
     setPhase("signing");
     try {
-      const tx = Transaction.from(Buffer.from(signedTx.txBase64, "base64"));
-      const signed = await signTransaction(tx);
-      const signedBase64 = signed.serialize().toString("base64");
+      const signedBase64 = await signSerializedBase64(
+        signTransaction as AnySigner,
+        walletState.walletName,
+        signedTx.txBase64
+      );
       setPhase("submitting");
       const res = await fetch(`${SWAP_ENDPOINT}/submit`, {
         method: "POST",
