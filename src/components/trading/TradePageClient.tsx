@@ -8,6 +8,7 @@ import { GraduationAlertCard } from "@/components/dashboard/GraduationAlertCard"
 import { TradeHeader } from "@/components/trading/TradeHeader";
 import { MarketContextBar } from "@/components/trading/MarketContextBar";
 import { GmgnIntelPanel } from "@/components/trading/GmgnIntelPanel";
+import { HolderIntelPanel } from "@/components/trading/HolderIntelPanel";
 import { HowToBuyGuide } from "@/components/trading/HowToBuyGuide";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -40,6 +41,7 @@ export function TradePageClient() {
           <CandleChartCard />
           <MarketContextBar />
           <GmgnIntelPanel />
+          <HolderIntelPanel />
           <RecentTradesWidget />
         </div>
         <div className="lg:col-span-1 space-y-4">
