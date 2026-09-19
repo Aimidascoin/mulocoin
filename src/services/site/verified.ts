@@ -32,23 +32,6 @@ export interface VerifiedSnapshot {
   tradingEnabled: boolean | null;
 }
 
-const EMPTY: VerifiedSnapshot = {
-  at: null,
-  priceUsd: null,
-  priceSol: null,
-  curveSol: null,
-  curveTarget: null,
-  curvePct: null,
-  mintAuthorityRenounced: null,
-  freezeAuthorityNone: null,
-  rugcheckScore: null,
-  rugcheckRisks: null,
-  concentrationPct: null,
-  holderCount: null,
-  confirmedTrades: null,
-  tradingEnabled: null,
-};
-
 async function countHolderAccounts(): Promise<number | null> {
   try {
     const connection = getServerConnection();
@@ -66,6 +49,33 @@ export async function fetchVerifiedSnapshot(): Promise<VerifiedSnapshot | null> 
     return snapshotCache.value;
   }
 
+  let snapshot = await computeSnapshot();
+  if (isEmpty(snapshot)) {
+    await new Promise((r) => setTimeout(r, 600));
+    snapshot = await computeSnapshot();
+  }
+
+  if (!isEmpty(snapshot)) {
+    snapshotCache = { at: Date.now(), value: snapshot };
+  }
+  return snapshot;
+}
+
+function isEmpty(s: VerifiedSnapshot): boolean {
+  return (
+    s.priceUsd === null &&
+    s.priceSol === null &&
+    s.curveSol === null &&
+    s.mintAuthorityRenounced === null &&
+    s.freezeAuthorityNone === null &&
+    s.rugcheckScore === null &&
+    s.holderCount === null &&
+    s.confirmedTrades === null &&
+    s.tradingEnabled === null
+  );
+}
+
+async function computeSnapshot(): Promise<VerifiedSnapshot> {
   const settled = await Promise.allSettled([
     fetchPublicMarketData(),
     buildTrustPack(),
@@ -82,19 +92,14 @@ export async function fetchVerifiedSnapshot(): Promise<VerifiedSnapshot | null> 
   const trades =
     tradesRes.status === "fulfilled" ? tradesRes.value : null;
 
-  if (!market && !trust && holderCount === null && !trades) {
-    snapshotCache = { at: Date.now(), value: EMPTY };
-    return EMPTY;
-  }
-
   const mk = market?.market ?? null;
   const curveTarget =
     mk && mk.progress > 0
       ? Math.round((mk.virtualSolReserves / mk.progress) * 100)
       : 85;
 
-  const snapshot: VerifiedSnapshot = {
-    at: Date.now(),
+  return {
+    at: mk ? Date.now() : null,
     priceUsd: mk?.priceUsd ?? null,
     priceSol: mk?.priceSol ?? null,
     curveSol: mk?.virtualSolReserves ?? null,
@@ -110,7 +115,4 @@ export async function fetchVerifiedSnapshot(): Promise<VerifiedSnapshot | null> 
     confirmedTrades: trades?.trades?.length ?? null,
     tradingEnabled: market?.tradingEnabled ?? null,
   };
-
-  snapshotCache = { at: Date.now(), value: snapshot };
-  return snapshot;
 }
