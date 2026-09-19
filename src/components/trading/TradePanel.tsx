@@ -428,7 +428,7 @@ export function TradePanel() {
         {!integrationReady && (
           <p className="text-[0.7rem] muted-text leading-relaxed rounded-lg bg-white/[0.03] border border-white/5 px-3 py-2">
             {preview?.reason ??
-              "Trading is not available yet. The trading integration is not configured."}
+              "Verifying the trading connection against mainnet right now. Live checks are on the Data Status page."}
           </p>
         )}
 

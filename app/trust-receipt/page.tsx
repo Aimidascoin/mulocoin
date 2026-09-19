@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { TrustReceipt } from "@/components/trust-receipt/TrustReceipt";
+import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { WhatsAppIcon } from "@/components/ui/icons";
 
@@ -8,6 +9,8 @@ export const metadata: Metadata = {
   description:
     "A live trust receipt for MuloCoin ($MULO): RugCheck risk score, mint & freeze authority, holder concentration, bonding-curve liquidity and circulating supply — every check linked to its on-chain source.",
 };
+
+export const dynamic = "force-dynamic";
 
 export default function TrustReceiptPage() {
   return (
@@ -25,7 +28,10 @@ export default function TrustReceiptPage() {
           ready to screenshot and share.
         </p>
       </section>
-      <TrustReceipt />
+      <div className="space-y-4">
+        <VerifiedStatusStrip />
+        <TrustReceipt />
+      </div>
 
       <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] px-6 md:px-10 py-10 text-center">
         <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">

@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MULOCOIN } from "@/lib/mulocoin";
+import { MULOCOIN, MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
 import { SOCIAL_LINKS } from "@/lib/constants";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
+import { buildTrustPack } from "@/services/trust/pack";
+import { formatNumber, formatCompact } from "@/lib/formatting";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Verify Official MuloCoin — The Only Real Contract & Channels",
@@ -60,7 +64,84 @@ const SCAM_PATTERNS = [
   },
 ];
 
-export default function VerifyPage() {
+export default async function VerifyPage() {
+  const trust = await buildTrustPack();
+
+  const rows = [
+    {
+      label: "Mint address",
+      value: MULOCOIN.mint,
+      mono: true,
+      href: `https://solscan.io/token/${MULOCOIN.mint}`,
+    },
+    {
+      label: "Standard",
+      value: "Solana Token-2022",
+      href: `https://spl.solana.com/token-2022`,
+    },
+    {
+      label: "Supply",
+      value: formatCompact(Number(MULO_INTEGER_SUPPLY)),
+      href: `https://solscan.io/token/${MULOCOIN.mint}`,
+    },
+    {
+      label: "Decimals",
+      value: String(MULOCOIN.decimals),
+      href: `https://solscan.io/token/${MULOCOIN.mint}`,
+    },
+    {
+      label: "Mint authority",
+      value:
+        trust.mintAuthority === null
+          ? "Renounced (verified on-chain)"
+          : `Set (${trust.mintAuthority})`,
+      ok: trust.mintAuthority === null,
+      href: `https://solscan.io/token/${MULOCOIN.mint}#authority`,
+    },
+    {
+      label: "Freeze authority",
+      value:
+        trust.freezeAuthority === null
+          ? "Unset / none (verified on-chain)"
+          : `Set (${trust.freezeAuthority})`,
+      ok: trust.freezeAuthority === null,
+      href: `https://solscan.io/token/${MULOCOIN.mint}#authority`,
+    },
+  ];
+
+  if (trust.rugcheck) {
+    rows.push({
+      label: "RugCheck score",
+      value:
+        trust.rugcheck.score100 !== null
+          ? `${trust.rugcheck.score100}/100 · ${trust.rugcheck.risks.length} risks`
+          : "No scan found yet",
+      ok: trust.rugcheck.score100 !== null,
+      href: trust.rugcheck.url,
+    });
+  }
+
+  if (trust.nonPoolConcentrationPct !== null) {
+    rows.push({
+      label: "Non-pool concentration",
+      value: `${formatNumber(trust.nonPoolConcentrationPct, 2)}% of supply outside the bonding pool`,
+      href: `https://solscan.io/token/${MULOCOIN.mint}?txTab=Holders`,
+    });
+  }
+
+  if (trust.creator) {
+    rows.push({
+      label: "Creator holding",
+      value:
+        trust.creator.holdingPct !== null
+          ? `${formatNumber(trust.creator.holdingPct, 2)}% (${formatCompact(
+              trust.creator.balanceMulo
+            )} MULO)`
+          : "Creator wallet tracked",
+      href: `https://solscan.io/account/${trust.creator.wallet}`,
+    });
+  }
+
   return (
     <div className="space-y-12 md:space-y-16">
       {/* Hero */}
@@ -93,6 +174,57 @@ export default function VerifyPage() {
           {MULOCOIN.name} ({MULOCOIN.symbol}) · Token-2022 · mint authority
           renounced · freeze authority unset. If the address doesn&apos;t match
           above, skip it.
+        </p>
+      </section>
+
+      {/* Security certificate */}
+      <section className="rounded-2xl border border-white/5 bg-white/[0.02] p-6 md:p-10">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <p className="text-[0.65rem] font-bold uppercase tracking-[0.3em] text-gold-strong">
+            Security certificate
+          </p>
+          {trust.lastVerifiedAt && (
+            <span className="text-[0.62rem] muted-text tabular-nums">
+              Verified on-chain{" "}
+              {new Date(trust.lastVerifiedAt).toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <tbody>
+              {rows.map((row) => (
+                <tr
+                  key={row.label}
+                  className="border-b border-white/5 last:border-0"
+                >
+                  <td className="py-2.5 pr-4 whitespace-nowrap text-[0.7rem] font-bold uppercase tracking-widest muted-text">
+                    {row.label}
+                  </td>
+                  <td className="py-2.5 text-[0.82rem] text-foreground/90">
+                    {row.ok === false ? (
+                      <span className="text-amber-400">{row.value}</span>
+                    ) : row.value}
+                  </td>
+                  <td className="py-2.5 pl-4 text-right">
+                    <a
+                      href={row.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[0.65rem] font-bold text-gold hover:text-gold-strong transition-colors"
+                    >
+                      View <ExternalIcon className="h-3 w-3" />
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-4 text-[0.68rem] muted-text leading-relaxed max-w-2xl">
+          Every row is read live from Solana and linked to the source you can
+          verify yourself. This is a snapshot, not a rating — check the raw
+          account on Solscan before deciding anything.
         </p>
       </section>
 

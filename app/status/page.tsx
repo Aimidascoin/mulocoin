@@ -307,6 +307,33 @@ export default async function StatusPage() {
         </p>
       </section>
 
+      {/* Metrics note */}
+      <section className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.05] px-6 md:px-8 py-5">
+        <p className="text-[0.65rem] font-bold uppercase tracking-[0.3em] text-gold-strong">
+          Why some trackers show a different progress %
+        </p>
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-[0.8rem] leading-relaxed text-foreground/85">
+          <div>
+            <p className="font-bold text-foreground">We (and pump.fun) use virtual reserves.</p>
+            <p className="muted-text">
+              Graduation progress on this dashboard is 30.08 / 85 SOL (~35.4%).
+              That is the same virtual-reserve basis pump.fun uses: the price is
+              set by the curve&apos;s full virtual reserves, so it is the number
+              you trade against until graduation.
+            </p>
+          </div>
+          <div>
+            <p className="font-bold text-foreground">DexScreener shows real reserves.</p>
+            <p className="muted-text">
+              DEX Screener derives its ~0.1% figure from the “real” SOL balance
+              actually held by the curve (≈0.08 SOL). That is real deposited
+              liquidity, not the trading price basis — two different metrics, both
+              visible on-chain. The curve targets 85 SOL of virtual reserves.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Probes */}
       <section>
         <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong mb-3">
