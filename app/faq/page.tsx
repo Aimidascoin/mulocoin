@@ -5,7 +5,7 @@ import { MULOCOIN } from "@/lib/mulocoin";
 export const metadata: Metadata = {
   title: "Frequently Asked Questions — MuloCoin ($MULO)",
   description:
-    "Honest answers about MuloCoin: how to buy, the 1% fee and where it goes, the bonding curve, mint & freeze authority, liquidity lock, supply, and wallet safety.",
+    "Honest answers about MuloCoin: how to buy, the trading fee and where it goes, the bonding curve, mint & freeze authority, liquidity lock, supply, and wallet safety.",
 };
 
 const FAQ_GROUPS: {

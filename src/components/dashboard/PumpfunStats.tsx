@@ -196,7 +196,7 @@ export function PumpfunStats() {
             }
             sub={
               audit?.totalFeesSol != null
-                ? "0.5% partner fee · " + shortenAddress(audit.treasury ?? "Gcf4jEvx48ktNfqZ6xP969451exQwK66UY7f6ymBNN5n")
+                ? "fee account · " + shortenAddress(audit.treasury ?? "Gcf4jEvx48ktNfqZ6xP969451exQwK66UY7f6ymBNN5n")
                 : undefined
             }
           />

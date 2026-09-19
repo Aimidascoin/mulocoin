@@ -24,7 +24,7 @@ const PILLARS = [
   {
     icon: VaultIcon,
     title: "Buyback vault",
-    text: "20% of the 1% trading fee is collected in a buyback vault. The team converts it into buybacks as fees accumulate, progressively reducing the circulating supply — tracked openly, with no automatic burn contract.",
+    text: "Every curve swap carries the pump.fun fee of 1.25% — 0.30% creator fee and 0.95% protocol fee. 20% of the ecosystem share is earmarked for buybacks: the team converts it into buybacks as fees accumulate, progressively reducing the circulating supply — tracked openly, with no automatic burn contract.",
   },
 ];
 

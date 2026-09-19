@@ -193,6 +193,28 @@ export default function TokenomicsPage() {
           protocol and accumulate to the token&apos;s fee wallet. The MuloCoin
           ecosystem then routes those earnings 40 / 40 / 20 as follows:
         </p>
+        <p className="mt-3 text-xs muted-text max-w-3xl leading-relaxed">
+          <span className="text-foreground font-semibold">Total fee: 1.25%.</span>{" "}
+          Per the pump.fun bonding-curve contract, every swap charges a flat
+          1.25% fee — 0.30% to the coin&apos;s creator (the{" "}
+          <span className="text-foreground">Creator Rewards</span> line) and
+          0.95% to the pump.fun protocol. The 40 / 40 / 20 split above is how
+          the MuloCoin ecosystem team routes the token&apos;s share of those
+          accrued earnings once they reach the fee wallet — it does not add any
+          separate platform fee on top of the on-chain 1.25%. Where the
+          dashboard says &ldquo;1%&rdquo;, it is shorthand for the token&apos;s
+          own share before the protocol cut; the total charged on-chain is
+          1.25% as documented by pump.fun:
+          <a
+            className="ml-1 gold-text hover:underline"
+            href="https://pump.fun/docs/fees"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            pump.fun/docs/fees
+          </a>
+          .
+        </p>
 
         <div className="mt-6 glass-card p-6 md:p-8">
           <div className="space-y-4">
