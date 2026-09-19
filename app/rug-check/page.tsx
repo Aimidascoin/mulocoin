@@ -82,7 +82,7 @@ const SIXTY_SEC = [
   {
     n: 3,
     label: "Holders spread?",
-    check: "No single whale dump",
+    check: "Ownership not highly concentrated",
     target: "Dashboard",
     href: "/#holders",
   },

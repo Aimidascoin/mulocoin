@@ -84,6 +84,31 @@ export default function RiskDisclosurePage() {
 
       <GlassCard>
         <h2 className="text-lg font-bold text-foreground mb-4">
+          Liquidity Risk
+        </h2>
+        <p className="muted-text text-sm leading-relaxed">
+          A holder may not be able to sell a desired amount at or near the
+          displayed market price. Liquidity on a bonding curve and on smaller
+          markets can be thin, so large sells can move the price down
+          significantly, and there is no guarantee a buyer exists at any given
+          moment.
+        </p>
+      </GlassCard>
+
+      <GlassCard>
+        <h2 className="text-lg font-bold text-foreground mb-4">
+          Market Manipulation Risk
+        </h2>
+        <p className="muted-text text-sm leading-relaxed">
+          Small markets can experience substantial price movements from
+          relatively small trades. Prices may be affected by coordinated
+          buying or selling, wash trading, or other manipulative activity that
+          is outside the MuloCoin team&apos;s control.
+        </p>
+      </GlassCard>
+
+      <GlassCard>
+        <h2 className="text-lg font-bold text-foreground mb-4">
           Verify Every Transaction
         </h2>
         <p className="muted-text text-sm leading-relaxed">

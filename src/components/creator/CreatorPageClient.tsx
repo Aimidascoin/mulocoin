@@ -59,8 +59,8 @@ export function CreatorPageClient() {
             title="Creator Access Required"
             message={
               CREATOR_WALLET
-                ? `This page is restricted to the configured creator wallet (${shortenAddress(CREATOR_WALLET)}). Your connected wallet (${walletState.connected ? shortenAddress(walletState.publicKey ?? "") : "not connected"}) is not authorized. Set NEXT_PUBLIC_CREATOR_WALLET_ADDRESS to the creator wallet.`
-                : "Set NEXT_PUBLIC_CREATOR_WALLET_ADDRESS to the creator wallet."
+                ? `This section is restricted to authorized MuloCoin administrators. Connect the creator wallet (${shortenAddress(CREATOR_WALLET)}) to continue. Currently connected: ${walletState.connected ? shortenAddress(walletState.publicKey ?? "") : "no wallet connected"}.`
+                : "This section is restricted to authorized MuloCoin administrators. Connect the creator wallet to continue."
             }
           />
         </GlassCard>

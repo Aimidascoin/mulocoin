@@ -5,6 +5,8 @@ import { getServerConnection } from "@/services/solana/server";
 import { fetchPublicMarketData } from "@/services/market/server-market";
 import { buildTrustPack } from "@/services/trust/pack";
 import { fetchRecentTrades } from "@/services/trades/feed";
+import { bondingCurvePda } from "@/lib/trading/pumpfun/constants";
+import { fromBaseUnits } from "@/lib/formatting";
 
 assertServerOnly();
 
@@ -27,9 +29,13 @@ export interface VerifiedSnapshot {
   rugcheckScore: number | null;
   rugcheckRisks: number | null;
   concentrationPct: number | null;
+  creatorPct: number | null;
   holderCount: number | null;
   confirmedTrades: number | null;
   tradingEnabled: boolean | null;
+  supplyCirculating: number | null;
+  supplyLocked: number | null;
+  supplySymbol: string | null;
 }
 
 async function countHolderAccounts(): Promise<number | null> {
@@ -39,6 +45,37 @@ async function countHolderAccounts(): Promise<number | null> {
       new PublicKey(MULOCOIN.mint)
     );
     return value.length;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchSupplyFacts(): Promise<{
+  circulating: number;
+  locked: number;
+  symbol: string;
+} | null> {
+  try {
+    const connection = getServerConnection();
+    const mint = new PublicKey(MULOCOIN.mint);
+    const accounts = await connection.getParsedTokenAccountsByOwner(
+      bondingCurvePda(mint),
+      { mint }
+    );
+    let locked = 0;
+    for (const { account } of accounts.value) {
+      const base = (
+        account.data as {
+          parsed?: { info?: { tokenAmount?: { amount?: string } } };
+        }
+      )?.parsed?.info?.tokenAmount?.amount;
+      if (base) locked += fromBaseUnits(Number(base), MULOCOIN.decimals);
+    }
+    return {
+      circulating: Math.round(Math.max(0, MULOCOIN.totalSupply - locked)),
+      locked,
+      symbol: MULOCOIN.ticker,
+    };
   } catch {
     return null;
   }
@@ -81,9 +118,10 @@ async function computeSnapshot(): Promise<VerifiedSnapshot> {
     buildTrustPack(),
     countHolderAccounts(),
     fetchRecentTrades({}),
+    fetchSupplyFacts(),
   ]);
 
-  const [marketRes, trustRes, holderRes, tradesRes] = settled;
+  const [marketRes, trustRes, holderRes, tradesRes, supplyRes] = settled;
 
   const market = marketRes.status === "fulfilled" ? marketRes.value : null;
   const trust = trustRes.status === "fulfilled" ? trustRes.value : null;
@@ -91,6 +129,7 @@ async function computeSnapshot(): Promise<VerifiedSnapshot> {
     holderRes.status === "fulfilled" ? holderRes.value : null;
   const trades =
     tradesRes.status === "fulfilled" ? tradesRes.value : null;
+  const supply = supplyRes.status === "fulfilled" ? supplyRes.value : null;
 
   const mk = market?.market ?? null;
   const curveTarget =
@@ -111,8 +150,12 @@ async function computeSnapshot(): Promise<VerifiedSnapshot> {
     rugcheckScore: trust?.rugcheck?.score100 ?? null,
     rugcheckRisks: trust?.rugcheck?.risks?.length ?? null,
     concentrationPct: trust?.nonPoolConcentrationPct ?? null,
+    creatorPct: trust?.creator?.holdingPct ?? null,
     holderCount,
     confirmedTrades: trades?.trades?.length ?? null,
     tradingEnabled: market?.tradingEnabled ?? null,
+    supplyCirculating: supply?.circulating ?? null,
+    supplyLocked: supply?.locked ?? null,
+    supplySymbol: supply?.symbol ?? null,
   };
 }

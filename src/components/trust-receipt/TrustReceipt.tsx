@@ -13,6 +13,21 @@ import { MULOCOIN } from "@/lib/mulocoin";
 const RECEIPT_URL = "https://www.mulocoin.online/trust-receipt";
 const MANIFEST_URL = "https://www.mulocoin.online/api/mulocoin/manifest";
 
+export interface ReceiptSeed {
+  rugcheckScore: number | null;
+  rugcheckRisks: number | null;
+  mintAuthorityRenounced: boolean | null;
+  freezeAuthorityNone: boolean | null;
+  concentrationPct: number | null;
+  creatorPct: number | null;
+  curveSol: number | null;
+  curveTarget: number | null;
+  curvePct: number | null;
+  supplyCirculating: number | null;
+  supplyLocked: number | null;
+  supplySymbol: string | null;
+}
+
 type RowStatus = "pass" | "pending";
 
 interface ReceiptRow {
@@ -58,7 +73,7 @@ function Row({ row }: { row: ReceiptRow }) {
   );
 }
 
-export function TrustReceipt() {
+export function TrustReceipt({ seed }: { seed?: ReceiptSeed | null }) {
   const trust = useTrustPack(60_000);
   const curve = useBondingCurve();
   const supply = useSupply(60_000);
@@ -70,33 +85,61 @@ export function TrustReceipt() {
   }, []);
 
   const rc = trust.data?.rugcheck;
-  const creatorPct = trust.data?.creator?.holdingPct ?? null;
-  const concentration = trust.data?.nonPoolConcentrationPct ?? null;
+  const rcScore = rc?.score100 ?? seed?.rugcheckScore ?? null;
+  const rcRiskList = rc?.risks;
+  const rcRisks = Array.isArray(rcRiskList)
+    ? rcRiskList.length
+    : seed?.rugcheckRisks ?? null;
+
+  const mintRenounced = trust.data
+    ? trust.data.mintAuthority === null
+    : seed?.mintAuthorityRenounced === true;
+  const freezeNone = trust.data
+    ? trust.data.freezeAuthority === null
+    : seed?.freezeAuthorityNone === true;
+
+  const creatorPct =
+    trust.data?.creator?.holdingPct ?? seed?.creatorPct ?? null;
+  const concentration =
+    trust.data?.nonPoolConcentrationPct ?? seed?.concentrationPct ?? null;
+
+  const curveCurrent = curve.data.currentSol ?? seed?.curveSol ?? null;
+  const curveTarget =
+    curve.data.targetSol ?? seed?.curveTarget ?? MULOCOIN.graduationTargetSol;
+  const curveProgress = curve.data.progressPct ?? seed?.curvePct ?? null;
+
+  const supplyCirculating =
+    supply.data?.circulatingSupply ?? seed?.supplyCirculating ?? null;
+  const supplyLocked =
+    supply.data?.lockedInCurve ?? seed?.supplyLocked ?? null;
+  const supplySymbol = supply.data?.symbol ?? seed?.supplySymbol ?? "MULO";
 
   const rows: ReceiptRow[] = [
     {
       label: "RugCheck Risk Scan",
       value:
-        rc?.score100 === null || rc?.score100 === undefined
+        rcScore === null
           ? "Awaiting scan"
-          : `${rc.score100}/100 · ${
-              Array.isArray(rc.risks) ? rc.risks.length : 0
-            } risks flagged`,
-      status: rc?.score100 === undefined ? "pending" : "pass",
+          : `${rcScore}/100 · ${rcRisks ?? 0} risks flagged`,
+      status: rcScore === null ? "pending" : "pass",
       verifyHref: rc?.url,
       verifyLabel: "Full report",
     },
     {
       label: "Mint Authority",
-      value: trust.data?.mintAuthority === null ? "Renounced — no one can mint" : "Awaiting on-chain data",
-      status: trust.data?.mintAuthority === null ? "pass" : "pending",
+      value: mintRenounced
+        ? "Renounced — no one can mint"
+        : "Awaiting on-chain data",
+      status: mintRenounced ? "pass" : "pending",
       verifyHref: `https://solscan.io/token/${MULOCOIN.mint}`,
       verifyLabel: "Verify on Solscan",
     },
     {
       label: "Freeze Authority",
-      value: trust.data?.freezeAuthority === null ? "Not set — no one can freeze" : "Awaiting on-chain data",
-      status: trust.data?.freezeAuthority === null ? "pass" : "pending",
+      value: freezeNone
+        ? "Not set — no one can freeze"
+        : "Awaiting on-chain data",
+      status: freezeNone ? "pass" : "pending",
       verifyHref: `https://solscan.io/token/${MULOCOIN.mint}`,
       verifyLabel: "Verify on Solscan",
     },
@@ -123,23 +166,23 @@ export function TrustReceipt() {
     {
       label: "Bonding Curve Liquidity",
       value:
-        curve.data.progressPct === null
+        curveProgress === null
           ? "Awaiting curve data"
-          : `${formatNumber(curve.data.currentSol, 2)} SOL / ${formatNumber(
-              curve.data.targetSol,
+          : `${formatNumber(curveCurrent ?? 0, 2)} SOL / ${formatNumber(
+              curveTarget,
               0
-            )} SOL target · ${formatNumber(curve.data.progressPct, 1)}%`,
-      status: curve.data.progressPct === null ? "pending" : "pass",
+            )} SOL target · ${formatNumber(curveProgress, 1)}%`,
+      status: curveProgress === null ? "pending" : "pass",
     },
     {
       label: "Circulating Supply",
       value:
-        supply.data === null
+        supplyCirculating === null
           ? "Awaiting supply data"
-          : `${formatCompact(supply.data.circulatingSupply)} ${supply.data.symbol} in circulation · ${formatCompact(
-              supply.data.lockedInCurve
+          : `${formatCompact(supplyCirculating)} ${supplySymbol} in circulation · ${formatCompact(
+              supplyLocked ?? 0
             )} curve-locked`,
-      status: supply.data === null ? "pending" : "pass",
+      status: supplyCirculating === null ? "pending" : "pass",
     },
     {
       label: "Launch Model",

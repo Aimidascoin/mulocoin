@@ -35,6 +35,9 @@ export function Hero() {
         : "Awaiting verified price";
 
   const mintRenounced = trust?.mintAuthority === null;
+  const mintSet = trust != null && trust.mintAuthority !== null;
+  const freezeNone = trust?.freezeAuthority === null;
+  const freezeSet = trust != null && trust.freezeAuthority !== null;
   const rugcheckScore = trust?.rugcheck?.score100 ?? null;
   const solscanUrl = `https://solscan.io/token/${MULOCOIN.mint}`;
 
@@ -170,22 +173,30 @@ export function Hero() {
             href={solscanUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 hover:text-gold-strong"
+            className={`inline-flex items-center gap-1 hover:text-gold-strong ${
+              mintSet ? "text-amber-400" : ""
+            }`}
           >
             {mintRenounced
               ? "Mint authority renounced"
-              : "Mint authority is set"}
+              : mintSet
+                ? "Mint authority is set — verify"
+                : "Mint authority — verifying"}
             <ExternalIcon className="h-3 w-3" />
           </a>
           <a
             href={solscanUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 hover:text-gold-strong"
+            className={`inline-flex items-center gap-1 hover:text-gold-strong ${
+              freezeSet ? "text-amber-400" : ""
+            }`}
           >
-            {trust?.freezeAuthority === null
+            {freezeNone
               ? "No freeze authority"
-              : "Freeze authority set"}
+              : freezeSet
+                ? "Freeze authority is set — verify"
+                : "Freeze authority — verifying"}
             <ExternalIcon className="h-3 w-3" />
           </a>
           {SOCIAL_LINKS.whatsapp && (

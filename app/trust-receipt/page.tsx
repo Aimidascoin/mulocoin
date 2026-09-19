@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { TrustReceipt } from "@/components/trust-receipt/TrustReceipt";
 import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
+import { fetchVerifiedSnapshot } from "@/services/site/verified";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { WhatsAppIcon } from "@/components/ui/icons";
 
@@ -12,7 +13,9 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function TrustReceiptPage() {
+export default async function TrustReceiptPage() {
+  const snapshot = await fetchVerifiedSnapshot();
+
   return (
     <div className="space-y-10 md:space-y-14">
       <section className="text-center max-w-2xl mx-auto">
@@ -30,7 +33,7 @@ export default function TrustReceiptPage() {
       </section>
       <div className="space-y-4">
         <VerifiedStatusStrip />
-        <TrustReceipt />
+        <TrustReceipt seed={snapshot} />
       </div>
 
       <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] px-6 md:px-10 py-10 text-center">

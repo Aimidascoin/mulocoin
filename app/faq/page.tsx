@@ -29,7 +29,7 @@ const FAQ_GROUPS: {
       },
       {
         q: "Is there a trading fee?",
-        a: `Yes — ${MULOCOIN.tradingFeePct * 100}% per swap. It is split between the creator ecosystem, the treasury, and a Buyback Fund (40% / 40% / 20%). Buybacks are executed manually as fees accumulate — there is no automatic burn contract, and we don't claim there is.`,
+        a: `Every swap on the pump.fun bonding curve carries a total fee of 1.25% — 0.30% to the coin's creator and 0.95% to the pump.fun protocol. MuloCoin's ecosystem then routes its share of the accumulated fees 40% / 40% / 20%: creator rewards, treasury, and a Buyback Fund. Buybacks are executed manually as fees accumulate — there is no automatic burn contract, and we don't claim there is.`,
       },
     ],
   },
@@ -77,7 +77,7 @@ const FAQ_GROUPS: {
       },
       {
         q: "Are tokens burned?",
-        a: `Currently no automatic burn contract exists. The Buyback Fund (20% of trading fees) buys back tokens manually as fees accumulate and removes them from circulation where the team decides to execute it. We state this plainly rather than claiming a perpetual burn.`,
+        a: `Currently no automatic burn contract exists. The Buyback Fund (20% of the ecosystem's fee allocation) buys back tokens manually as fees accumulate and removes them from circulation where the team decides to execute it. We state this plainly rather than claiming a perpetual burn.`,
       },
     ],
   },

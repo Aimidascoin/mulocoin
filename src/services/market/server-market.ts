@@ -37,9 +37,9 @@ export interface PublicMarketData {
   updatedAt: number;
 }
 
-async function fetchJupiterUsd(
+async function fetchJupiterPrices(
   mint: string
-): Promise<number | null> {
+): Promise<{ mulo: number | null; sol: number | null }> {
   try {
     const json = (await fetch(
       `https://price.jup.ag/v6/price?ids=${mint},${WSOL_MINT}`,
@@ -48,17 +48,21 @@ async function fetchJupiterUsd(
       data?: Record<string, { price?: string } | undefined>;
     } | null;
     const mulo = Number(json?.data?.[mint]?.price ?? 0);
-    return mulo > 0 ? mulo : null;
+    const sol = Number(json?.data?.[WSOL_MINT]?.price ?? 0);
+    return {
+      mulo: mulo > 0 ? mulo : null,
+      sol: sol > 0 ? sol : null,
+    };
   } catch {
-    return null;
+    return { mulo: null, sol: null };
   }
 }
 
 export async function fetchPublicMarketData(): Promise<PublicMarketData> {
-  const [verification, provider, priceUsd] = await Promise.all([
+  const [verification, provider, prices] = await Promise.all([
     buildProviderVerification(),
     getTradingProvider(),
-    fetchJupiterUsd(MULOCOIN.mint),
+    fetchJupiterPrices(MULOCOIN.mint),
   ]);
 
   const market: TokenMarket | null = verification.marketExists
@@ -81,6 +85,11 @@ export async function fetchPublicMarketData(): Promise<PublicMarketData> {
   }
 
   const hasLivePrice = market.priceSOL > 0 || market.realSolReserves > 0;
+
+  let priceUsd = prices.mulo;
+  if (priceUsd === null && prices.sol !== null && market.priceSOL > 0) {
+    priceUsd = market.priceSOL * prices.sol;
+  }
 
   return {
     status: hasLivePrice ? "ready" : "unavailable",
