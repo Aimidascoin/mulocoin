@@ -7,6 +7,11 @@ import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { formatNumber, formatSolShort } from "@/lib/formatting";
 import { WhatsAppIcon } from "@/components/ui/icons";
 
+function shareOnX(text: string) {
+  const url = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
+  window.open(url, "_blank", "noopener,noreferrer,width=600,height=400");
+}
+
 const NOTIFY_TEXT =
   "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to a public pool.";
 
@@ -38,22 +43,52 @@ export function GraduationAlertCard() {
           </p>
         </div>
         {graduated ? (
-          <Link
-            href="/trade"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
-          >
-            TRADE $MULO
-          </Link>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                shareOnX(
+                  `$MULO has graduated! The bonding curve is complete and liquidity has migrated to a public AMM pool.\n\nTrade now → https://mulocoin.online/trade`
+                )
+              }
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-blue-900/40 transition-colors hover:bg-[#1a8cd8]"
+            >
+              SHARE ON X
+            </button>
+            <Link
+              href="/trade"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+            >
+              TRADE $MULO
+            </Link>
+          </div>
         ) : (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
-          >
-            <WhatsAppIcon className="h-4 w-4" />
-            WHATSAPP ALERT
-          </a>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                shareOnX(
+                  `$MULO bonding curve is ${formatNumber(pct, 1)}% filled!\n\n${
+                    current !== null
+                      ? `${formatSolShort(current)} SOL raised of ${formatSolShort(target)} target`
+                      : `${formatSolShort(target)} SOL target`
+                  }\n\nBuy now before graduation → https://mulocoin.online/trade`
+                )
+              }
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-blue-900/40 transition-colors hover:bg-[#1a8cd8]"
+            >
+              SHARE ON X
+            </button>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+              WHATSAPP ALERT
+            </a>
+          </div>
         )}
       </div>
 
