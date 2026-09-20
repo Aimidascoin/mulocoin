@@ -2,20 +2,24 @@
 
 import { useHolders } from "@/hooks/useHolders";
 import { useRecentTrades } from "@/hooks/useRecentTrades";
-import { WHALE_THRESHOLD_MULO } from "@/lib/constants";
-import { formatCompact, formatNumber } from "@/lib/formatting";
+import { useBondingCurve } from "@/hooks/useBondingCurve";
+import { useMarketData } from "@/hooks/useMarketData";
+import { formatNumber, formatUsd } from "@/lib/formatting";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { HoldersWidget } from "@/components/dashboard/HoldersWidget";
 import { WhaleAlertsWidget } from "@/components/dashboard/WhaleAlertsWidget";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
+import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
+import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
 
 export function AnalyticsPageClient() {
   const { data: holdersData } = useHolders();
   const { data: tradesData } = useRecentTrades();
+  const { data: curveData } = useBondingCurve();
+
+  const { data: marketData } = useMarketData();
 
   const top5Pct =
     holdersData.status === "ready"
@@ -38,49 +42,100 @@ export function AnalyticsPageClient() {
         }}
         title="On-Chain Analytics"
         subtitle="Live market snapshot, holder distribution and on-chain activity for MuloCoin."
-        right={
-          <Badge variant="green" pulse>
-            Live
-          </Badge>
-        }
       />
 
+      {/* ── Top stat cards ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
-          label="Holder Count"
+          label="Price"
           value={
-            holdersData.status === "ready" && holdersData.holderCount !== null
-              ? holdersData.holderCount.toLocaleString()
+            marketData.status === "ready" && marketData.priceUsd !== null
+              ? formatUsd(marketData.priceUsd)
               : "--"
           }
           sub={
-            holdersData.status === "ready"
-              ? undefined
-              : "Awaiting indexer"
+            marketData.status === "ready" && marketData.change24hPct !== null
+              ? `${marketData.change24hPct >= 0 ? "+" : ""}${formatNumber(marketData.change24hPct, 1)}% 24h`
+              : "Awaiting price data"
           }
         />
         <StatCard
-          label="Largest Concentration"
-          value={top5Pct !== null ? `${formatNumber(top5Pct, 2)}%` : "--"}
-          sub="Top 5 accounts"
+          label="Market Cap"
+          value={
+            marketData.status === "ready" && marketData.marketCapUsd !== null
+              ? formatUsd(marketData.marketCapUsd, { compact: true })
+              : "--"
+          }
+          sub="Fully diluted"
           accent
         />
         <StatCard
-          label="Whale Threshold"
-          value={`${formatCompact(WHALE_THRESHOLD_MULO)} MULO`}
-          sub="Configurable threshold"
+          label="Bonding Curve"
+          value={
+            curveData.progressPct !== null
+              ? `${formatNumber(curveData.progressPct, 1)}%`
+              : "--"
+          }
+          sub={
+            curveData.currentSol !== null
+              ? `${formatNumber(curveData.currentSol, 2)} / ${formatNumber(curveData.targetSol, 2)} SOL`
+              : "Loading curve…"
+          }
         />
         <StatCard
-          label="Trade Feed"
+          label="Trades"
           value={
-            tradesData.status === "ready" && tradesData.available
+            tradesData.status === "ready" && tradesData.trades.length > 0
               ? `${tradesData.trades.length} txs`
-              : "Unavailable"
+              : tradesData.status === "ready"
+                ? "0 txs"
+                : "Unavailable"
           }
-          sub="Verified"
+          sub="On-chain verified"
         />
       </div>
 
+      {/* ── Supply overview ── */}
+      <LiveSupplyPanel />
+
+      {/* ── Bonding curve ── */}
+      <div className="grid lg:grid-cols-2 gap-3">
+        <BondingCurveCard />
+        <div className="glass-card p-6">
+          <h3 className="text-sm font-bold uppercase tracking-widest mb-3">
+            Holder Concentration
+          </h3>
+          {holdersData.status === "ready" && top10Pct !== null ? (
+            <div>
+              <div className="flex items-baseline justify-between mb-2">
+                <span className="text-2xl font-bold tabular-nums gold-text">
+                  {formatNumber(top10Pct, 2)}%
+                </span>
+                <span className="text-xs muted-text">Top 10 accounts</span>
+              </div>
+              <ProgressBar value={top10Pct} />
+              <p className="mt-3 text-[0.68rem] muted-text">
+                {top5Pct !== null && (
+                  <>
+                    Top 5 hold{" "}
+                    <span className="gold-text font-semibold">
+                      {formatNumber(top5Pct, 2)}%
+                    </span>
+                    .
+                  </>
+                )}{" "}
+                Full holder distribution requires an indexer.
+              </p>
+            </div>
+          ) : (
+            <div className="py-4 text-center">
+              <p className="muted-text text-sm">Awaiting on-chain data</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Holders + whale alerts ── */}
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2">
           <HoldersWidget />
@@ -90,31 +145,7 @@ export function AnalyticsPageClient() {
         </div>
       </div>
 
-      <GlassCard>
-        <h3 className="text-sm font-bold uppercase tracking-widest mb-4">
-          Holder Concentration
-        </h3>
-        {holdersData.status === "ready" && top10Pct !== null ? (
-          <div>
-            <div className="flex items-baseline justify-between mb-2">
-              <span className="text-2xl font-bold tabular-nums gold-text">
-                {formatNumber(top10Pct, 2)}%
-              </span>
-              <span className="text-xs muted-text">Top 10 accounts</span>
-            </div>
-            <ProgressBar value={top10Pct} />
-            <p className="mt-3 text-[0.68rem] muted-text">
-              Based on the largest on-chain accounts. Full holder distribution requires an
-              indexer.
-            </p>
-          </div>
-        ) : (
-          <div className="py-4 text-center">
-            <p className="muted-text text-sm">Awaiting on-chain data</p>
-          </div>
-        )}
-      </GlassCard>
-
+      {/* ── Recent trades ── */}
       <RecentTradesWidget />
     </div>
   );
