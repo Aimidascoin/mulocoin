@@ -18,8 +18,10 @@ import {
 } from "lightweight-charts";
 import { DEMO_MODE } from "@/lib/constants";
 import { demoCandles } from "@/lib/demo";
+import { formatNumber } from "@/lib/formatting";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/Badge";
+import { usePrices } from "@/context/prices/PriceProvider";
 
 const INTERVALS = [
   { id: "1m", sec: 60 },
@@ -83,6 +85,7 @@ function fmtChangePct(v: number | null | undefined): string {
 }
 
 export function CandleChartCard() {
+  const { prices } = usePrices();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRefs = useRef<SeriesRefs | null>(null);
@@ -497,6 +500,16 @@ export function CandleChartCard() {
                 </span>
               )}
             </div>
+            {prices.muloUsd !== null && prices.muloUsd > 0 && (
+              <p className="mt-1 text-xs muted-text tabular-nums">
+                ≈ $
+                {formatNumber(
+                  prices.muloUsd,
+                  Math.abs(prices.muloUsd) < 0.001 ? 8 : 6
+                )}{" "}
+                USD
+              </p>
+            )}
           </div>
         </div>
 
