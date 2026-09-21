@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { StatCard } from "@/components/ui/StatCard";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { CheckIcon } from "@/components/ui/icons";
 import { MuvaTradePanel } from "@/components/muva/MuvaTradePanel";
 import { IncomePanel } from "@/components/muva/IncomePanel";
 import { useMuvaMarket } from "@/hooks/useMuvaMarket";
@@ -141,9 +142,10 @@ export function MuvaPageClient() {
         <p className="mt-2 text-xs muted-text">
           {curveComplete ? (
             <>
-              MUVA&apos;s bonding curve reached the 10 SOL migration threshold
-              at launch and is complete. Finalizing the DAMM v2 migration moves
-              the locked LP to Meteora with trading fully unlocked.
+              MUVA&apos;s bonding curve reached the 10 SOL migration threshold at
+              launch and the pool has already migrated to Meteora DAMM. Curve
+              trading on this contract is complete — the remaining reserves are
+              migration leftovers and no live market currently backs MUVA.
             </>
           ) : (
             <>
@@ -180,29 +182,92 @@ export function MuvaPageClient() {
             </dl>
           </GlassCard>
 
-          <GlassCard>
-          <h3 className="text-sm font-bold uppercase tracking-widest gold-text mb-3">
-            Trade MUVA right here
-          </h3>
-          <p className="text-sm muted-text mb-3">
-            Your native swap terminal is mounted above — buy and sell MUVA
-            in-app. You never leave this webapp.
-          </p>
-          <a
-            href="#muva-trade"
-            onClick={(event) => {
-              event.preventDefault();
-              document
-                .getElementById("muva-trade")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-            className="px-4 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-100 hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors text-center inline-flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-          >
-            Trade MUVA now
-          </a>
-          </GlassCard>
+          {curveComplete ? (
+            <GlassCard>
+              <h3 className="text-sm font-bold uppercase tracking-widest gold-text mb-3">
+                MUVA market status
+              </h3>
+              <dl className="space-y-3 text-sm">
+                <StatusRow
+                  done
+                  label="Bonding curve"
+                  value="Completed"
+                />
+                <StatusRow
+                  done
+                  label="DAMM migration"
+                  value="Completed"
+                />
+                <StatusRow
+                  label="Live liquidity"
+                  value="None found on-chain"
+                />
+                <StatusRow
+                  label="Reserves remaining"
+                  value={`${formatNumber(p.quoteReserve, 6)} SOL · ${formatCompact(p.baseReserve)} MUVA`}
+                />
+              </dl>
+              <p className="mt-4 text-xs muted-text leading-relaxed">
+                The pool migrated with no live market behind it. Trading on this
+                listing stays closed until MUVA liquidity is re-established; the
+                reserves above remain on-chain untouched.
+              </p>
+            </GlassCard>
+          ) : (
+            <GlassCard>
+              <h3 className="text-sm font-bold uppercase tracking-widest gold-text mb-3">
+                Trade MUVA right here
+              </h3>
+              <p className="text-sm muted-text mb-3">
+                Your native swap terminal is mounted above — buy and sell MUVA
+                in-app. You never leave this webapp.
+              </p>
+              <a
+                href="#muva-trade"
+                onClick={(event) => {
+                  event.preventDefault();
+                  document
+                    .getElementById("muva-trade")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="px-4 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-100 hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors text-center inline-flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+              >
+                Trade MUVA now
+              </a>
+            </GlassCard>
+          )}
         </div>
       </section>
+    </div>
+  );
+}
+
+function StatusRow({
+  label,
+  value,
+  done = false,
+}: {
+  label: string;
+  value: string;
+  done?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="flex items-center gap-2 muted-text text-xs font-semibold uppercase tracking-widest">
+        {done ? (
+          <CheckIcon className="h-4 w-4 shrink-0 text-emerald-400" />
+        ) : (
+          <span className="h-4 w-4 shrink-0 rounded-full border border-white/20" />
+        )}
+        {label}
+      </dt>
+      <dd
+        className={`text-xs font-bold tabular-nums ${
+          done ? "text-emerald-300" : "text-amber-300"
+        }`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
