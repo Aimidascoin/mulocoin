@@ -185,16 +185,28 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
   };
 
   if (curveComplete) {
+    const reserveSol = muvaMarket.pool.quoteReserve;
+    const reserveMulo = muvaMarket.pool.baseReserve;
     return (
       <GlassCard className="text-center py-10 bg-white/[0.03] border-gold/30">
-        <p className="gold-text text-2xl font-bold">Curve Complete</p>
+        <p className="gold-text text-2xl font-bold">Curve Migrated</p>
         <p className="muted-text text-sm mt-2 max-w-sm mx-auto leading-relaxed">
-          MUVA&apos;s bonding curve filled at launch and Meteora DBC has locked
-          curve swaps. Finalizing the DAMM v2 migration re-opens MUVA trading
-          on-chain; until then swaps are paused.
+          MUVA&apos;s bonding curve filled and the pool migrated to Meteora DAMM
+          on launch. Curve swaps on this contract are permanently closed — the
+          remaining reserves are migration leftovers:
         </p>
-        <p className="muted-text text-xs mt-3">
-          Funds in the pool are safe and remain locked until migration.
+        <p className="mt-4 text-sm tabular-nums">
+          <span className="gold-text font-bold">
+            {formatNumber(reserveSol, reserveSol < 1 ? 6 : 2)} SOL
+          </span>
+          <span className="muted-text mx-2">and</span>
+          <span className="gold-text font-bold">
+            {formatNumber(reserveMulo, 0)} MUVA
+          </span>
+        </p>
+        <p className="muted-text text-xs mt-3 max-w-xs mx-auto leading-relaxed">
+          Trading can only resume if MUVA liquidity is re-established on a live
+          pool. These funds remain on-chain exactly where they are.
         </p>
       </GlassCard>
     );
