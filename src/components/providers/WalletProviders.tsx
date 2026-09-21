@@ -11,6 +11,7 @@ import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import { useStandardWalletAdapters } from "@solana/wallet-standard-wallet-adapter-react";
 import { RPC_URL } from "@/lib/constants";
 import { WalletConnectionProvider } from "@/context/wallet/WalletConnectionProvider";
+import { PriceProvider } from "@/context/prices/PriceProvider";
 
 function WalletStateReporter() {
   const { connected, publicKey, wallet, connecting } = useWallet();
@@ -54,7 +55,9 @@ export function WalletProviders({ children }: { children: ReactNode }) {
         }}
       >
         <WalletStateReporter />
-        <WalletConnectionProvider>{children}</WalletConnectionProvider>
+        <PriceProvider>
+          <WalletConnectionProvider>{children}</WalletConnectionProvider>
+        </PriceProvider>
       </WalletProvider>
     </ConnectionProvider>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useWhaleAlerts } from "@/hooks/useWhaleAlerts";
+import { usePrices } from "@/context/prices/PriceProvider";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -8,11 +9,13 @@ import {
   formatCompact,
   formatRelativeTime,
   formatSolShort,
+  formatUsd,
   shortenAddress,
 } from "@/lib/formatting";
 import type { WhaleAlert } from "@/types";
 
 function WhaleRow({ alert }: { alert: WhaleAlert }) {
+  const { prices } = usePrices();
   return (
     <li className="rounded-lg bg-white/[0.03] border border-white/5 px-3 py-2">
       <div className="flex items-center justify-between gap-2">
@@ -28,14 +31,28 @@ function WhaleRow({ alert }: { alert: WhaleAlert }) {
         </div>
         <div className="flex justify-between">
           <span className="muted-text">Amount:</span>
-          <span className="font-semibold gold-text tabular-nums">
-            {formatCompact(alert.amountMulo)} MULO
+          <span className="flex flex-col items-end gap-0.5">
+            <span className="font-semibold gold-text tabular-nums">
+              {formatCompact(alert.amountMulo)} MULO
+            </span>
+            {prices.muloUsd !== null && (
+              <span className="tabular-nums muted-text">
+                ≈ {formatUsd(alert.amountMulo * prices.muloUsd)}
+              </span>
+            )}
           </span>
         </div>
         {alert.valueSol !== null && (
           <div className="flex justify-between">
             <span className="muted-text">Value:</span>
-            <span className="tabular-nums">{formatSolShort(alert.valueSol)}</span>
+            <span className="flex flex-col items-end gap-0.5">
+              <span className="tabular-nums">{formatSolShort(alert.valueSol)}</span>
+              {prices.solUsd !== null && (
+                <span className="tabular-nums muted-text">
+                  ≈ {formatUsd(alert.valueSol * prices.solUsd)}
+                </span>
+              )}
+            </span>
           </div>
         )}
       </div>

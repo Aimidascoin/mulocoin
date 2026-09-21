@@ -2,9 +2,10 @@
 
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { useCreatorVault } from "@/hooks/useCreatorVault";
+import { usePrices } from "@/context/prices/PriceProvider";
 import { useToast } from "@/components/ui/toast";
 import { CREATOR_WALLET } from "@/lib/constants";
-import { shortenAddress, formatSol } from "@/lib/formatting";
+import { shortenAddress, formatSol, formatUsd } from "@/lib/formatting";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -17,6 +18,7 @@ import { BuybackVaultCard } from "@/components/dashboard/BuybackVaultCard";
 export function CreatorPageClient() {
   const { walletState } = useWalletConnection();
   const { data: creatorVault } = useCreatorVault();
+  const { prices } = usePrices();
   const { notify } = useToast();
 
   const isAuthorized =
@@ -81,11 +83,18 @@ export function CreatorPageClient() {
                 <p className="muted-text text-[0.65rem] uppercase tracking-widest">
                   Withdrawable
                 </p>
-                <p className="text-lg font-bold tabular-nums gold-text">
-                  {creatorVault.balanceSol !== null
-                    ? formatSol(creatorVault.balanceSol)
-                    : "--"}
-                </p>
+                <div className="flex flex-col items-end">
+                  <p className="text-lg font-bold tabular-nums gold-text">
+                    {creatorVault.balanceSol !== null
+                      ? formatSol(creatorVault.balanceSol)
+                      : "--"}
+                  </p>
+                  {creatorVault.balanceSol !== null && prices.solUsd !== null && (
+                    <p className="text-xs muted-text tabular-nums">
+                      ≈ {formatUsd(creatorVault.balanceSol * prices.solUsd)}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center justify-between">

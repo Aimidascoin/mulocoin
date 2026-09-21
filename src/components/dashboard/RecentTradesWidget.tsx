@@ -1,6 +1,7 @@
 "use client";
 
 import { useRecentTrades } from "@/hooks/useRecentTrades";
+import { usePrices } from "@/context/prices/PriceProvider";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataState } from "@/components/ui/DataState";
 import { Badge } from "@/components/ui/Badge";
@@ -9,6 +10,7 @@ import {
   formatCompact,
   formatRelativeTime,
   formatSolShort,
+  formatUsd,
   shortenAddress,
   explorerTxUrl,
 } from "@/lib/formatting";
@@ -16,6 +18,7 @@ import { ExternalIcon } from "@/components/ui/icons";
 import type { Trade } from "@/types";
 
 function TradeRow({ trade }: { trade: Trade }) {
+  const { prices } = usePrices();
   const variant =
     trade.side === "buy"
       ? "green"
@@ -28,15 +31,25 @@ function TradeRow({ trade }: { trade: Trade }) {
         {trade.side === "transfer" ? "MOVED" : trade.side.toUpperCase()}
       </Badge>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold tabular-nums">
-          {trade.amountSol !== null
-            ? formatSolShort(trade.amountSol)
-            : "--"}
-        </p>
+        <div className="flex items-baseline gap-2">
+          <p className="text-sm font-semibold tabular-nums">
+            {trade.amountSol !== null
+              ? formatSolShort(trade.amountSol)
+              : "--"}
+          </p>
+          {trade.amountSol !== null && prices.solUsd !== null && (
+            <p className="text-[0.65rem] muted-text tabular-nums">
+              ≈ {formatUsd(trade.amountSol * prices.solUsd)}
+            </p>
+          )}
+        </div>
         <p className="text-[0.68rem] muted-text tabular-nums">
           {trade.amountMulo !== null
             ? `${formatCompact(trade.amountMulo)} MULO`
             : "--"}
+          {trade.amountMulo !== null && prices.muloUsd !== null && (
+            <span> · ≈ {formatUsd(trade.amountMulo * prices.muloUsd)}</span>
+          )}
         </p>
       </div>
       <span className="hidden sm:inline font-mono text-[0.68rem] muted-text">

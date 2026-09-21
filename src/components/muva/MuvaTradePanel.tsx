@@ -6,8 +6,10 @@ import { SlippageSelector } from "@/components/ui/SlippageSelector";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { useToast } from "@/components/ui/toast";
 import { MUVA } from "@/lib/muva";
-import { formatNumber, shortenAddress } from "@/lib/formatting";
+import { formatNumber, formatUsd, shortenAddress } from "@/lib/formatting";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
+import { usePrices } from "@/context/prices/PriceProvider";
+import { useMuvaMarket } from "@/hooks/useMuvaMarket";
 import {
   signSerializedBase64,
   type AnySigner,
@@ -32,6 +34,8 @@ const SWAP_ENDPOINT = "/api/muva/swap";
 export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: boolean }) {
   const { connected, publicKey, signTransaction } = useWallet();
   const { walletState } = useWalletConnection();
+  const { prices } = usePrices();
+  const { data: muvaMarket } = useMuvaMarket();
   const { notify } = useToast();
 
   const [side, setSide] = useState<Side>("buy");
@@ -124,6 +128,15 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
   };
 
   const availableBalance = side === "buy" ? walletState.solBalance : walletState.muvaBalance;
+
+  const availableBalanceUsd =
+    side === "buy"
+      ? prices.solUsd !== null && availableBalance !== null
+        ? availableBalance * prices.solUsd
+        : null
+      : muvaMarket.pool.priceUsd !== null && muvaMarket.pool.priceUsd > 0 && availableBalance !== null
+        ? availableBalance * muvaMarket.pool.priceUsd
+        : null;
 
   const confirmSwap = async () => {
     if (!connected || !publicKey || !signTransaction || !signedTx || !quote) return;
@@ -256,6 +269,12 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
             >
               MAX{" "}
               {formatNumber(availableBalance, availableBalance < 1 ? 6 : 2)}
+              {availableBalanceUsd !== null && (
+                <span className="muted-text">
+                  {" "}
+                  · ≈ {formatUsd(availableBalanceUsd)}
+                </span>
+              )}
             </button>
           )}
         </div>

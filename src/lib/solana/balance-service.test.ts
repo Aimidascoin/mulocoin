@@ -38,20 +38,36 @@ describe("fetchVerifiedPrices", () => {
 
   it("returns the verified MULO price when /api/market is ready", async () => {
     withWindow();
-    const fetchMock = stubBrowserFetch({ status: "ready", priceUsd: 0.00123 });
+    const fetchMock = stubBrowserFetch({
+      success: true,
+      data: {
+        status: "ready",
+        market: { priceUsd: 0.00123, priceSol: 0.000000789 },
+      },
+    });
     const result = await fetchVerifiedPrices();
     expect(fetchMock).toHaveBeenCalledWith("/api/market", { cache: "no-store" });
+    expect(result.solUsd).toBe(0.00123 / 0.000000789);
     expect(result.muloUsd).toBe(0.00123);
-    expect(result.solUsd).toBe(
-      Number(process.env.NEXT_PUBLIC_SOL_USD_REFERENCE) > 0
-        ? Number(process.env.NEXT_PUBLIC_SOL_USD_REFERENCE)
-        : null
-    );
   });
 
-  it("falls back to a null MULO price when the market feed is not ready", async () => {
+  it("derives SOL price from the MULO pair when no reference env is set", async () => {
     withWindow();
-    stubBrowserFetch({ status: "loading", priceUsd: null });
+    stubBrowserFetch({
+      success: true,
+      data: { status: "ready", market: { priceUsd: 0.0025, priceSol: 0.000001 } },
+    });
+    const result = await fetchVerifiedPrices();
+    expect(result.solUsd).toBe(2500);
+    expect(result.muloUsd).toBe(0.0025);
+  });
+
+  it("falls back when the market feed is not ready", async () => {
+    withWindow();
+    stubBrowserFetch({
+      success: true,
+      data: { status: "loading", market: null },
+    });
     const result = await fetchVerifiedPrices();
     expect(result.muloUsd).toBeNull();
   });
@@ -60,6 +76,7 @@ describe("fetchVerifiedPrices", () => {
     withWindow();
     stubBrowserFetch(null, { throws: true });
     const result = await fetchVerifiedPrices();
+    expect(result.solUsd).toBeNull();
     expect(result.muloUsd).toBeNull();
   });
 });

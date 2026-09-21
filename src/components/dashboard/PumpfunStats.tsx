@@ -191,7 +191,9 @@ export function PumpfunStats() {
             label="Total fees"
             value={
               audit?.totalFeesSol != null
-                ? formatSol(audit.totalFeesSol)
+                ? data.solUsd !== null
+                  ? `≈ ${formatUsd(audit.totalFeesSol * data.solUsd, { compact: true })} · ${formatSol(audit.totalFeesSol, { compact: true })}`
+                  : formatSol(audit.totalFeesSol)
                 : "--"
             }
             sub={

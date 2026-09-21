@@ -1,6 +1,7 @@
 "use client";
 
 import { useHolders } from "@/hooks/useHolders";
+import { usePrices } from "@/context/prices/PriceProvider";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataState } from "@/components/ui/DataState";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -8,11 +9,13 @@ import { ExternalIcon } from "@/components/ui/icons";
 import {
   formatCompact,
   formatNumber,
+  formatUsd,
   shortenAddress,
 } from "@/lib/formatting";
 
 export function HoldersWidget({ limit = 10 }: { limit?: number }) {
   const { data, reload } = useHolders();
+  const { prices } = usePrices();
 
   const show = data.holders.slice(0, limit);
   const displayedPct = show.reduce((sum, h) => sum + h.supplyPct, 0);
@@ -68,6 +71,11 @@ export function HoldersWidget({ limit = 10 }: { limit?: number }) {
                     </td>
                     <td className="td-dark text-right tabular-nums font-medium">
                       {formatCompact(holder.balanceMulo)}
+                      {prices.muloUsd !== null && (
+                        <span className="block text-[0.62rem] muted-text">
+                          ≈ {formatUsd(holder.balanceMulo * prices.muloUsd)}
+                        </span>
+                      )}
                     </td>
                     <td className="td-dark text-right tabular-nums gold-text">
                       {formatNumber(holder.supplyPct, 2)}%

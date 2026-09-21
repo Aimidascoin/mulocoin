@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { DataStatus, WalletState } from "@/types";
-import { fetchVerifiedPrices } from "@/lib/solana/balance-service";
+import { usePrices } from "@/context/prices/PriceProvider";
 
 const REFRESH_MS = 15_000;
 
@@ -31,6 +31,7 @@ const WalletConnectionContext = createContext<WalletConnectionValue | null>(null
  */
 export function WalletConnectionProvider({ children }: { children: ReactNode }) {
   const { connected, publicKey, wallet, signMessage, signTransaction } = useWallet();
+  const { prices } = usePrices();
   const [solBalance, setSolBalance] = useState<number | null>(null);
   const [muloBalance, setMuloBalance] = useState<number | null>(null);
   const [muvaBalance, setMuvaBalance] = useState<number | null>(null);
@@ -64,11 +65,10 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
       const pk = publicKey.toBase58();
       setBalancesStatus("loading");
 
-      const [snapshotRes, prices] = await Promise.all([
+      const [snapshotRes] = await Promise.all([
         fetch(`/api/wallet/${pk}`, { cache: "no-store" })
           .then((res) => (res.ok ? (res.json() as Promise<WalletSnapshot>) : null))
           .catch(() => null),
-        fetchVerifiedPrices(),
       ]);
       if (cancelled) return;
 
@@ -119,7 +119,7 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
       window.clearTimeout(timer);
       window.clearInterval(interval);
     };
-  }, [connected, publicKey, refreshKey]);
+  }, [connected, publicKey, refreshKey, prices]);
 
   const walletState: WalletState = useMemo(
     () => ({

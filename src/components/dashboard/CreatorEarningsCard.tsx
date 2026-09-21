@@ -1,12 +1,14 @@
 "use client";
 
 import { useCreatorVault } from "@/hooks/useCreatorVault";
+import { usePrices } from "@/context/prices/PriceProvider";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataState } from "@/components/ui/DataState";
-import { formatNumber } from "@/lib/formatting";
+import { formatNumber, formatUsd } from "@/lib/formatting";
 
 export function CreatorEarningsCard() {
   const { data, reload } = useCreatorVault();
+  const { prices } = usePrices();
 
   return (
     <GlassCard>
@@ -41,6 +43,11 @@ export function CreatorEarningsCard() {
                 ? `${formatNumber(data.balanceSol, 4)} SOL`
                 : "--"}
             </p>
+            {data.balanceSol !== null && prices.solUsd !== null && (
+              <p className="text-xs mt-1 muted-text tabular-nums">
+                ≈ {formatUsd(data.balanceSol * prices.solUsd)}
+              </p>
+            )}
             {data.balanceSol === null && (
               <p className="text-[0.68rem] muted-text mt-1">
                 Only shown from a verified vault balance
