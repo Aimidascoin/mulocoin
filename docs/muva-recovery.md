@@ -24,6 +24,21 @@ node scripts/dump-muva-pool.mjs
 
 Expect `isMigrated = 1`, `migrationProgress = 3`.
 
+## Recovery console (ready now)
+
+`/admin` -> connect the creator wallet (`7GtSarEH…apEPG`) -> verify -> the
+**MUVA Recovery** card shows live diagnostics and two gated actions:
+
+- **Withdraw MUVA leftover** — `migration.withdrawLeftover`, transfers the
+  remaining base reserve (≈ 200,021 MUVA today) out of the DBC vault to the
+  leftover receiver (confirmed to be the creator wallet).
+- **Claim creator migration fee** — `creator.creatorWithdrawMigrationFee`,
+  claims the creator's slice of the recorded migration fee.
+
+Each action: prepare (server builds the tx from the DBC SDK) -> sign in the
+wallet -> submit via `/api/muva/swap/submit` -> shows the confirmed signature.
+Prepared transactions are auth-gated to the creator wallet and expire after 90s.
+
 ## Recovery options
 
 Both require the operator wallet (the account that holds the mint/pool
