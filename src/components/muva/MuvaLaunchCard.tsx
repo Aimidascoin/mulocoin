@@ -66,7 +66,7 @@ export function MuvaLaunchCard() {
       </div>
 
       <Link
-        href="/muva"
+        href="/muva#muva-trade"
         className="mt-4 block text-center rounded-xl border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-gold-strong hover:bg-gold/20 transition-colors"
       >
         View MUVA

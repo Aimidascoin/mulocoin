@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { StatCard } from "@/components/ui/StatCard";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MuvaTradePanel } from "@/components/muva/MuvaTradePanel";
@@ -24,6 +24,19 @@ export function MuvaPageClient() {
   const { data } = useMuvaMarket();
   const p = data.pool;
   const curveComplete = p.enabled && p.curveComplete;
+
+  useEffect(() => {
+    function scrollToTrade() {
+      if (window.location.hash === "#muva-trade") {
+        document
+          .getElementById("muva-trade")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    scrollToTrade();
+    window.addEventListener("hashchange", scrollToTrade);
+    return () => window.removeEventListener("hashchange", scrollToTrade);
+  }, []);
 
   const priceSol = useMemo(
     () => (p.priceSol && p.priceSol > 0 ? p.priceSol : null),

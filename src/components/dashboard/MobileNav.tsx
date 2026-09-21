@@ -11,9 +11,10 @@ export function MobileNav({ pathname }: { pathname: string }) {
     >
       <div className="flex overflow-x-auto">
         {PRIMARY_NAV_ITEMS.map((item) => {
+          const target = item.href.split("#")[0];
           const active =
-            pathname === item.href ||
-            (item.href !== "/" && pathname.startsWith(item.href));
+            pathname === target ||
+            (target !== "/" && pathname.startsWith(target));
           return (
             <Link
               key={item.href}

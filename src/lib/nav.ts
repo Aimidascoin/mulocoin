@@ -25,7 +25,7 @@ export interface NavItem {
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/trade", label: "Trade", icon: ChartIcon },
-  { href: "/muva", label: "MUVA", icon: VaultIcon, badge: "Live" },
+  { href: "/muva#muva-trade", label: "MUVA", icon: VaultIcon, badge: "Live" },
   { href: "/analytics", label: "Analytics", icon: AnalyticsIcon },
   { href: "/tokenomics", label: "Tokenomics", icon: TokenomicsIcon },
   { href: "/portfolio", label: "Portfolio", icon: WalletIcon },
@@ -77,5 +77,6 @@ export const ALL_NAV_ITEMS: NavItem[] = [
 export const NAV_ITEMS: NavItem[] = ALL_NAV_ITEMS;
 
 export function isActive(pathname: string, href: string): boolean {
-  return pathname === href || (href !== "/" && pathname.startsWith(href));
+  const target = href.split("#")[0];
+  return pathname === target || (target !== "/" && pathname.startsWith(target));
 }
