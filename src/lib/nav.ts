@@ -25,13 +25,13 @@ export interface NavItem {
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/trade", label: "Trade", icon: ChartIcon },
+  { href: "/muva", label: "MUVA", icon: VaultIcon, badge: "Live" },
   { href: "/analytics", label: "Analytics", icon: AnalyticsIcon },
   { href: "/tokenomics", label: "Tokenomics", icon: TokenomicsIcon },
   { href: "/portfolio", label: "Portfolio", icon: WalletIcon },
 ];
 
 export const RESOURCES_NAV_ITEMS: NavItem[] = [
-  { href: "/muva", label: "Ecosystem · MUVA", icon: VaultIcon, badge: "Live" },
   { href: "/community", label: "Community", icon: UsersIcon },
   { href: "/download", label: "Get the App", icon: DownloadIcon, badge: "Android" },
   { href: "/about", label: "About", icon: InfoIcon },

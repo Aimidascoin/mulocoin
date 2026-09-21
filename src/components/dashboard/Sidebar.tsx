@@ -16,7 +16,7 @@ function NavLink({
   item,
   pathname,
 }: {
-  item: { href: string; label: string; icon: (p: { className?: string }) => React.ReactNode };
+  item: { href: string; label: string; icon: (p: { className?: string }) => React.ReactNode; badge?: string };
   pathname: string;
 }) {
   const active = isActive(pathname, item.href);
@@ -32,6 +32,11 @@ function NavLink({
     >
       <item.icon className="h-[18px] w-[18px]" />
       {item.label}
+      {item.badge && (
+        <span className="ml-auto">
+          <Badge variant={item.badge === "Live" ? "green" : "gold"}>{item.badge}</Badge>
+        </span>
+      )}
     </Link>
   );
 }
