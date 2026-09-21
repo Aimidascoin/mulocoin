@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
-import { formatSolShort, formatMulo, shortenAddress } from "@/lib/formatting";
+import { formatSolShort, formatMulo, formatUsd, shortenAddress } from "@/lib/formatting";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/toast";
@@ -85,14 +85,14 @@ export function WalletButton() {
           {walletName}
         </span>
         <span className="tabular-nums">{short}</span>
-        {walletState.solBalance !== null && (
+        {walletState.solValueUsd !== null && (
           <span className="hidden sm:inline opacity-80 text-xs">
-            {formatSolShort(walletState.solBalance)}
+            ≈{formatUsd(walletState.solValueUsd, { compact: true })}
           </span>
         )}
-        {walletState.muloBalance !== null && (
+        {walletState.muloValueUsd !== null && (
           <span className="hidden sm:inline opacity-80 text-xs">
-            {formatMulo(walletState.muloBalance)} MULO
+            ≈{formatUsd(walletState.muloValueUsd, { compact: true })} MULO
           </span>
         )}
       </button>
@@ -141,17 +141,37 @@ export function WalletButton() {
 
             <div className="mt-4 space-y-2.5">
               {[
-                { label: "SOL", value: walletState.solBalance, suffix: "" },
-                { label: "MULO", value: walletState.muloBalance, suffix: " MULO" },
+                {
+                  label: "SOL",
+                  balance: walletState.solBalance,
+                  balanceText: formatSolShort(walletState.solBalance),
+                  valueUsd: walletState.solValueUsd,
+                },
+                {
+                  label: "MULO",
+                  balance: walletState.muloBalance,
+                  balanceText: `${formatMulo(walletState.muloBalance)} MULO`,
+                  valueUsd: walletState.muloValueUsd,
+                },
               ].map((row) => (
                 <div key={row.label} className="flex justify-between items-center text-sm">
                   <span className="muted-text">{row.label}</span>
-                  <span className="font-semibold tabular-nums">
-                    {walletState.balancesStatus === "loading"
-                      ? "Loading balance..."
-                      : row.value !== null
-                        ? `${row.label === "SOL" ? formatSolShort(row.value) : formatMulo(row.value)}${row.suffix}`
-                        : "--"}
+                  <span className="flex flex-col items-end gap-0.5">
+                    <span className="font-semibold tabular-nums">
+                      {walletState.balancesStatus === "loading"
+                        ? "Loading balance..."
+                        : row.balance !== null
+                          ? row.balanceText
+                          : "--"}
+                    </span>
+                    {walletState.balancesStatus === "ready" &&
+                      row.balance !== null && (
+                        <span className="text-[0.65rem] tabular-nums text-gold-strong/80">
+                          {row.valueUsd !== null
+                            ? `≈ ${formatUsd(row.valueUsd)}`
+                            : "USD unavailable"}
+                        </span>
+                      )}
                   </span>
                 </div>
               ))}

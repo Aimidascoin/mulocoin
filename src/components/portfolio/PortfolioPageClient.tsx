@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
-import { useMarketData } from "@/hooks/useMarketData";
 import { useRecentTrades } from "@/hooks/useRecentTrades";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { StatCard } from "@/components/ui/StatCard";
@@ -23,14 +22,14 @@ import {
 
 export function PortfolioPageClient() {
   const { walletState } = useWalletConnection();
-  const { data: market } = useMarketData();
   const { data: trades } = useRecentTrades();
 
-  const { connected, publicKey, solBalance, muloBalance } = walletState;
+  const { connected, publicKey, solBalance, muloBalance, solValueUsd, muloValueUsd } =
+    walletState;
 
   const totalUsd =
-    muloBalance !== null && market.priceUsd !== null
-      ? muloBalance * market.priceUsd
+    solValueUsd !== null || muloValueUsd !== null
+      ? (solValueUsd ?? 0) + (muloValueUsd ?? 0)
       : null;
 
   const sessionTrades = useMemo(() => {
@@ -39,18 +38,14 @@ export function PortfolioPageClient() {
   }, [trades.trades, publicKey]);
 
   const allocationSol =
-    solBalance !== null && muloBalance !== null
-      ? solBalance + muloBalance > 0
-        ? (solBalance / (solBalance + muloBalance)) * 100
-        : 0
-      : null;
+    totalUsd !== null && totalUsd > 0
+      ? ((solValueUsd ?? 0) / totalUsd) * 100
+      : 0;
 
   const allocationMulo =
-    solBalance !== null && muloBalance !== null
-      ? solBalance + muloBalance > 0
-        ? (muloBalance / (solBalance + muloBalance)) * 100
-        : 0
-      : null;
+    totalUsd !== null && totalUsd > 0
+      ? ((muloValueUsd ?? 0) / totalUsd) * 100
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -102,16 +97,23 @@ export function PortfolioPageClient() {
                 label="SOL Balance"
                 value={formatSolShort(solBalance)}
                 sub={
-                  publicKey ? (
-                    <a
-                      href={explorerAccountUrl(publicKey)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-2 decoration-white/20 hover:decoration-white/50"
-                    >
-                      {shortenAddress(publicKey)}
-                    </a>
-                  ) : undefined
+                  <div className="space-y-0.5">
+                    <span className="block text-gold-strong/80 font-semibold">
+                      {solValueUsd !== null
+                        ? `≈ ${formatUsd(solValueUsd)}`
+                        : "USD unavailable"}
+                    </span>
+                    {publicKey && (
+                      <a
+                        href={explorerAccountUrl(publicKey)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block underline underline-offset-2 decoration-white/20 hover:decoration-white/50"
+                      >
+                        {shortenAddress(publicKey)}
+                      </a>
+                    )}
+                  </div>
                 }
               />
               <StatCard
@@ -120,6 +122,13 @@ export function PortfolioPageClient() {
                   muloBalance !== null
                     ? `${formatMulo(muloBalance)} MULO`
                     : "--"
+                }
+                sub={
+                  muloValueUsd !== null ? (
+                    <span className="text-gold-strong/80 font-semibold">
+                      ≈ {formatUsd(muloValueUsd)}
+                    </span>
+                  ) : undefined
                 }
               />
               <StatCard
@@ -138,33 +147,40 @@ export function PortfolioPageClient() {
               <div>
                 <div className="flex items-center justify-between text-sm mb-2">
                   <span className="muted-text font-semibold">SOL</span>
-                  <span className="tabular-nums font-semibold">
-                    {formatSolShort(solBalance)}
+                  <span className="flex flex-col items-end gap-0.5">
+                    <span className="tabular-nums font-semibold">
+                      {formatSolShort(solBalance)}
+                    </span>
+                    {solValueUsd !== null && (
+                      <span className="text-xs muted-text tabular-nums">
+                        ≈ {formatUsd(solValueUsd)}
+                      </span>
+                    )}
                   </span>
                 </div>
-                <ProgressBar
-                  value={allocationSol ?? 0}
-                  color="#9945ff"
-                />
+                <ProgressBar value={allocationSol} color="#9945ff" />
               </div>
               <div>
                 <div className="flex items-center justify-between text-sm mb-2">
                   <span className="muted-text font-semibold">MULO</span>
-                  <span className="tabular-nums font-semibold">
-                    {muloBalance !== null
-                      ? `${formatMulo(muloBalance)} MULO`
-                      : "--"}
+                  <span className="flex flex-col items-end gap-0.5">
+                    <span className="tabular-nums font-semibold">
+                      {muloBalance !== null
+                        ? `${formatMulo(muloBalance)} MULO`
+                        : "--"}
+                    </span>
+                    {muloValueUsd !== null && (
+                      <span className="text-xs muted-text tabular-nums">
+                        ≈ {formatUsd(muloValueUsd)}
+                      </span>
+                    )}
                   </span>
                 </div>
-                <ProgressBar
-                  value={allocationMulo ?? 0}
-                  color="#d4af37"
-                />
+                <ProgressBar value={allocationMulo} color="#d4af37" />
               </div>
             </div>
             <p className="mt-4 text-xs muted-text">
-              Allocation reflects raw balances; USD split requires a SOL price
-              feed.
+              Allocation shares reflect USD value of each asset.
             </p>
           </GlassCard>
 

@@ -9,6 +9,7 @@ import {
   formatMulo,
   formatNumber,
   formatSolShort,
+  formatUsd,
   shortenAddress,
 } from "@/lib/formatting";
 import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
@@ -93,6 +94,13 @@ export function WalletBalanceCard() {
             MULO
           </span>
         </div>
+        {!loading && (
+          <p className="mt-1 text-sm font-bold tabular-nums text-gold/80">
+            {walletState.muloValueUsd !== null
+              ? formatUsd(walletState.muloValueUsd)
+              : "USD unavailable"}
+          </p>
+        )}
       </div>
 
       <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -100,6 +108,13 @@ export function WalletBalanceCard() {
           <p className="muted-text text-[0.62rem] uppercase tracking-widest">SOL</p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">
             {loading ? "…" : formatSolShort(walletState.solBalance)}
+          </p>
+          <p className="mt-0.5 text-xs tabular-nums muted-text">
+            {loading
+              ? "…"
+              : walletState.solValueUsd !== null
+                ? `≈ ${formatUsd(walletState.solValueUsd)}`
+                : "USD unavailable"}
           </p>
         </div>
         <div className="rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2">

@@ -117,6 +117,8 @@ export interface WalletState {
   solBalance: number | null;
   muloBalance: number | null;
   muvaBalance: number | null;
+  solValueUsd: number | null;
+  muloValueUsd: number | null;
   portfolioValueUsd: number | null;
   network: "mainnet-beta" | "wrong-network" | "unknown";
   capabilities: {

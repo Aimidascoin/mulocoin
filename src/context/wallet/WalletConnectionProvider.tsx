@@ -34,6 +34,8 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
   const [solBalance, setSolBalance] = useState<number | null>(null);
   const [muloBalance, setMuloBalance] = useState<number | null>(null);
   const [muvaBalance, setMuvaBalance] = useState<number | null>(null);
+  const [solValueUsd, setSolValueUsd] = useState<number | null>(null);
+  const [muloValueUsd, setMuloValueUsd] = useState<number | null>(null);
   const [portfolioValueUsd, setPortfolioValueUsd] = useState<number | null>(null);
   const [network, setNetwork] = useState<WalletState["network"]>("unknown");
   const [balancesStatus, setBalancesStatus] = useState<DataStatus>("loading");
@@ -50,6 +52,8 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
         setSolBalance(null);
         setMuloBalance(null);
         setMuvaBalance(null);
+        setSolValueUsd(null);
+        setMuloValueUsd(null);
         setPortfolioValueUsd(null);
         setNetwork("unknown");
         setBalancesStatus("loading");
@@ -86,14 +90,20 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
 
       let portfolio: number | null = null;
       let hasValue = false;
+      let solValue: number | null = null;
+      let muloValue: number | null = null;
       if (sol !== null && prices.solUsd !== null) {
-        portfolio = (portfolio ?? 0) + sol * prices.solUsd;
+        solValue = sol * prices.solUsd;
+        portfolio = (portfolio ?? 0) + solValue;
         hasValue = true;
       }
       if (mulo !== null && prices.muloUsd !== null) {
-        portfolio = (portfolio ?? 0) + mulo * prices.muloUsd;
+        muloValue = mulo * prices.muloUsd;
+        portfolio = (portfolio ?? 0) + muloValue;
         hasValue = true;
       }
+      setSolValueUsd(solValue);
+      setMuloValueUsd(muloValue);
       setPortfolioValueUsd(hasValue ? portfolio : null);
     }
 
@@ -119,6 +129,8 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
       solBalance,
       muloBalance,
       muvaBalance,
+      solValueUsd,
+      muloValueUsd,
       portfolioValueUsd,
       network,
       balancesStatus,
@@ -135,6 +147,8 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
       solBalance,
       muloBalance,
       muvaBalance,
+      solValueUsd,
+      muloValueUsd,
       portfolioValueUsd,
       network,
       balancesStatus,
