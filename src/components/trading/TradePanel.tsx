@@ -16,7 +16,9 @@ import {
   formatMulo,
   formatSolShort,
   formatRelativeTime,
+  formatUsd,
 } from "@/lib/formatting";
+import { usePrices, usdFromSol, usdFromMulo } from "@/context/prices/PriceProvider";
 import { buildTradeEstimates } from "@/lib/trading/estimates";
 import {
   executeTradeWithTimeout,
@@ -38,6 +40,7 @@ export function TradePanel() {
   const { connected, publicKey, sendTransaction, signTransaction, wallet } = useWallet();
   const { connection } = useConnection();
   const { walletState } = useWalletConnection();
+  const { prices } = usePrices();
   const { data: market } = useMarketData();
   const { config: integration, loading: integrationLoading } =
     useTradingIntegration();
@@ -72,6 +75,44 @@ export function TradePanel() {
 
   const { fee, feeAdjustedEstimate, avgPrice, avgPriceUnit, minimumReceived, effectivePrice } =
     estimates;
+
+  const amountUsd =
+    parsedAmount > 0
+      ? side === "buy"
+        ? usdFromSol(parsedAmount, prices.solUsd)
+        : usdFromMulo(parsedAmount, prices.muloUsd)
+      : null;
+
+  const estimateUsd =
+    feeAdjustedEstimate !== null && feeAdjustedEstimate > 0
+      ? side === "buy"
+        ? usdFromMulo(feeAdjustedEstimate, prices.muloUsd)
+        : usdFromSol(feeAdjustedEstimate, prices.solUsd)
+      : null;
+
+  const minReceivedUsd =
+    minimumReceived !== null && minimumReceived > 0
+      ? side === "buy"
+        ? usdFromMulo(minimumReceived, prices.muloUsd)
+        : usdFromSol(minimumReceived, prices.solUsd)
+      : null;
+
+  const feeUsd =
+    fee !== null && fee > 0
+      ? side === "buy"
+        ? usdFromSol(fee, prices.solUsd)
+        : usdFromMulo(fee, prices.muloUsd)
+      : null;
+
+  function formatUsdValue(value: number | null): string | null {
+    if (value === null || value === undefined || Number.isNaN(value) || value <= 0) {
+      return null;
+    }
+    if (Math.abs(value) < 0.01) {
+      return `≈ $${formatNumber(value, Math.abs(value) < 0.0001 ? 8 : 6)}`;
+    }
+    return `≈ ${formatUsd(value)}`;
+  }
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -310,6 +351,11 @@ export function TradePanel() {
             {amountLabel}
           </span>
         </div>
+        {amountUsd !== null && (
+          <p className="mt-1 text-[0.68rem] muted-text tabular-nums text-right">
+            ≈ {formatUsd(amountUsd)}
+          </p>
+        )}
 
         <div className="flex gap-1.5 mt-3">
           {quickAmounts.map((quick) => (
@@ -333,13 +379,27 @@ export function TradePanel() {
         <div className="mt-5 space-y-0 rounded-xl bg-white/[0.03] border border-white/5 divide-y divide-white/5 text-sm">
           <div className="flex items-center justify-between px-3 py-2.5">
             <span className="muted-text">{feeLabel}</span>
-            <span className="font-semibold tabular-nums">{formatFee()}</span>
+            <div className="text-right">
+              <span className="font-semibold tabular-nums">{formatFee()}</span>
+              {formatUsdValue(feeUsd) && (
+                <span className="block text-[0.62rem] muted-text tabular-nums">
+                  {formatUsdValue(feeUsd)}
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex items-center justify-between px-3 py-2.5">
             <span className="muted-text">Estimated {estUnit}</span>
-            <span className="font-semibold tabular-nums">
-              {formatEstimate(feeAdjustedEstimate)}
-            </span>
+            <div className="text-right">
+              <span className="font-semibold tabular-nums">
+                {formatEstimate(feeAdjustedEstimate)}
+              </span>
+              {formatUsdValue(estimateUsd) && (
+                <span className="block text-[0.62rem] muted-text tabular-nums">
+                  {formatUsdValue(estimateUsd)}
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex items-center justify-between px-3 py-2.5">
             <span className="muted-text">Avg. price ({avgPriceUnit})</span>
@@ -351,9 +411,16 @@ export function TradePanel() {
             <span className="muted-text">
               Minimum received (max slippage)
             </span>
-            <span className="font-semibold tabular-nums">
-              {formatMinReceived(minimumReceived)}
-            </span>
+            <div className="text-right">
+              <span className="font-semibold tabular-nums">
+                {formatMinReceived(minimumReceived)}
+              </span>
+              {formatUsdValue(minReceivedUsd) && (
+                <span className="block text-[0.62rem] muted-text tabular-nums">
+                  {formatUsdValue(minReceivedUsd)}
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex items-center justify-between px-3 py-2.5">
             <span className="muted-text">Effective price</span>
@@ -451,15 +518,29 @@ export function TradePanel() {
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="muted-text">You {side === "buy" ? "pay" : "sell"}</span>
-              <span className="font-semibold tabular-nums">
-                {formatNumber(parsedAmount, 6)} {amountLabel}
-              </span>
+              <div className="text-right">
+                <span className="font-semibold tabular-nums">
+                  {formatNumber(parsedAmount, 6)} {amountLabel}
+                </span>
+                {formatUsdValue(amountUsd) && (
+                  <span className="block text-[0.62rem] muted-text tabular-nums">
+                    {formatUsdValue(amountUsd)}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="flex justify-between">
               <span className="muted-text">Estimated {estUnit}</span>
-              <span className="font-semibold tabular-nums">
-                {formatEstimate(preview.estimatedOut)}
-              </span>
+              <div className="text-right">
+                <span className="font-semibold tabular-nums">
+                  {formatEstimate(preview.estimatedOut)}
+                </span>
+                {formatUsdValue(estimateUsd) && (
+                  <span className="block text-[0.62rem] muted-text tabular-nums">
+                    {formatUsdValue(estimateUsd)}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="flex justify-between">
               <span className="muted-text">{feeLabel}</span>
