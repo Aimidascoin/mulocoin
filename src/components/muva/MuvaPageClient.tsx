@@ -145,7 +145,10 @@ export function MuvaPageClient() {
         </p>
       </section>
 
-      <section id="muva-trade" className="grid gap-6 lg:grid-cols-2">
+      <section
+        id="muva-trade"
+        className="grid gap-6 lg:grid-cols-2 scroll-mt-24"
+      >
         <MuvaTradePanel curveComplete={curveComplete} />
         <IncomePanel className="mt-4" />
 
@@ -174,7 +177,13 @@ export function MuvaPageClient() {
           </p>
           <a
             href="#muva-trade"
-            className="px-4 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-100 hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors text-center inline-flex items-center justify-center gap-2"
+            onClick={(event) => {
+              event.preventDefault();
+              document
+                .getElementById("muva-trade")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="px-4 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-100 hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors text-center inline-flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
           >
             Trade MUVA now
           </a>
