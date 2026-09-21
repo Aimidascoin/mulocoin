@@ -85,14 +85,21 @@ export function WalletButton() {
           {walletName}
         </span>
         <span className="tabular-nums">{short}</span>
-        {walletState.solValueUsd !== null && (
+        {walletState.balancesStatus === "ready" &&
+          walletState.solBalance !== null && (
+            <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
+              {formatSolShort(walletState.solBalance)}
+            </span>
+          )}
+        {walletState.balancesStatus === "ready" &&
+          walletState.muloBalance !== null && (
+            <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
+              {formatMulo(walletState.muloBalance)} MULO
+            </span>
+          )}
+        {walletState.portfolioValueUsd !== null && walletState.balancesStatus === "ready" && (
           <span className="hidden sm:inline opacity-80 text-xs">
-            ≈{formatUsd(walletState.solValueUsd, { compact: true })}
-          </span>
-        )}
-        {walletState.muloValueUsd !== null && (
-          <span className="hidden sm:inline opacity-80 text-xs">
-            ≈{formatUsd(walletState.muloValueUsd, { compact: true })} MULO
+            ≈{formatUsd(walletState.portfolioValueUsd, { compact: true })}
           </span>
         )}
       </button>
