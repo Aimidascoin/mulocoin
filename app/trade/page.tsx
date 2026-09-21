@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TradePageClient } from "@/components/trading/TradePageClient";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
-import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
+import { ClientVerifiedStatusStrip } from "@/components/site/ClientVerifiedStatusStrip";
 
 export const metadata: Metadata = {
   title: "Trade MULO",
@@ -9,12 +9,10 @@ export const metadata: Metadata = {
     "MuloCoin trading terminal with candlestick chart, buy/sell panel and slippage controls.",
 };
 
-export const dynamic = "force-dynamic";
-
 export default function TradePage() {
   return (
     <div className="space-y-4">
-      <VerifiedStatusStrip />
+      <ClientVerifiedStatusStrip />
       <TradePageClient />
       <PumpfunStats />
     </div>

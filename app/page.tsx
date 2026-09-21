@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Hero } from "@/components/dashboard/Hero";
-import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
+import { ClientVerifiedStatusStrip } from "@/components/site/ClientVerifiedStatusStrip";
 import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
 import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
@@ -30,13 +30,11 @@ export const metadata: Metadata = {
     "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
 };
 
-export const dynamic = "force-dynamic";
-
 export default function HomePage() {
   return (
     <div className="space-y-3">
       <Hero />
-      <VerifiedStatusStrip />
+      <ClientVerifiedStatusStrip />
       <WalletBalanceCard />
       <VerifyStrip />
       <WhyMuloSection />

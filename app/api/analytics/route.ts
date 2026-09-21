@@ -5,6 +5,7 @@ import { getServerConnection } from "@/services/solana/server";
 import { MULO_MINT } from "@/lib/constants";
 import { fromBaseUnits } from "@/lib/formatting";
 import { PublicKey } from "@solana/web3.js";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 
@@ -15,15 +16,18 @@ export async function GET() {
     fetchTopAccounts(),
   ]);
 
-  return NextResponse.json({
-    success: true,
-    data: {
-      market,
-      trades,
-      holders,
-      generatedAt: Date.now(),
+  return NextResponse.json(
+    {
+      success: true,
+      data: {
+        market,
+        trades,
+        holders,
+        generatedAt: Date.now(),
+      },
     },
-  });
+    { headers: cdnCacheHeaders(60, { maxAge: 0 }) }
+  );
 }
 
 async function fetchTopAccounts() {

@@ -9,6 +9,7 @@ import { findPumpFunTrades } from "@/services/trades/pumpstats";
 import { getPumpFunConfig } from "@/lib/pumpfun-config";
 import { SOL_DECIMALS } from "@/lib/trading/pumpfun/constants";
 import { fromBaseUnits } from "@/lib/formatting";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -203,46 +204,52 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        status: curveReady || feeds.available ? "ready" : "unavailable",
-        stats,
-        audit,
-        pool: {
-          pairedWith: "SOL",
-          priceUsd: priceUsd > 0 ? priceUsd : null,
-          priceSol: priceSol > 0 ? priceSol : null,
-          marketCapUsd: marketCapUsd > 0 ? marketCapUsd : null,
-          liquiditySol: liquiditySol > 0 ? liquiditySol : null,
-          liquidityUsd:
-            liquiditySol > 0 && solUsd !== null ? liquiditySol * solUsd : null,
-          graduationPct,
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          status: curveReady || feeds.available ? "ready" : "unavailable",
+          stats,
+          audit,
+          pool: {
+            pairedWith: "SOL",
+            priceUsd: priceUsd > 0 ? priceUsd : null,
+            priceSol: priceSol > 0 ? priceSol : null,
+            marketCapUsd: marketCapUsd > 0 ? marketCapUsd : null,
+            liquiditySol: liquiditySol > 0 ? liquiditySol : null,
+            liquidityUsd:
+              liquiditySol > 0 && solUsd !== null ? liquiditySol * solUsd : null,
+            graduationPct,
+          },
+          solUsd,
         },
-        solUsd,
       },
-    });
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+    );
   } catch (err) {
     console.error("pumpstats failed:", err);
-    return NextResponse.json({
-      success: true,
-      data: {
-        status: "unavailable",
-        stats: null,
-        audit: {
-          holders: null,
-          externalHolders: null,
-          top10Pct: null,
-          devPct: null,
-          snipers: null,
-          bundlers: null,
-          totalFeesSol: null,
-          treasury: null,
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          status: "unavailable",
+          stats: null,
+          audit: {
+            holders: null,
+            externalHolders: null,
+            top10Pct: null,
+            devPct: null,
+            snipers: null,
+            bundlers: null,
+            totalFeesSol: null,
+            treasury: null,
+          },
+          pool: null,
+          solUsd: null,
+          error: err instanceof Error ? err.message : String(err),
         },
-        pool: null,
-        solUsd: null,
-        error: err instanceof Error ? err.message : String(err),
       },
-    });
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+    );
   }
 }

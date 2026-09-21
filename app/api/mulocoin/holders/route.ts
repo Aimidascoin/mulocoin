@@ -4,9 +4,9 @@ import { MULOCOIN, MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
 import { getServerConnection } from "@/services/solana/server";
 import { bondingCurvePda } from "@/lib/trading/pumpfun/constants";
 import type { Holder } from "@/types";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -57,19 +57,22 @@ export async function GET() {
       (a) => a.owner !== curvePda && !protocolVaultOwners.has(a.owner)
     );
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        status: "ready",
-        holders,
-        holderCount: holders.length,
-        externalHolders: external.length,
-        totalNonZero: holders.reduce(
-          (sum, h) => sum + (h.balanceMulo > 0 ? 1 : 0),
-          0
-        ),
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          status: "ready",
+          holders,
+          holderCount: holders.length,
+          externalHolders: external.length,
+          totalNonZero: holders.reduce(
+            (sum, h) => sum + (h.balanceMulo > 0 ? 1 : 0),
+            0
+          ),
+        },
       },
-    });
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+    );
   } catch (err) {
     console.error(
       "Holder data unavailable:",

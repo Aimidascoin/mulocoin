@@ -4,9 +4,9 @@ import { MULO_MINT } from "@/lib/constants";
 import { readBondingCurve, buildPumpFunMarket } from "@/lib/trading/pumpfun/curve";
 import { getServerConnection } from "@/services/solana/server";
 import { PublicKey } from "@solana/web3.js";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   const targetSol = MULOCOIN.graduationTargetSol;
@@ -17,7 +17,43 @@ export async function GET() {
       new PublicKey(MULO_MINT)
     );
     if (!curve.state) {
-      return NextResponse.json({
+      return NextResponse.json(
+        {
+          success: true,
+          data: {
+            status: "unavailable",
+            currentSol: null,
+            targetSol,
+            progressPct: null,
+            source: "none",
+            error: "Bonding curve account not found on mainnet.",
+          },
+        },
+        { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+      );
+    }
+
+    const market = buildPumpFunMarket(curve.state, MULO_MINT, curve.bondingCurve);
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          status: "ready",
+          currentSol: market.virtualSolReserves,
+          targetSol,
+          progressPct: Math.min(100, (market.virtualSolReserves / targetSol) * 100),
+          source: "pumpfun",
+          curveBalance:
+            market.realSolReserves >= 0 ? market.realSolReserves : null,
+        },
+      },
+      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+    );
+  } catch (err) {
+    console.error("Bonding curve fetch failed:", err);
+    return NextResponse.json(
+      {
         success: true,
         data: {
           status: "unavailable",
@@ -25,37 +61,10 @@ export async function GET() {
           targetSol,
           progressPct: null,
           source: "none",
-          error: "Bonding curve account not found on mainnet.",
+          error: "Bonding curve data unavailable.",
         },
-      });
-    }
-
-    const market = buildPumpFunMarket(curve.state, MULO_MINT, curve.bondingCurve);
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        status: "ready",
-        currentSol: market.virtualSolReserves,
-        targetSol,
-        progressPct: Math.min(100, (market.virtualSolReserves / targetSol) * 100),
-        source: "pumpfun",
-        curveBalance:
-          market.realSolReserves >= 0 ? market.realSolReserves : null,
       },
-    });
-  } catch (err) {
-    console.error("Bonding curve fetch failed:", err);
-    return NextResponse.json({
-      success: true,
-      data: {
-        status: "unavailable",
-        currentSol: null,
-        targetSol,
-        progressPct: null,
-        source: "none",
-        error: "Bonding curve data unavailable.",
-      },
-    });
+      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+    );
   }
 }

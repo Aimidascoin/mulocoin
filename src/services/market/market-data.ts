@@ -29,7 +29,7 @@ interface PublicMarketResponse {
     priceSol: number | null;
     priceUsd: number | null;
     priceSource: "pumpfun" | "none";
-    priceUsdSource: "jupiter" | "none";
+    priceUsdSource: "jupiter" | "coingecko" | "none";
     progress: number;
     graduated: boolean;
     virtualSolReserves: number;

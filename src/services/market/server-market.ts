@@ -32,7 +32,7 @@ export interface PublicMarketData {
     bondingCurveAddress: string | null;
     creator: string | null;
     priceSource: "pumpfun" | "none";
-    priceUsdSource: "jupiter" | "none";
+    priceUsdSource: "jupiter" | "coingecko" | "none";
   } | null;
   updatedAt: number;
 }
@@ -55,6 +55,33 @@ async function fetchJupiterPrices(
     };
   } catch {
     return { mulo: null, sol: null };
+  }
+}
+
+let solUsdCache: { at: number; price: number | null } = {
+  at: 0,
+  price: null,
+};
+
+async function fetchSolUsdCoinGecko(): Promise<number | null> {
+  if (solUsdCache.price !== null && Date.now() - solUsdCache.at < 60_000) {
+    return solUsdCache.price;
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd",
+      { signal: controller.signal, cache: "no-store" }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = (await res.json()) as { solana?: { usd?: number } };
+    const price = json.solana?.usd ?? null;
+    solUsdCache = { at: Date.now(), price };
+    return price;
+  } catch {
+    return null;
   }
 }
 
@@ -86,9 +113,19 @@ export async function fetchPublicMarketData(): Promise<PublicMarketData> {
 
   const hasLivePrice = market.priceSOL > 0 || market.realSolReserves > 0;
 
-  let priceUsd = prices.mulo;
-  if (priceUsd === null && prices.sol !== null && market.priceSOL > 0) {
-    priceUsd = market.priceSOL * prices.sol;
+  let priceUsd: number | null = null;
+  let priceUsdSource: "jupiter" | "coingecko" | "none" = "none";
+
+  if (prices.mulo !== null) {
+    priceUsd = prices.mulo;
+    priceUsdSource = "jupiter";
+  }
+  if (priceUsd === null && market.priceSOL > 0) {
+    const solUsd = prices.sol ?? (await fetchSolUsdCoinGecko());
+    if (solUsd !== null) {
+      priceUsd = market.priceSOL * solUsd;
+      priceUsdSource = prices.sol !== null ? "jupiter" : "coingecko";
+    }
   }
 
   return {
@@ -113,7 +150,7 @@ export async function fetchPublicMarketData(): Promise<PublicMarketData> {
       bondingCurveAddress: market.bondingCurveAddress,
       creator: market.creator,
       priceSource: hasLivePrice ? "pumpfun" : "none",
-      priceUsdSource: priceUsd !== null ? "jupiter" : "none",
+      priceUsdSource,
     },
     updatedAt: Date.now(),
   };
