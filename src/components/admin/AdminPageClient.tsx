@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/Badge";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ShieldIcon } from "@/components/ui/icons";
+import { MuvaRecoverySection } from "@/components/admin/MuvaRecoverySection";
 
 const LS_KEY = "admin_auth";
 
@@ -590,6 +591,8 @@ export function AdminPageClient() {
               onError={handleActionError}
             />
           </div>
+
+          <MuvaRecoverySection credentials={auth} />
 
           {buybackResult && (
             <GlassCard>
