@@ -80,3 +80,12 @@ export function isActive(pathname: string, href: string): boolean {
   const target = href.split("#")[0];
   return pathname === target || (target !== "/" && pathname.startsWith(target));
 }
+
+export function scrollToNavAnchor(href: string): boolean {
+  const [path, hash] = href.split("#");
+  if (!hash) return false;
+  const el = document.getElementById(hash);
+  if (!el || window.location.pathname !== path) return false;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  return true;
+}

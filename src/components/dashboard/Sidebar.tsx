@@ -7,6 +7,7 @@ import {
   LEGAL_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
   isActive,
+  scrollToNavAnchor,
 } from "@/lib/nav";
 import { Badge } from "@/components/ui/Badge";
 import { TokenLogo } from "@/components/ui/TokenLogo";
@@ -23,6 +24,9 @@ function NavLink({
   return (
     <Link
       href={item.href}
+      onClick={(e) => {
+        if (scrollToNavAnchor(item.href)) e.preventDefault();
+      }}
       aria-current={active ? "page" : undefined}
       className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
         active

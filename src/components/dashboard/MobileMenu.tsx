@@ -9,6 +9,7 @@ import {
   RESOURCES_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
   isActive,
+  scrollToNavAnchor,
   type NavItem,
 } from "@/lib/nav";
 import { Badge } from "@/components/ui/Badge";
@@ -30,7 +31,10 @@ function MobileMenuLink({
   return (
     <Link
       href={item.href}
-      onClick={onNavigate}
+      onClick={(e) => {
+        if (scrollToNavAnchor(item.href)) e.preventDefault();
+        onNavigate();
+      }}
       aria-current={active ? "page" : undefined}
       className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
         active
