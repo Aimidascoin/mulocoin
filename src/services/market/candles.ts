@@ -83,11 +83,272 @@ interface ParsedSwap {
   side: "buy" | "sell";
   amountSol: number;
   amountMulo: number;
+  wallet: string;
 }
 
-export async function fetchCandles(
+interface TokenBalance {
+  accountIndex: number;
+  mint: string;
+  owner?: string;
+  uiTokenAmount: { amount: string; decimals: number };
+}
+
+export interface PumpfunTransaction {
+  meta: {
+    err: unknown;
+    blockTime?: number | null;
+    preBalances: number[];
+    postBalances: number[];
+    preTokenBalances: TokenBalance[];
+    postTokenBalances: TokenBalance[];
+    logMessages?: string[];
+    innerInstructions?: Array<{
+      instructions?: Array<{
+        programId?: string | { toBase58?(): string } | { toString?(): string };
+        parsed?: {
+          type?: string;
+          info?: {
+            destination?: string;
+            source?: string;
+            lamports?: number;
+          } | null;
+        } | null;
+      }>;
+    }>;
+  } | null;
+  blockTime: number | null;
+  transaction: {
+    message: {
+      accountKeys?: Array<{ pubkey: { toBase58(): string } }>;
+      staticAccountKeys?: Array<{ toBase58(): string }>;
+      instructions?: Array<{
+        programId?: string | { toBase58?(): string } | { toString?(): string };
+        parsed?: {
+          type?: string;
+          info?: {
+            destination?: string;
+            source?: string;
+            lamports?: number;
+          } | null;
+        } | null;
+      }>;
+    };
+  };
+}
+
+function programIdString(
+  programId: string | { toBase58?(): string } | { toString?(): string } | undefined
+): string {
+  if (!programId) return "";
+  if (typeof programId === "string") return programId;
+  if (typeof (programId as { toBase58?(): string }).toBase58 === "function") {
+    return (programId as { toBase58(): string }).toBase58();
+  }
+  if (typeof (programId as { toString?(): string }).toString === "function") {
+    return (programId as { toString(): string }).toString();
+  }
+  return String(programId);
+}
+
+const SYSTEM_PROGRAM = "11111111111111111111111111111111";
+
+function systemTransfers(tx: PumpfunTransaction): Array<{
+  source: string;
+  destination: string;
+  lamports: number;
+}> {
+  const transfers: Array<{
+    source: string;
+    destination: string;
+    lamports: number;
+  }> = [];
+  const instructions = [
+    ...(tx.transaction.message.instructions ?? []),
+    ...(tx.meta?.innerInstructions ?? []).flatMap(
+      (group) => group.instructions ?? []
+    ),
+  ];
+  for (const instruction of instructions) {
+    if (programIdString(instruction.programId) !== SYSTEM_PROGRAM) continue;
+    const info = instruction.parsed?.info;
+    if (!info || typeof info.lamports !== "number") continue;
+    if (!info.source || !info.destination) continue;
+    transfers.push({
+      source: info.source,
+      destination: info.destination,
+      lamports: info.lamports,
+    });
+  }
+  return transfers;
+}
+
+function largestCurveFlow(
+  tx: PumpfunTransaction,
+  curvePda: string
+): { into: number; out: number } {
+  let into = 0;
+  let out = 0;
+  for (const transfer of systemTransfers(tx)) {
+    if (transfer.destination === curvePda && transfer.lamports > into) {
+      into = transfer.lamports;
+    }
+    if (transfer.source === curvePda && transfer.lamports > out) {
+      out = transfer.lamports;
+    }
+  }
+  return { into, out };
+}
+
+/**
+ * The largest single lamport flow between the curve and the trader is the
+ * fill's quote. Netting the curve's balance change is wrong for routes through
+ * Jupiter's exact-quote-in path: the leftover of the payer's `maxSolIn` is
+ * deposited into the same curve account as the quote (132080 + 2267060 for the
+ * same 80596-MULO buy), so the balance delta prices that EARN is 5.8% above
+ * the actual fill while the trade right after shows the real ~2.813e-8.
+ */
+function curveSwapLamports(
+  tx: PumpfunTransaction,
+  curvePda: string,
+  side: "buy" | "sell",
+  netDelta: number
+): number {
+  const flow = largestCurveFlow(tx, curvePda);
+  const largest = side === "buy" ? flow.into : flow.out;
+  return largest > 0 ? largest : netDelta;
+}
+
+/**
+ * Turn a pump.fun bonding-curve transaction into a swap tick, or null when the
+ * transaction is not a trade.
+ *
+ * The price comes from the curve's own balance changes, not the trader's. The
+ * curve is the AMM: it hands out MULO and takes in SOL, so the largest single
+ * lamport flow between the trader and the curve is the quote. Netting the
+ * balance delta is wrong for routes through Jupiter's exact-quote-in path:
+ * the leftover of `maxSolIn` is deposited into the curve alongside the quote,
+ * so the delta prices that trade ~5.8% above the real fill. A trader's own
+ * lamport delta is even worse — priority-fee rebates and split fee accounts
+ * understated the spend by up to 8x and painted a false 7x wick.
+ */
+export function parseSwapFromTransaction(
+  tx: PumpfunTransaction | null,
+  curvePda: string,
+  fallbackBlockTime: number | null | undefined
+): ParsedSwap | null {
+  if (!tx || !tx.meta || tx.meta.err) return null;
+
+  const meta = tx.meta;
+  const logs = meta.logMessages ?? [];
+  const isPumpSwap =
+    logs.some((l) => l.includes(`Program ${PUMP_PROGRAM} invoke`)) &&
+    logs.some((l) => /Program log: Instruction: (Buy|Sell)/.test(l));
+  if (!isPumpSwap) return null;
+
+  // CreateV2 mints the whole supply straight into the curve, so the curve's
+  // token delta is a mint rather than a trade, and its lamport delta is
+  // tangled with the rent for the accounts being created. Launch and setup
+  // transactions are not price points.
+  if (logs.some((l) => l.includes("Instruction: MintTo"))) return null;
+
+  const message = tx.transaction.message;
+  const keys = message.accountKeys
+    ? message.accountKeys.map((k) => k.pubkey)
+    : message.staticAccountKeys ?? [];
+  const curveIndex = keys.findIndex((k) => k.toBase58() === curvePda);
+  if (curveIndex < 0) return null;
+
+  let curveMuloDelta = 0;
+  for (const post of meta.postTokenBalances) {
+    if (post.mint !== MULO_MINT || post.owner !== curvePda) continue;
+    const pre = meta.preTokenBalances.find(
+      (b) => b.accountIndex === post.accountIndex
+    );
+    curveMuloDelta +=
+      Number(post.uiTokenAmount.amount) -
+      (pre ? Number(pre.uiTokenAmount.amount) : 0);
+  }
+  if (curveMuloDelta === 0) return null;
+
+  // The trader is the non-curve account that moved the most MULO. This is
+  // only used for attribution (buyers/sellers) - never for pricing.
+  let wallet = "";
+  let walletDelta = 0;
+  for (const post of meta.postTokenBalances) {
+    if (post.mint !== MULO_MINT || post.owner === curvePda) continue;
+    if (!post.owner) continue;
+    const pre = meta.preTokenBalances.find(
+      (b) => b.accountIndex === post.accountIndex
+    );
+    const delta =
+      Number(post.uiTokenAmount.amount) -
+      (pre ? Number(pre.uiTokenAmount.amount) : 0);
+    if (Math.abs(delta) > walletDelta) {
+      walletDelta = Math.abs(delta);
+      wallet = post.owner;
+    }
+  }
+
+  const amountSol =
+    curveSwapLamports(
+      tx,
+      curvePda,
+      (curveMuloDelta < 0 ? "buy" : "sell"),
+      Math.abs(
+        (meta.postBalances[curveIndex] ?? 0) -
+          (meta.preBalances[curveIndex] ?? 0)
+      )
+    ) / 1e9;
+  if (amountSol === 0) return null;
+
+  // The curve hands MULO out on a buy and takes it in on a sell.
+  const side: "buy" | "sell" = curveMuloDelta < 0 ? "buy" : "sell";
+
+  const time = (tx.blockTime ?? fallbackBlockTime ?? 0) * 1000;
+  if (!time) return null;
+
+  return {
+    time,
+    side,
+    amountSol,
+    amountMulo: Math.abs(curveMuloDelta) / 10 ** MULOCOIN.decimals,
+    wallet,
+  };
+}
+
+const TX_FETCH_CONCURRENCY = 12;
+const CANDLES_CACHE_TTL_MS = 30_000;
+
+const candlesCache = new Map<
+  string,
+  { at: number; result: CandleSeriesResult }
+>();
+
+/** Run `worker` over `items` with a bounded number of in-flight calls. */
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+
+  async function run() {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index]);
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, () => run())
+  );
+  return results;
+}
+
+async function loadCandles(
   intervalId: string,
-  maxSignatures = 300
+  maxSignatures: number
 ): Promise<CandleSeriesResult> {
   const intervalSec = candleIntervalSeconds(intervalId);
   let connection;
@@ -111,106 +372,23 @@ export async function fetchCandles(
       { limit: maxSignatures }
     );
 
-    const swaps: ParsedSwap[] = [];
-
-    for (const sigInfo of signatures) {
-      try {
-        const tx = (await connection.getTransaction(sigInfo.signature, {
-          maxSupportedTransactionVersion: 0,
-        })) as {
-          meta:
-            | {
-                err: unknown;
-                blockTime?: number | null;
-                preBalances: number[];
-                postBalances: number[];
-                preTokenBalances: Array<{
-                  accountIndex: number;
-                  mint: string;
-                  owner?: string;
-                  uiTokenAmount: { amount: string; decimals: number };
-                }>;
-                postTokenBalances: Array<{
-                  accountIndex: number;
-                  mint: string;
-                  owner?: string;
-                  uiTokenAmount: { amount: string; decimals: number };
-                }>;
-                logMessages?: string[];
-              }
-            | null;
-          blockTime: number | null;
-          transaction: {
-            message: {
-              accountKeys?: Array<{ pubkey: PublicKey }>;
-              staticAccountKeys?: PublicKey[];
-            };
-          };
-        } | null;
-
-        if (!tx || !tx.meta || tx.meta.err) continue;
-
-        const logs = tx.meta.logMessages ?? [];
-        const isPumpSwap =
-          logs.some((l) => l.includes(`Program ${PUMP_PROGRAM} invoke`)) &&
-          logs.some((l) =>
-            /Program log: Instruction: (Buy|Sell)/.test(l)
-          );
-        if (!isPumpSwap) continue;
-
-        const meta = tx.meta;
-        const deltas = new Map<string, number>();
-        for (const post of meta.postTokenBalances) {
-          if (post.mint !== MULOCOIN.mint || !post.owner) continue;
-          const pre = meta.preTokenBalances.find(
-            (b) => b.accountIndex === post.accountIndex
-          );
-          const delta =
-            Number(post.uiTokenAmount.amount) -
-            (pre ? Number(pre.uiTokenAmount.amount) : 0);
-          if (delta !== 0) {
-            deltas.set(post.owner, (deltas.get(post.owner) ?? 0) + delta);
-          }
+    const parsed = await mapWithConcurrency(
+      signatures,
+      TX_FETCH_CONCURRENCY,
+      async (sigInfo) => {
+        try {
+          const tx = (await connection.getParsedTransaction(
+            sigInfo.signature,
+            { maxSupportedTransactionVersion: 0 }
+          )) as PumpfunTransaction | null;
+          return parseSwapFromTransaction(tx, curvePda, sigInfo.blockTime);
+        } catch {
+          return null;
         }
-        if (deltas.has(curvePda)) deltas.delete(curvePda);
-
-        let trader = "";
-        let amountMulo = 0;
-        for (const [owner, delta] of deltas) {
-          if (Math.abs(delta) > amountMulo) {
-            amountMulo = Math.abs(delta);
-            trader = owner;
-          }
-        }
-        if (!trader || amountMulo === 0) continue;
-
-        const traderDelta = deltas.get(trader) ?? 0;
-        const side: "buy" | "sell" = traderDelta > 0 ? "buy" : "sell";
-
-        const message = tx.transaction.message;
-        const keys = message.accountKeys
-          ? message.accountKeys.map((k) => k.pubkey)
-          : message.staticAccountKeys ?? [];
-        const traderIndex = keys.findIndex(
-          (k) => k.toBase58() === trader
-        );
-        let amountSolLamports = 0;
-        if (traderIndex >= 0) {
-          amountSolLamports =
-            (meta.postBalances[traderIndex] ?? 0) -
-            (meta.preBalances[traderIndex] ?? 0);
-        }
-        const amountSol = Math.abs(amountSolLamports) / 1e9;
-
-        const time = (tx.blockTime ?? sigInfo.blockTime ?? 0) * 1000;
-        if (!time) continue;
-
-        swaps.push({ time, side, amountSol, amountMulo: amountMulo / 10 ** MULOCOIN.decimals });
-      } catch {
-        // skip tx that cannot be parsed
       }
-    }
+    );
 
+    const swaps = parsed.filter((s): s is ParsedSwap => s !== null);
     swaps.sort((a, b) => a.time - b.time);
 
     const candles = buildCandlesFromSwaps(swaps, intervalSec);
@@ -228,4 +406,21 @@ export async function fetchCandles(
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+export async function fetchCandles(
+  intervalId: string,
+  maxSignatures = 300
+): Promise<CandleSeriesResult> {
+  const cacheKey = `${intervalId}:${maxSignatures}`;
+  const cached = candlesCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < CANDLES_CACHE_TTL_MS) {
+    return cached.result;
+  }
+
+  const result = await loadCandles(intervalId, maxSignatures);
+  if (result.status !== "error") {
+    candlesCache.set(cacheKey, { at: Date.now(), result });
+  }
+  return result;
 }

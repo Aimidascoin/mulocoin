@@ -1,9 +1,12 @@
-import type { Trade, TradeSide } from "@/types";
+import type { Trade } from "@/types";
 import { PublicKey } from "@solana/web3.js";
 import { bondingCurvePda } from "@/lib/trading/pumpfun/constants";
 import { getServerRpcUrls } from "@/services/solana/server";
-import { MULOCOIN } from "@/lib/mulocoin";
 import { MULO_MINT } from "@/lib/constants";
+import {
+  parseSwapFromTransaction,
+  type PumpfunTransaction,
+} from "@/services/market/candles";
 
 interface TxMeta {
   err: unknown;
@@ -41,6 +44,21 @@ interface ParsedTransaction {
   };
 }
 
+// The RPC returns account keys as base58 strings; the shared parser expects
+// web3.js-shaped keys ({ toBase58() }). Adapt without copying the parser.
+function toPumpfunTx(raw: ParsedTransaction): PumpfunTransaction {
+  const keys = messageKeys(raw.transaction.message);
+  return {
+    meta: raw.meta as PumpfunTransaction["meta"],
+    blockTime: raw.blockTime,
+    transaction: {
+      message: {
+        staticAccountKeys: keys.map((k) => ({ toBase58: () => k })),
+      },
+    },
+  };
+}
+
 function messageKeys(message: {
   accountKeys?: MessageAccount[];
   staticAccountKeys?: MessageAccount[];
@@ -65,17 +83,9 @@ export interface RecentTradesResult {
   error?: string;
 }
 
-const PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
-
+const RPC_TIMEOUT_MS = 10_000;
 const HISTORY_PAGE_SIZE = 100;
 const HISTORY_MAX_SIGNATURES = 500;
-
-function asAmount(value: string): number {
-  const n = Number(value);
-  return Number.isNaN(n) ? 0 : n;
-}
-
-const RPC_TIMEOUT_MS = 10_000;
 
 interface RpcSignature {
   signature: string;
@@ -88,9 +98,16 @@ type RpcOutcome<T> =
   | { ok: true; value: T | null; rateLimited: boolean }
   | { ok: false; rateLimited: boolean };
 
-async function rpcPost<T>(url: string, method: string, params: unknown[]): Promise<RpcOutcome<T>> {
+async function rpcPost<T>(
+  url: string,
+  method: string,
+  params: unknown[],
+  externalSignal?: AbortSignal
+): Promise<RpcOutcome<T>> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), RPC_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -99,6 +116,7 @@ async function rpcPost<T>(url: string, method: string, params: unknown[]): Promi
       signal: controller.signal,
     });
     clearTimeout(timeout);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
     if (!response.ok) {
       return { ok: false, rateLimited: response.status === 429 };
     }
@@ -119,12 +137,47 @@ async function rpcPost<T>(url: string, method: string, params: unknown[]): Promi
     return { ok: true, value: null, rateLimited: false };
   } catch {
     clearTimeout(timeout);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
     return { ok: false, rateLimited: false };
   }
 }
 
-function isDefinitiveNullOutcome<T>(outcome: RpcOutcome<T>): boolean {
-  return outcome.ok && outcome.value === null;
+// Fire the same RPC at every endpoint and resolve with the first usable
+// result, aborting the losers. The previous Promise.all waited for the
+// *slowest* endpoint every time, so a single 10s-timeout provider dominated
+// cold latency even when Helius had answered in ~400ms.
+async function raceFirstUsable<T>(
+  urls: string[],
+  method: string,
+  params: unknown[],
+  usable: (value: T) => boolean
+): Promise<T | null> {
+  return new Promise<T | null>((resolve) => {
+    if (urls.length === 0) {
+      resolve(null);
+      return;
+    }
+    const controller = new AbortController();
+    let settled = 0;
+    for (const url of urls) {
+      rpcPost<T>(url, method, params, controller.signal).then((outcome) => {
+        settled++;
+        if (
+          outcome.ok &&
+          outcome.value !== undefined &&
+          outcome.value !== null &&
+          usable(outcome.value)
+        ) {
+          controller.abort();
+          resolve(outcome.value);
+          return;
+        }
+        if (settled === urls.length) {
+          resolve(null);
+        }
+      });
+    }
+  });
 }
 
 async function fetchSignaturesResilient(
@@ -139,32 +192,33 @@ async function fetchSignaturesResilient(
     page < Math.ceil(HISTORY_MAX_SIGNATURES / HISTORY_PAGE_SIZE);
     page++
   ) {
-    const outcomes = await Promise.all(
-      urls.map((url) =>
-        rpcPost<Array<{ signature: string; blockTime?: number | null }>>(
-          url,
-          "getSignaturesForAddress",
-          [address, { limit: HISTORY_PAGE_SIZE, before }]
-        )
-      )
+    const value = await raceFirstUsable<
+      Array<{ signature: string; blockTime?: number | null }>
+    >(
+      urls,
+      "getSignaturesForAddress",
+      [address, { limit: HISTORY_PAGE_SIZE, before }],
+      (v) => Array.isArray(v) && v.length > 0
     );
 
+    if (!value || value.length === 0) break;
+
     const seen = new Set<string>();
-    const union: RpcSignature[] = [];
-    for (const outcome of outcomes) {
-      if (!outcome.ok || !outcome.value) continue;
-      for (const raw of outcome.value) {
-        if (!raw || !raw.signature || seen.has(raw.signature)) continue;
-        seen.add(raw.signature);
-        union.push({ signature: raw.signature, blockTime: raw.blockTime ?? null });
-      }
+    const pageSigs: RpcSignature[] = [];
+    for (const raw of value) {
+      if (!raw || !raw.signature || seen.has(raw.signature)) continue;
+      seen.add(raw.signature);
+      pageSigs.push({
+        signature: raw.signature,
+        blockTime: raw.blockTime ?? null,
+      });
     }
 
-    union.sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0));
-    if (union.length === 0) break;
-    union.forEach(onPage);
+    pageSigs.sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0));
+    if (pageSigs.length === 0) break;
+    pageSigs.forEach(onPage);
 
-    const lastSignature = union[union.length - 1].signature;
+    const lastSignature = pageSigs[pageSigs.length - 1].signature;
     if (lastSignature === before) break;
     before = lastSignature;
   }
@@ -176,30 +230,23 @@ async function fetchTransactionResilient(
   const urls = getServerRpcUrls();
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const outcomes = await Promise.all(
-      urls.map((url) =>
-        rpcPost<ParsedTransaction>(url, "getTransaction", [
-          signature,
-          { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
-        ])
-      )
+    const tx = await raceFirstUsable<ParsedTransaction>(
+      urls,
+      "getTransaction",
+      [
+        signature,
+        {
+          maxSupportedTransactionVersion: 0,
+          commitment: "confirmed",
+          encoding: "jsonParsed",
+        },
+      ],
+      (v) => v !== null
     );
 
-    for (const outcome of outcomes) {
-      if (outcome.ok && outcome.value) return { tx: outcome.value, unavailable: false };
-    }
+    if (tx) return { tx, unavailable: false };
 
-    const anyRateLimited = outcomes.some((o) => o.rateLimited);
-    const allDefinitiveNull =
-      outcomes.length > 0 &&
-      outcomes.every((o) => isDefinitiveNullOutcome(o));
-
-    if (!anyRateLimited && allDefinitiveNull) break;
-    if (outcomes.some((o) => !o.ok)) {
-      await new Promise((r) => setTimeout(r, 250 * (attempt + 1) * (attempt + 1)));
-    } else if (!anyRateLimited) {
-      break;
-    }
+    await new Promise((r) => setTimeout(r, 250 * (attempt + 1) * (attempt + 1)));
   }
 
   return { tx: null, unavailable: true };
@@ -276,65 +323,20 @@ async function scanRecentTrades(): Promise<RecentTradesResult> {
           if (!tx) return null;
 
           try {
-            if (!tx.meta || tx.meta.err) return null;
-
-            const logs =
-              (tx as unknown as { meta: { logMessages?: string[] } | null })
-                .meta?.logMessages ?? [];
-            const pumpSwap =
-              logs.some((l) => l.includes(`Program ${PUMP_PROGRAM} invoke`)) &&
-              logs.some((l) =>
-                /Program log: Instruction: (Buy|Sell)/.test(l)
-              );
-            if (!pumpSwap) return null;
-
-            const meta = tx.meta;
-
-            const deltas = new Map<string, number>();
-            for (const post of meta.postTokenBalances) {
-              if (post.mint !== MULOCOIN.mint || !post.owner) continue;
-              const pre = meta.preTokenBalances.find(
-                (b) => b.accountIndex === post.accountIndex
-              );
-              const delta =
-                asAmount(post.uiTokenAmount.amount) -
-                (pre ? asAmount(pre.uiTokenAmount.amount) : 0);
-              if (delta !== 0) {
-                deltas.set(post.owner, (deltas.get(post.owner) ?? 0) + delta);
-              }
-            }
-            if (deltas.has(curvePda)) deltas.delete(curvePda);
-
-            let trader = "";
-            let amountMulo = 0;
-            for (const [owner, delta] of deltas) {
-              if (Math.abs(delta) > amountMulo) {
-                amountMulo = Math.abs(delta);
-                trader = owner;
-              }
-            }
-            if (!trader || amountMulo === 0) return null;
-
-            const traderDelta = deltas.get(trader) ?? 0;
-            const side: TradeSide = traderDelta > 0 ? "buy" : "sell";
-
-            const keys = messageKeys(tx.transaction.message);
-            const traderIndex = keys.findIndex((k) => k === trader);
-            let amountSolLamports = 0;
-            if (traderIndex >= 0) {
-              amountSolLamports =
-                (meta.postBalances[traderIndex] ?? 0) -
-                (meta.preBalances[traderIndex] ?? 0);
-            }
-            const amountSol = Math.abs(amountSolLamports) / 1e9;
+            const swap = parseSwapFromTransaction(
+              toPumpfunTx(tx),
+              curvePda,
+              sigInfo.blockTime
+            );
+            if (!swap || !swap.wallet) return null;
 
             return {
               signature: sigInfo.signature,
-              side,
-              amountSol: amountSol > 0 ? amountSol : null,
-              amountMulo: amountMulo / 10 ** MULOCOIN.decimals,
-              wallet: trader,
-              time: ((tx.blockTime ?? sigInfo.blockTime) ?? 0) * 1000,
+              side: swap.side,
+              amountSol: swap.amountSol,
+              amountMulo: swap.amountMulo,
+              wallet: swap.wallet,
+              time: swap.time,
               confirmed: true,
             } as Trade;
           } catch (err) {

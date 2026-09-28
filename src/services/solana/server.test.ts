@@ -1,0 +1,120 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import {
+  resilientFetch,
+  rpcResultUnusable,
+  resetPreferredRpcUrl,
+} from "@/services/solana/server";
+
+function rpcResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  resetPreferredRpcUrl();
+  vi.restoreAllMocks();
+});
+
+describe("rpcResultUnusable", () => {
+  it("flags an empty array result as unusable", async () => {
+    const res = rpcResponse({ jsonrpc: "2.0", id: 1, result: [] });
+    await expect(rpcResultUnusable(res)).resolves.toBe(true);
+  });
+
+  it("flags a null result as unusable", async () => {
+    const res = rpcResponse({ jsonrpc: "2.0", id: 1, result: null });
+    await expect(rpcResultUnusable(res)).resolves.toBe(true);
+  });
+
+  it("flags a missing result as unusable", async () => {
+    const res = rpcResponse({ jsonrpc: "2.0", id: 1 });
+    await expect(rpcResultUnusable(res)).resolves.toBe(true);
+  });
+
+  it("flags a jsonrpc error as unusable", async () => {
+    const res = rpcResponse({
+      jsonrpc: "2.0",
+      id: 1,
+      error: { code: -32602, message: "Invalid param" },
+    });
+    await expect(rpcResultUnusable(res)).resolves.toBe(true);
+  });
+
+  it("accepts a populated result", async () => {
+    const res = rpcResponse({
+      jsonrpc: "2.0",
+      id: 1,
+      result: [{ signature: "abc" }],
+    });
+    await expect(rpcResultUnusable(res)).resolves.toBe(false);
+  });
+
+  it("accepts a populated object result", async () => {
+    const res = rpcResponse({
+      jsonrpc: "2.0",
+      id: 1,
+      result: { value: { lamports: 1 } },
+    });
+    await expect(rpcResultUnusable(res)).resolves.toBe(false);
+  });
+
+  it("does not consume the body so the caller can still read it", async () => {
+    const res = rpcResponse({ jsonrpc: "2.0", id: 1, result: [] });
+    await rpcResultUnusable(res);
+    await expect(res.json()).resolves.toEqual({
+      jsonrpc: "2.0",
+      id: 1,
+      result: [],
+    });
+  });
+});
+
+describe("resilientFetch", () => {
+  it("skips an endpoint that answers 200 with an empty payload", async () => {
+    // publicnode answers 200 + result:[] for accounts that have history.
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(typeof input === "string" ? input : input.toString());
+      if (url.includes("first")) {
+        return rpcResponse({ jsonrpc: "2.0", id: 1, result: [] });
+      }
+      return rpcResponse({ jsonrpc: "2.0", id: 1, result: [{ signature: "ok" }] });
+    }) as unknown as typeof fetch;
+
+    const res = await resilientFetch("https://first.example", { method: "POST" });
+    const body = await res.json();
+
+    expect(body.result).toEqual([{ signature: "ok" }]);
+    expect(globalThis.fetch).toHaveBeenCalled();
+  });
+
+  it("returns the last response when every endpoint looks empty", async () => {
+    globalThis.fetch = vi.fn(async () =>
+      rpcResponse({ jsonrpc: "2.0", id: 1, result: [] })
+    ) as unknown as typeof fetch;
+
+    const res = await resilientFetch("https://first.example", { method: "POST" });
+    const body = await res.json();
+
+    expect(body).toEqual({ jsonrpc: "2.0", id: 1, result: [] });
+  });
+
+  it("tries the next endpoint on a non-2xx response", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(typeof input === "string" ? input : input.toString());
+      if (url.includes("first")) return rpcResponse({}, 429);
+      return rpcResponse({ jsonrpc: "2.0", id: 1, result: [{ signature: "ok" }] });
+    }) as unknown as typeof fetch;
+
+    const res = await resilientFetch("https://first.example", { method: "POST" });
+    await expect(res.json()).resolves.toEqual({
+      jsonrpc: "2.0",
+      id: 1,
+      result: [{ signature: "ok" }],
+    });
+  });
+});

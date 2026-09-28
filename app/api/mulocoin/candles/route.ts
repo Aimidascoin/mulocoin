@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchCandles, candleIntervalSeconds } from "@/services/market/candles";
 import { fetchGmgnCandles, gmgnSupport } from "@/services/gmgn/kline";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 
@@ -18,23 +19,13 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const interval = url.searchParams.get("interval") ?? "1m";
   const intervalId = VALID_INTERVALS.has(interval) ? interval : "1m";
+  const intervalSec = candleIntervalSeconds(intervalId);
+  const headers = cdnCacheHeaders(15);
 
-  if (gmgnSupport(intervalId)) {
-    const candles = await fetchGmgnCandles(intervalId);
-    if (candles && candles.length > 0) {
-      return NextResponse.json({
-        success: true,
-        data: {
-          status: "ready",
-          intervalSec: candleIntervalSeconds(intervalId),
-          candles,
-          source: "gmgn",
-        },
-        intervalSec: candleIntervalSeconds(intervalId),
-      });
-    }
-  }
-
+  // On-chain wins. GMGN is a fallback for history the curve's signature list
+  // no longer covers, not an override: it carries no buy/sell counts, and it
+  // converts to SOL with a live CoinGecko spot price, so preferring it made the
+  // same token price differently depending on which interval tab was open.
   const result = await fetchCandles(intervalId);
   if (result.status === "error") {
     return NextResponse.json(
@@ -42,9 +33,32 @@ export async function GET(request: Request) {
       { status: 502 }
     );
   }
-  return NextResponse.json({
-    success: true,
-    data: { ...result, source: "onchain" },
-    intervalSec: candleIntervalSeconds(intervalId),
-  });
+
+  if (result.candles.length === 0 && gmgnSupport(intervalId)) {
+    const candles = await fetchGmgnCandles(intervalId);
+    if (candles && candles.length > 0) {
+      return NextResponse.json(
+        {
+          success: true,
+          data: {
+            status: "ready",
+            intervalSec,
+            candles,
+            source: "gmgn",
+          },
+          intervalSec,
+        },
+        { headers }
+      );
+    }
+  }
+
+  return NextResponse.json(
+    {
+      success: true,
+      data: { ...result, source: "onchain" },
+      intervalSec,
+    },
+    { headers }
+  );
 }

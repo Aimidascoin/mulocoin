@@ -35,11 +35,43 @@ export function getServerRpcUrls(): string[] {
 
 const RPC_TIMEOUT_MS = 20_000;
 
-async function resilientFetch(
+let preferredUrl: string | null = null;
+
+function orderUrls(urls: string[]): string[] {
+  if (!preferredUrl) return urls;
+  const idx = urls.indexOf(preferredUrl);
+  if (idx <= 0) return urls;
+  return [urls[idx], ...urls.slice(0, idx), ...urls.slice(idx + 1)];
+}
+
+/**
+ * Some public RPCs answer HTTP 200 with a well-formed but empty payload instead
+ * of erroring — `getSignaturesForAddress` against solana-rpc.publicnode.com
+ * returns `result: []` for accounts that plainly have history. Treating "2xx"
+ * as success pins the connection to that endpoint forever, so the caller sees
+ * "no trades" instead of a transport failure. Judge the payload too.
+ */
+export async function rpcResultUnusable(response: Response): Promise<boolean> {
+  let body: unknown;
+  try {
+    body = await response.clone().json();
+  } catch {
+    return false;
+  }
+  if (!body || typeof body !== "object") return false;
+
+  const { error, result } = body as { error?: unknown; result?: unknown };
+  if (error != null) return true;
+  if (result === null || result === undefined) return true;
+  if (Array.isArray(result) && result.length === 0) return true;
+  return false;
+}
+
+export async function resilientFetch(
   input: RequestInfo | URL,
   init?: RequestInit
 ): Promise<Response> {
-  const urls = getServerRpcUrls();
+  const urls = orderUrls(getServerRpcUrls());
   let lastError: unknown = null;
   let lastResponse: Response | null = null;
 
@@ -54,7 +86,10 @@ async function resilientFetch(
         );
         clearTimeout(timeout);
 
-        if (response.ok) return response;
+        if (response.ok && !(await rpcResultUnusable(response))) {
+          preferredUrl = url;
+          return response;
+        }
 
         lastResponse = response;
         lastError = new Error(`RPC ${response.status} from ${url}`);
@@ -67,6 +102,10 @@ async function resilientFetch(
 
   if (lastResponse) return lastResponse;
   throw lastError ?? new Error("All Solana RPC endpoints are unreachable.");
+}
+
+export function resetPreferredRpcUrl(): void {
+  preferredUrl = null;
 }
 
 export function getServerConnection(): Connection {
