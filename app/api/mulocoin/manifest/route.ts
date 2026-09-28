@@ -32,9 +32,9 @@ async function readCurve(): Promise<BondingCurveState> {
     const market = buildPumpFunMarket(curve.state, MULO_MINT, curve.bondingCurve);
     return {
       status: "ready",
-      currentSol: market.virtualSolReserves,
+      currentSol: market.realSolReserves,
       targetSol,
-      progressPct: Math.min(100, (market.virtualSolReserves / targetSol) * 100),
+      progressPct: Math.min(100, (market.realSolReserves / targetSol) * 100),
       source: "pumpfun",
     };
   } catch (err) {

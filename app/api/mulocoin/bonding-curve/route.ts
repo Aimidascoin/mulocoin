@@ -40,9 +40,9 @@ export async function GET() {
         success: true,
         data: {
           status: "ready",
-          currentSol: market.virtualSolReserves,
+          currentSol: market.realSolReserves,
           targetSol,
-          progressPct: Math.min(100, (market.virtualSolReserves / targetSol) * 100),
+          progressPct: Math.min(100, (market.realSolReserves / targetSol) * 100),
           source: "pumpfun",
           curveBalance:
             market.realSolReserves >= 0 ? market.realSolReserves : null,

@@ -58,7 +58,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const currentSol = Number(curve.state.virtualSolReserves) / 1e9;
+    const currentSol = Number(curve.state.realSolReserves) / 1e9;
     const targetSol = MULOCOIN.graduationTargetSol;
     const progressPct = Math.min(
       100,

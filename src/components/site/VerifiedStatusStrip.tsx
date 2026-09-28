@@ -105,8 +105,8 @@ export async function VerifiedStatusStrip() {
           )}
           sub={
             s.curvePct !== null
-              ? `${formatNumber(s.curvePct, 1)}% to graduation · virtual-reserve basis (matches pump.fun)`
-              : "virtual-reserve basis (matches pump.fun)"
+              ? `${formatNumber(s.curvePct, 1)}% to graduation · real SOL raised`
+              : "real SOL raised"
           }
           strong
         />

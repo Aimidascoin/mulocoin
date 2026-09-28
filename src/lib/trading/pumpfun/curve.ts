@@ -102,6 +102,7 @@ export function buildPumpFunMarket(
 ): TokenMarket {
   const virtualSol = toUi(state.virtualSolReserves, SOL_DECIMALS);
   const virtualToken = toUi(state.virtualTokenReserves, MULOCOIN.decimals);
+  const realSol = toUi(state.realSolReserves, SOL_DECIMALS);
   const priceSOL =
     virtualSol > 0 && virtualToken > 0 ? virtualSol / virtualToken : 0;
   const progress = Math.min(
@@ -109,7 +110,7 @@ export function buildPumpFunMarket(
     Math.max(
       0,
       MULOCOIN.graduationTargetSol > 0
-        ? (virtualSol / MULOCOIN.graduationTargetSol) * 100
+        ? (realSol / MULOCOIN.graduationTargetSol) * 100
         : 0
     )
   );

@@ -132,16 +132,13 @@ async function computeSnapshot(): Promise<VerifiedSnapshot> {
   const supply = supplyRes.status === "fulfilled" ? supplyRes.value : null;
 
   const mk = market?.market ?? null;
-  const curveTarget =
-    mk && mk.progress > 0
-      ? Math.round((mk.virtualSolReserves / mk.progress) * 100)
-      : 85;
+  const curveTarget = MULOCOIN.graduationTargetSol;
 
   return {
     at: mk ? Date.now() : null,
     priceUsd: mk?.priceUsd ?? null,
     priceSol: mk?.priceSol ?? null,
-    curveSol: mk?.virtualSolReserves ?? null,
+    curveSol: mk?.realSolReserves ?? null,
     curveTarget,
     curvePct: mk?.progress ?? null,
     mintAuthorityRenounced:
