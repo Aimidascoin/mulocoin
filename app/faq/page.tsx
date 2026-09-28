@@ -29,7 +29,7 @@ const FAQ_GROUPS: {
       },
       {
         q: "Is there a trading fee?",
-        a: `Every swap on the pump.fun bonding curve carries a total fee of 1.25% — 0.30% to the coin's creator and 0.95% to the pump.fun protocol. MuloCoin's ecosystem then routes its share of the accumulated fees 40% / 40% / 20%: creator rewards, treasury, and a Buyback Fund. Buybacks are executed manually as fees accumulate — there is no automatic burn contract, and we don't claim there is.`,
+        a: `Two fees apply to a swap placed through this site. The pump.fun bonding curve charges its protocol fee of 1.25% — 0.30% to the coin's creator and 0.95% to the pump.fun protocol (per pump.fun/docs/fees). On top of that, this site charges a 0.5% MuloCoin partner fee routed to the ecosystem treasury (see the live config on the Data Status page), so the total fee on an on-curve swap here is 1.75%. MuloCoin then allocates its collected share of those fees 40% / 40% / 20%: creator rewards, treasury, and a Buyback Fund. Buybacks are executed manually as fees accumulate — there is no automatic burn contract, and we don't claim there is.`,
       },
     ],
   },

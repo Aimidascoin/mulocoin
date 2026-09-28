@@ -24,7 +24,7 @@ const PILLARS = [
   {
     icon: VaultIcon,
     title: "Buyback vault",
-    text: "Every curve swap carries the pump.fun fee of 1.25% — 0.30% creator fee and 0.95% protocol fee. 20% of the ecosystem share is earmarked for buybacks: the team converts it into buybacks as fees accumulate, progressively reducing the circulating supply — tracked openly, with no automatic burn contract.",
+    text: "Every curve swap carries the pump.fun fee of 1.25% — 0.30% creator fee and 0.95% protocol fee — plus a 0.5% MuloCoin partner fee on swaps placed through this site (1.75% total on-curve). 20% of the ecosystem share is earmarked for buybacks: the team converts it into buybacks as fees accumulate, progressively reducing the circulating supply — tracked openly, with no automatic burn contract.",
   },
 ];
 
