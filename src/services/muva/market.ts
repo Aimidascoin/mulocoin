@@ -99,8 +99,8 @@ export async function fetchMuvaMarketSummary(): Promise<MuvaMarketSnapshot> {
       priceSol = quoteReserve / baseReserve;
     }
     const marketCapSol = priceSol * MUVA.totalSupply;
-    const priceUsd = solUsd !== null ? priceSol * solUsd : null;
-    const marketCapUsd = solUsd !== null ? marketCapSol * solUsd : null;
+    const priceUsd = solUsd !== null && priceSol > 0 ? priceSol * solUsd : null;
+    const marketCapUsd = solUsd !== null && marketCapSol > 0 ? marketCapSol * solUsd : null;
     const liquiditySol = quoteReserve;
     const liquidityUsd = solUsd !== null ? liquiditySol * solUsd : null;
 
