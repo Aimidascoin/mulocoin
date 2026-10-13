@@ -1,0 +1,137 @@
+import { assertServerOnly } from "@/lib/server-safe";
+
+assertServerOnly();
+
+/**
+ * Minimal Upstash Redis client over the REST API (plain fetch, zero new
+ * dependencies). Serverless-safe: no persistent connections.
+ *
+ * Required env (server only):
+ *   UPSTASH_REDIS_REST_URL   e.g. https://xxx.upstash.io
+ *   UPSTASH_REDIS_REST_TOKEN
+ *
+ * Every route degrades to `{ configured: false }` (HTTP 503 with
+ * status "not-configured") when the env is missing, so the site ships and
+ * the rewards terminal shows an honest "opening soon" state until the
+ * operator provisions the ledger (Vercel Marketplace -> Upstash).
+ */
+
+const PREFIX = "mulo:rewards:";
+
+interface StoreConfig {
+  configured: true;
+  base: string;
+  token: string;
+}
+
+type StoreState = StoreConfig | { configured: false };
+
+function config(): StoreState {
+  const base = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!base || !token) return { configured: false };
+  return { configured: true, base, token };
+}
+
+export function rewardsConfigured(): boolean {
+  return config().configured;
+}
+
+interface UpstashResponse {
+  result?: unknown;
+  error?: string;
+}
+
+async function call(path: string): Promise<unknown> {
+  const state = config();
+  if (!state.configured) {
+    throw new Error("Rewards ledger is not configured.");
+  }
+  const res = await fetch(`${state.base}/${path}`, {
+    headers: { Authorization: `Bearer ${state.token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Rewards ledger request failed (${res.status}).`);
+  }
+  const json = (await res.json().catch(() => null)) as UpstashResponse | null;
+  if (!json || typeof json.error === "string") {
+    throw new Error(json?.error ?? "Rewards ledger returned an error.");
+  }
+  return json.result ?? null;
+}
+
+function enc(value: string): string {
+  return encodeURIComponent(value);
+}
+
+const k = (parts: string): string => `${PREFIX}${parts}`;
+
+/** Keys (single place so routes and tests agree). */
+export const rewardKeys = {
+  balance: (wallet: string) => k(`bal:${wallet.toLowerCase()}`),
+  earnedToday: (wallet: string, day: string) => k(`earned:${wallet.toLowerCase()}:${day}`),
+  claim: (wallet: string, questId: string, scope: string) =>
+    k(`claim:${wallet.toLowerCase()}:${questId}:${scope}`),
+  pool: (day: string) => k(`pool:${day}`),
+  everClaimed: (wallet: string) => k(`ever:${wallet.toLowerCase()}`),
+  referrerOf: (wallet: string) => k(`ref:${wallet.toLowerCase()}`),
+  /** Binds a buy-tx proof signature to the wallet that first submitted it. */
+  proof: (signature: string) => k(`proof:${signature.toLowerCase()}`),
+  nonce: (hash: string) => k(`nonce:${hash}`),
+};
+
+const DAY_SECONDS = 24 * 60 * 60;
+
+export async function getNumber(key: string): Promise<number> {
+  const result = await call(`get/${enc(key)}`);
+  if (result === null || result === undefined) return 0;
+  const n = Number(result);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export async function getString(key: string): Promise<string | null> {
+  const result = await call(`get/${enc(key)}`);
+  if (result === null || result === undefined) return null;
+  return String(result);
+}
+
+/** SET key value NX EX seconds. Returns true when this caller won the race. */
+export async function setNX(key: string, value: string, exSeconds: number): Promise<boolean> {
+  const result = await call(`set/${enc(key)}/${enc(value)}/EX/${exSeconds}/NX`);
+  return result === "OK";
+}
+
+export async function incrBy(key: string, amount: number): Promise<number> {
+  const result = await call(`incrby/${enc(key)}/${amount}`);
+  return Number(result);
+}
+
+export async function decrBy(key: string, amount: number): Promise<number> {
+  const result = await call(`decrby/${enc(key)}/${amount}`);
+  return Number(result);
+}
+
+export async function expire(key: string, seconds: number): Promise<void> {
+  await call(`expire/${enc(key)}/${seconds}`);
+}
+
+export async function del(key: string): Promise<void> {
+  await call(`del/${enc(key)}`);
+}
+
+/**
+ * Consume `points` from today's global pool. Rolls back when the pool would
+ * exceed `cap` and reports whether the award may proceed. (Two-step with
+ * rollback; the race window is negligible for a points ledger.)
+ */
+export async function consumePool(day: string, points: number, cap: number): Promise<boolean> {
+  const key = rewardKeys.pool(day);
+  const used = await incrBy(key, points);
+  await expire(key, 2 * DAY_SECONDS);
+  if (used > cap) {
+    await decrBy(key, points);
+    return false;
+  }
+  return true;
+}

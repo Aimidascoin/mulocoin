@@ -26,6 +26,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/trade", label: "Trade", icon: ChartIcon },
   { href: "/muva#muva-trade", label: "MUVA", icon: VaultIcon, badge: "Live" },
+  { href: "/rewards", label: "Rewards", icon: TokenomicsIcon, badge: "New" },
   { href: "/analytics", label: "Analytics", icon: AnalyticsIcon },
   { href: "/tokenomics", label: "Tokenomics", icon: TokenomicsIcon },
   { href: "/portfolio", label: "Portfolio", icon: WalletIcon },
