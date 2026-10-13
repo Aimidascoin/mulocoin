@@ -31,7 +31,7 @@ interface Quote {
 
 const SWAP_ENDPOINT = "/api/muva/swap";
 
-export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: boolean }) {
+export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: boolean | null }) {
   const { connected, publicKey, signTransaction } = useWallet();
   const { walletState } = useWalletConnection();
   const { prices } = usePrices();
@@ -183,6 +183,17 @@ export function MuvaTradePanel({ curveComplete = false }: { curveComplete?: bool
       notify({ title: "Swap failed", message: msg, variant: "error" });
     }
   };
+
+  if (curveComplete === null) {
+    return (
+      <GlassCard className="text-center py-10 bg-white/[0.03] border-white/10">
+        <p className="muted-text text-2xl font-bold">Reading curve state…</p>
+        <p className="muted-text text-sm mt-2">
+          Checking whether the bonding curve is still live.
+        </p>
+      </GlassCard>
+    );
+  }
 
   if (curveComplete) {
     const reserveSol = muvaMarket.pool.quoteReserve;

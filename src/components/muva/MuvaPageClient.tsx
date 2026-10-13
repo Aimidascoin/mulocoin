@@ -22,7 +22,7 @@ const SOLSCAN_BASE_VAULT = `https://solscan.io/account/${MUVA.baseVault}`;
 const SOLSCAN_QUOTE_VAULT = `https://solscan.io/account/${MUVA.quoteVault}`;
 
 export function MuvaPageClient() {
-  const { data } = useMuvaMarket();
+  const { data, loading } = useMuvaMarket();
   const p = data.pool;
   const curveComplete = p.enabled && p.curveComplete;
 
@@ -164,7 +164,7 @@ export function MuvaPageClient() {
         id="muva-trade"
         className="grid gap-6 lg:grid-cols-2 scroll-mt-24"
       >
-        <MuvaTradePanel curveComplete={curveComplete} />
+        <MuvaTradePanel curveComplete={loading ? null : curveComplete} />
         <IncomePanel className="mt-4" />
 
         <div className="space-y-4">
