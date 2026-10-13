@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { MULOCOIN } from "@/lib/mulocoin";
 import {
   bondingCurveProgress,
-  buybackEligible,
   creatorFeeSol,
   estimateMuloReceived,
   marketCapUsd,
@@ -61,15 +60,8 @@ describe("creator fees", () => {
 });
 
 describe("buyback threshold", () => {
-  it("triggers at the configured 0.1 SOL threshold", () => {
+  it("stays at the configured 0.1 SOL policy used by the fund card", () => {
     expect(MULOCOIN.buybackThresholdSol).toBe(0.1);
-    expect(buybackEligible(0.1)).toBe(true);
-    expect(buybackEligible(1.5)).toBe(true);
-  });
-
-  it("does not trigger below threshold", () => {
-    expect(buybackEligible(0.0999999)).toBe(false);
-    expect(buybackEligible(0)).toBe(false);
   });
 });
 

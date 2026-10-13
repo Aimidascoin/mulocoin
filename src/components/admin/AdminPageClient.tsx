@@ -159,8 +159,6 @@ export function AdminPageClient() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [dashLoading, setDashLoading] = useState(false);
 
-  const [buybackResult, setBuybackResult] = useState<unknown | null>(null);
-  const [withdrawResult, setWithdrawResult] = useState<unknown | null>(null);
   const [configResult, setConfigResult] = useState<unknown | null>(null);
 
   const isConnected = walletState.connected && walletState.publicKey;
@@ -289,8 +287,6 @@ export function AdminPageClient() {
     setDashboard(null);
     setChallenge(null);
     setAuthError(null);
-    setBuybackResult(null);
-    setWithdrawResult(null);
     setConfigResult(null);
   }
 
@@ -558,28 +554,6 @@ export function AdminPageClient() {
 
           <div className="grid lg:grid-cols-3 gap-5">
             <ActionCard
-              title="Automatic Buyback"
-              description="Trigger the automated buyback execution flow. The trading provider will attempt a programmatic token buyback if the vault threshold is met."
-              endpoint="/api/admin/buyback"
-              credentials={auth}
-              onResult={(data) => {
-                setBuybackResult(data);
-                notify({ title: "Buyback result", variant: "info" });
-              }}
-              onError={handleActionError}
-            />
-            <ActionCard
-              title="Withdraw to Creator"
-              description="Initiate a creator vault withdrawal. SOL fees accumulated from trading activity will be transferred to the creator wallet."
-              endpoint="/api/admin/withdraw"
-              credentials={auth}
-              onResult={(data) => {
-                setWithdrawResult(data);
-                notify({ title: "Withdrawal result", variant: "info" });
-              }}
-              onError={handleActionError}
-            />
-            <ActionCard
               title="Trading Config"
               description="View current on-chain trading parameters. Configuration is applied by the trading program and requires a verified mainnet deployment."
               endpoint="/api/admin/config"
@@ -590,22 +564,35 @@ export function AdminPageClient() {
               }}
               onError={handleActionError}
             />
+            <GlassCard>
+              <h4 className="text-sm font-bold uppercase tracking-widest text-foreground mb-1">
+                Fee Earnings
+              </h4>
+              <p className="muted-text text-xs mb-4 leading-relaxed">
+                Creator fee earnings accrue in the partner wallet and move in the
+                operator&apos;s own wallet app — this site never holds keys, so
+                there is no on-site withdrawal. Balances are auditable on the{" "}
+                <a href="/verify" className="text-gold hover:text-gold-strong font-bold">
+                  verify page
+                </a>
+                .
+              </p>
+            </GlassCard>
+            <GlassCard>
+              <h4 className="text-sm font-bold uppercase tracking-widest text-foreground mb-1">
+                Buybacks
+              </h4>
+              <p className="muted-text text-xs mb-4 leading-relaxed">
+                There is no automatic buyback contract in the pump.fun model.
+                Buybacks are executed manually by the team as fee earnings
+                accumulate past the threshold, and every execution is a public
+                on-chain transaction.
+              </p>
+            </GlassCard>
           </div>
 
           <MuvaRecoverySection credentials={auth} />
 
-          {buybackResult && (
-            <GlassCard>
-              <SectionHeading title="Buyback Result" />
-              <ActionResult data={buybackResult} />
-            </GlassCard>
-          )}
-          {withdrawResult && (
-            <GlassCard>
-              <SectionHeading title="Withdrawal Result" />
-              <ActionResult data={withdrawResult} />
-            </GlassCard>
-          )}
           {configResult && (
             <GlassCard>
               <SectionHeading title="Config Result" />

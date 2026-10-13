@@ -45,7 +45,7 @@ export function CreatorPageClient() {
           height: 307,
         }}
         title="Creator Dashboard"
-        subtitle="Earnings, buyback vault and creator settings for MuloCoin."
+        subtitle="Earnings, buyback fund and creator settings for MuloCoin."
         right={
           isAuthorized ? (
             <Badge variant="green">Authorized Creator</Badge>

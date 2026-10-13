@@ -76,7 +76,7 @@ The default is zero-fee until you decide otherwise.
 | `GET /api/config` | Public token/fee/network config, no secrets |
 | `POST /api/admin/nonce` | Issue SIWS challenge for the creator wallet |
 | `POST /api/admin/dashboard` | Signature-verified admin read-only dashboard |
-| `POST /api/admin/buyback`, `POST /api/admin/withdraw`, `POST /api/admin/config` | Signature-authorized admin actions (report `not-enabled` until a verified mainnet deployment) |
+| `POST /api/admin/config` | Signature-authorized admin read of on-chain trading parameters |
 
 Admin `/admin` signs the SIWS message with the creator wallet (ed25519, `node:crypto` server verification,
 nonce TTL 5 min, single-use).

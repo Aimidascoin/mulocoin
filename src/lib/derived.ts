@@ -18,10 +18,6 @@ export function creatorFeeSol(proceedsSol: number): number {
   return proceedsSol * MULOCOIN.creatorFeeShare;
 }
 
-export function buybackEligible(balanceSol: number): boolean {
-  return Number.isFinite(balanceSol) && balanceSol >= MULOCOIN.buybackThresholdSol;
-}
-
 export function estimateMuloReceived(solSpent: number, priceSolPerMulo: number): number {
   if (!Number.isFinite(solSpent) || !Number.isFinite(priceSolPerMulo) || priceSolPerMulo <= 0) {
     return -1;
