@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { CommunityWidget } from "@/components/dashboard/CommunityWidget";
 import { PriceAlertCard } from "@/components/dashboard/PriceAlertCard";
+import { ShareSnapshotCard } from "@/components/community/ShareSnapshotCard";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { TokenLogo } from "@/components/ui/TokenLogo";
@@ -93,6 +94,8 @@ export function CommunityPageClient() {
           <PriceAlertCard />
         </div>
       </div>
+
+      <ShareSnapshotCard />
 
       <GlassCard>
         <h2 className="text-sm font-bold uppercase tracking-widest mb-1">

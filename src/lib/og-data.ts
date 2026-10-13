@@ -12,6 +12,97 @@ export interface OgReceiptData {
   freezeAuthorityUnset: boolean | null;
 }
 
+export interface OgDailySnapshot {
+  priceUsd: number | null;
+  priceSol: number | null;
+  curveSol: number | null;
+  curveTarget: number | null;
+  curvePct: number | null;
+  holderCount: number | null;
+  confirmedTrades: number | null;
+  rugcheckScore: number | null;
+  rugcheckRisks: number | null;
+}
+
+export interface OgDailyData {
+  date: string;
+  priceUsd: string;
+  priceSol: string;
+  curvePct: number;
+  curveLabel: string;
+  holders: string;
+  trades: string;
+  rugScore: string;
+}
+
+function fmtUsd(v: number | null): string {
+  if (v === null || !Number.isFinite(v)) return "--";
+  if (v >= 0.01) return `$${v.toFixed(2)}`;
+  return `$${v.toPrecision(3)}`;
+}
+
+function fmtSol(v: number | null): string {
+  if (v === null || !Number.isFinite(v)) return "--";
+  if (v >= 0.01) return `${v.toFixed(4)} SOL`;
+  return `${v.toPrecision(3)} SOL`;
+}
+
+function fmtInt(v: number | null): string {
+  if (v === null || !Number.isFinite(v)) return "--";
+  return Math.round(v).toLocaleString("en-US");
+}
+
+/** Pure mapper: verified snapshot -> share-card strings. Nulls stay visible as "--". */
+export function toDailyShareData(
+  s: OgDailySnapshot,
+  now: Date = new Date()
+): OgDailyData {
+  const pct =
+    s.curvePct !== null && Number.isFinite(s.curvePct)
+      ? Math.min(100, Math.max(0, s.curvePct))
+      : 0;
+  const curveLabel =
+    s.curveSol !== null && s.curveTarget !== null
+      ? `${pct.toFixed(pct < 1 ? 2 : 1)}% · ${s.curveSol.toFixed(2)} / ${s.curveTarget} SOL`
+      : "Curve data pending";
+  return {
+    date: now.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+    priceUsd: fmtUsd(s.priceUsd),
+    priceSol: fmtSol(s.priceSol),
+    curvePct: pct,
+    curveLabel,
+    holders: fmtInt(s.holderCount),
+    trades: fmtInt(s.confirmedTrades),
+    rugScore:
+      s.rugcheckScore !== null && Number.isFinite(s.rugcheckScore)
+        ? `${Math.round(s.rugcheckScore)}/100`
+        : "--",
+  };
+}
+
+export async function fetchOgDaily(): Promise<OgDailyData> {
+  try {
+    const res = await fetch(`${BASE}/api/mulocoin/snapshot`, {
+      next: { revalidate: 120 },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new Error(`snapshot ${res.status}`);
+    const json = (await res.json()) as { data?: OgDailySnapshot };
+    return toDailyShareData(json.data ?? ({} as OgDailySnapshot));
+  } catch (err) {
+    console.error(
+      "OG daily fetch failed:",
+      err instanceof Error ? err.message : String(err)
+    );
+    return toDailyShareData({} as OgDailySnapshot);
+  }
+}
+
 const RUGCHECK_BASE = "https://api.rugcheck.xyz/v1/tokens";
 const BASE =
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online";
