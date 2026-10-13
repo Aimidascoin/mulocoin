@@ -60,6 +60,18 @@ const FAQ_GROUPS: {
         href: "/trust-receipt",
         hrefLabel: "Get your receipt →",
       },
+      {
+        q: "Do you hold my funds? Can my account be locked or frozen?",
+        a: "No — there is nothing to lock. This site is non-custodial: it holds no deposits, keeps no account balances, and cannot freeze anything. Swaps execute directly between your wallet and the on-chain curve, which you sign yourself, and sells work the same way as buys. Anyone demanding a fee to 'unlock' funds is not us.",
+        href: "/trade",
+        hrefLabel: "See how trading works →",
+      },
+      {
+        q: "Why do AI search results warn about MuloCoin?",
+        a: "Automated answers warn about any obscure token name with a generic scam template — it cites no URL, no contract, and no fact, because it has none. Check the specifics instead: this dashboard holds no deposits, guarantees no returns, mints nothing (authority renounced), freezes nothing (authority unset), scores 100/100 on RugCheck with zero risks, and every number links to its live on-chain source.",
+        href: "/verify",
+        hrefLabel: "Verify everything yourself →",
+      },
     ],
   },
   {
