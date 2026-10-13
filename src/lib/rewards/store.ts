@@ -82,6 +82,14 @@ export const rewardKeys = {
   issuedTotal: () => k(`issued-total`),
   /** Rolling public payout feed (newest first, trimmed). */
   feed: () => k(`feed`),
+  /** A single redemption record by id. */
+  redeem: (id: string) => k(`redeem:${id}`),
+  /** Ids of all redemptions, newest first. */
+  redeemList: () => k(`redeem-list`),
+  /** The one open (unpaid, uncancelled) redemption id per wallet, if any. */
+  redeemOpen: (wallet: string) => k(`redeem-open:${wallet.toLowerCase()}`),
+  /** Lifetime MULO base units paid out through redemptions. */
+  redeemedTotal: () => k(`redeemed-total`),
   nonce: (hash: string) => k(`nonce:${hash}`),
 };
 
@@ -122,6 +130,57 @@ export async function expire(key: string, seconds: number): Promise<void> {
 
 export async function del(key: string): Promise<void> {
   await call(`del/${enc(key)}`);
+}
+
+export async function getJson<T>(key: string): Promise<T | null> {
+  const raw = await getString(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function setJson(key: string, value: unknown, exSeconds: number): Promise<void> {
+  await call(`set/${enc(key)}/${enc(JSON.stringify(value))}/EX/${exSeconds}`);
+}
+
+export type RedemptionStatus = "pending" | "paid" | "cancelled";
+
+export interface RedemptionRecord {
+  id: string;
+  wallet: string;
+  points: number;
+  /** MULO base units as a decimal string (JSON-safe). */
+  muloBaseUnits: string;
+  status: RedemptionStatus;
+  ts: number;
+  paidSig?: string;
+  /** sha256 of the prepared message bytes; submit must present the same message. */
+  messageHash?: string;
+  sourceAta?: string;
+  destAta?: string;
+}
+
+const REDEEM_KEEP = 100;
+const REDEEM_EX_SECONDS = 365 * DAY_SECONDS;
+
+export function newRedemptionId(day: string, randHex: string): string {
+  return `R-${day.replaceAll("-", "")}-${randHex}`;
+}
+
+export async function pushRedemption(record: RedemptionRecord): Promise<void> {
+  await setJson(rewardKeys.redeem(record.id), record, REDEEM_EX_SECONDS);
+  await call(`lpush/${enc(rewardKeys.redeemList())}/${enc(record.id)}`);
+  await call(`ltrim/${enc(rewardKeys.redeemList())}/0/${REDEEM_KEEP - 1}`);
+  await expire(rewardKeys.redeemList(), REDEEM_EX_SECONDS);
+}
+
+export async function listRedemptionIds(limit = 50): Promise<string[]> {
+  const result = await call(`lrange/${enc(rewardKeys.redeemList())}/0/${limit - 1}`);
+  if (!Array.isArray(result)) return [];
+  return result.map((v) => String(v));
 }
 
 export interface FeedEntry {

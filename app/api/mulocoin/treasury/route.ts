@@ -14,10 +14,13 @@ import {
   utcDay,
 } from "@/lib/rewards/quests";
 import {
+  getJson,
   getNumber,
+  listRedemptionIds,
   readFeed,
   rewardKeys,
   rewardsConfigured,
+  type RedemptionRecord,
 } from "@/lib/rewards/store";
 import { cdnCacheHeaders } from "@/lib/http-cache";
 
@@ -53,11 +56,20 @@ export async function GET() {
     (async () => {
       if (!rewardsConfigured()) return { configured: false as const };
       try {
-        const [poolUsed, issuedTotal, feed] = await Promise.all([
+        const [poolUsed, issuedTotal, feed, redeemedBase, redeemIds] = await Promise.all([
           getNumber(rewardKeys.pool(day)),
           getNumber(rewardKeys.issuedTotal()),
           readFeed(20),
+          getNumber(rewardKeys.redeemedTotal()),
+          listRedemptionIds(100),
         ]);
+        let pendingLiabilityMulo = 0;
+        for (const rid of redeemIds) {
+          const rec = await getJson<RedemptionRecord>(rewardKeys.redeem(rid)).catch(() => null);
+          if (rec?.status === "pending") {
+            pendingLiabilityMulo += Number(rec.muloBaseUnits) / 10 ** MULOCOIN.decimals;
+          }
+        }
         return {
           configured: true as const,
           day,
@@ -67,6 +79,8 @@ export async function GET() {
           questCount: QUESTS.length,
           totalIssued: issuedTotal,
           payouts: feed,
+          pendingLiabilityMulo,
+          redeemedTotalMulo: redeemedBase / 10 ** MULOCOIN.decimals,
         };
       } catch {
         return { configured: false as const, degraded: true };

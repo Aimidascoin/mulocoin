@@ -5,6 +5,8 @@ import {
   WALLET_DAILY_CAP,
   canAward,
   claimScope,
+  muloBaseUnitsForPoints,
+  muloPerPoint,
   questById,
   utcDay,
 } from "@/lib/rewards/quests";
@@ -57,5 +59,25 @@ describe("rewards quests", () => {
     const decision = canAward({ questPoints: 100, walletEarnedToday: 0, poolUsedToday: 9_950 });
     expect(decision.ok).toBe(false);
     expect(decision.reason).toMatch(/pool/i);
+  });
+});
+
+describe("redemption rate", () => {
+  const saved = process.env.REWARDS_MULO_PER_POINT;
+
+  it("defaults to 1 MULO per point", () => {
+    delete process.env.REWARDS_MULO_PER_POINT;
+    expect(muloPerPoint()).toBe(1);
+    if (saved !== undefined) process.env.REWARDS_MULO_PER_POINT = saved;
+  });
+
+  it("converts points to MULO base units", () => {
+    expect(muloBaseUnitsForPoints(250, 1)).toBe(BigInt(250_000_000));
+    expect(muloBaseUnitsForPoints(100, 0.5)).toBe(BigInt(50_000_000));
+  });
+
+  it("returns zero for non-positive points", () => {
+    expect(muloBaseUnitsForPoints(0, 1)).toBe(BigInt(0));
+    expect(muloBaseUnitsForPoints(-5, 1)).toBe(BigInt(0));
   });
 });

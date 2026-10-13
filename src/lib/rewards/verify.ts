@@ -1,11 +1,41 @@
 import { assertServerOnly } from "@/lib/server-safe";
 import { PublicKey } from "@solana/web3.js";
 import { getServerConnection } from "@/services/solana/server";
+import { readBondingCurve, buildPumpFunMarket } from "@/lib/trading/pumpfun/curve";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { MULO_MINT } from "@/lib/constants";
 
 assertServerOnly();
 
 const BUY_PROOF_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** True once the pump.fun bonding curve reports completion (graduation). */
+export async function isCurveGraduated(): Promise<boolean> {
+  try {
+    const connection = getServerConnection();
+    const curve = await readBondingCurve(connection, new PublicKey(MULO_MINT));
+    return curve.state?.complete === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Curve progress snapshot for redemption gating display. */
+export async function curveProgress(): Promise<{ currentSol: number; targetSol: number; pct: number } | null> {
+  try {
+    const connection = getServerConnection();
+    const curve = await readBondingCurve(connection, new PublicKey(MULO_MINT));
+    if (!curve.state) return null;
+    const market = buildPumpFunMarket(curve.state, MULO_MINT, curve.bondingCurve);
+    return {
+      currentSol: market.realSolReserves,
+      targetSol: MULOCOIN.graduationTargetSol,
+      pct: Math.min(100, (market.realSolReserves / MULOCOIN.graduationTargetSol) * 100),
+    };
+  } catch {
+    return null;
+  }
+}
 
 /** Total MULO (ui amount) held across all token accounts of a wallet. */
 export async function getMuloBalanceUi(wallet: PublicKey): Promise<number> {

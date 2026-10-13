@@ -13,6 +13,7 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ShieldIcon } from "@/components/ui/icons";
 import { MuvaRecoverySection } from "@/components/admin/MuvaRecoverySection";
+import { RewardsAdminSection } from "@/components/admin/RewardsAdminSection";
 
 const LS_KEY = "admin_auth";
 
@@ -592,6 +593,8 @@ export function AdminPageClient() {
           </div>
 
           <MuvaRecoverySection credentials={auth} />
+
+          <RewardsAdminSection credentials={auth} />
 
           {configResult && (
             <GlassCard>

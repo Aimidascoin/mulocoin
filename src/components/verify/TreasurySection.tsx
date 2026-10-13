@@ -33,6 +33,8 @@ interface TreasuryData {
         questCount: number;
         totalIssued: number;
         payouts: Payout[];
+        pendingLiabilityMulo?: number;
+        redeemedTotalMulo?: number;
       };
 }
 
@@ -131,6 +133,12 @@ export function TreasurySection() {
                 <span className="text-[0.62rem] muted-text tabular-nums">
                   {formatNumber(data.rewards.poolUsed, 0)} / {formatNumber(data.rewards.poolCap, 0)} pts today
                   · {formatNumber(data.rewards.totalIssued, 0)} lifetime
+                  {(data.rewards.pendingLiabilityMulo ?? 0) > 0 || (data.rewards.redeemedTotalMulo ?? 0) > 0 ? (
+                    <>
+                      {" "}· {formatNumber(data.rewards.pendingLiabilityMulo ?? 0, 0)} MULO pending
+                      {" "}· {formatNumber(data.rewards.redeemedTotalMulo ?? 0, 0)} MULO redeemed
+                    </>
+                  ) : null}
                 </span>
               ) : (
                 <span className="text-[0.62rem] muted-text">Ledger opening soon</span>

@@ -20,6 +20,25 @@ interface QuestStatus {
   claimed: boolean;
 }
 
+interface RedemptionOpen {
+  id: string;
+  points: number;
+  muloBaseUnits: string;
+  status: string;
+  ts: number;
+}
+
+interface RedemptionData {
+  configured: boolean;
+  graduated?: boolean;
+  curve?: { currentSol: number; targetSol: number; pct: number } | null;
+  rateMuloPerPoint?: number;
+  balance?: number;
+  muloForBalance?: number;
+  open?: RedemptionOpen | null;
+  treasuryMulo?: number | null;
+}
+
 interface BalanceData {
   configured: boolean;
   day?: string;
@@ -43,8 +62,10 @@ export function RewardsSection() {
   const { notify } = useToast();
 
   const [data, setData] = useState<BalanceData | null>(null);
+  const [redemption, setRedemption] = useState<RedemptionData | null>(null);
   const [loading, setLoading] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const [proof, setProof] = useState("");
   const [referrer, setReferrer] = useState("");
@@ -80,6 +101,12 @@ export function RewardsSection() {
       .catch(() => {
         notify({ title: "Rewards lookup failed", message: "Network error.", variant: "error" });
       });
+    fetch(`/api/rewards/redemption?address=${encodeURIComponent(address)}`)
+      .then((res) => res.json().catch(() => null) as Promise<{ success: boolean; data?: RedemptionData } | null>)
+      .then((json) => {
+        if (json?.success && json.data) setRedemption(json.data);
+      })
+      .catch(() => undefined);
   }, [address, notify]);
 
   async function refresh() {
@@ -87,6 +114,9 @@ export function RewardsSection() {
     setLoading(true);
     try {
       await fetchBalance(address);
+      const res = await fetch(`/api/rewards/redemption?address=${encodeURIComponent(address)}`);
+      const json = await res.json().catch(() => null);
+      if (json?.success && json.data) setRedemption(json.data as RedemptionData);
     } finally {
       setLoading(false);
     }
@@ -138,6 +168,45 @@ export function RewardsSection() {
       notify({ title: "Claim failed", message, variant: "error" });
     } finally {
       setClaimingId(null);
+    }
+  }
+
+  async function requestRedemption() {
+    if (!address || !signMessage) return;
+    setRedeeming(true);
+    setClaimError(null);
+    try {
+      const nonceRes = await fetch("/api/rewards/nonce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address }),
+      });
+      const nonceJson = await nonceRes.json().catch(() => null);
+      if (!nonceRes.ok || !nonceJson?.success) {
+        throw new Error(nonceJson?.error ?? `Challenge failed (${nonceRes.status})`);
+      }
+      const signature = toBase64(await signMessage(new TextEncoder().encode(nonceJson.data.message as string)));
+      const reqRes = await fetch("/api/rewards/redeem/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address, nonce: nonceJson.data.nonce, signature }),
+      });
+      const reqJson = await reqRes.json().catch(() => null);
+      if (!reqRes.ok || !reqJson?.success) {
+        throw new Error(reqJson?.error ?? `Redemption failed (${reqRes.status})`);
+      }
+      notify({
+        title: "Redemption pending",
+        message: `${reqJson.data.points} pts → ${formatNumber(reqJson.data.mulo, 2)} MULO. The operator pays out from the treasury; watch this card.`,
+        variant: "success",
+      });
+      await refresh();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setClaimError(message);
+      notify({ title: "Redemption failed", message, variant: "error" });
+    } finally {
+      setRedeeming(false);
     }
   }
 
@@ -253,6 +322,58 @@ export function RewardsSection() {
               </div>
             ))}
           </div>
+
+{redemption?.configured && (
+            <div className="mt-4 p-3 rounded-xl bg-black/30 border border-white/5">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-bold uppercase tracking-widest muted-text">
+                  Redemption
+                </p>
+                {redemption.graduated ? (
+                  <Badge variant="green">Open</Badge>
+                ) : (
+                  <Badge variant="amber">Opens at graduation</Badge>
+                )}
+              </div>
+              {!redemption.graduated ? (
+                <p className="muted-text text-xs leading-relaxed">
+                  {redemption.curve
+                    ? `Curve is ${formatNumber(redemption.curve.pct, 2)}% graduated (${formatNumber(redemption.curve.currentSol, 2)} / ${redemption.curve.targetSol} SOL). Points convert at ${redemption.rateMuloPerPoint ?? 1} MULO per point once it fills.`
+                    : "Points convert to treasury MULO once the bonding curve graduates."}
+                </p>
+              ) : redemption.open ? (
+                <p className="text-xs text-foreground leading-relaxed">
+                  Redemption <span className="font-mono">{redemption.open.id}</span> is
+                  pending operator payout ({formatNumber(redemption.open.points, 0)} pts).
+                  Points return to you automatically if it is refunded.
+                </p>
+              ) : (
+                <>
+                  <p className="muted-text text-xs mb-3 leading-relaxed">
+                    {(redemption.balance ?? 0) > 0 ? (
+                      <>
+                        Redeemable: <span className="text-foreground font-semibold tabular-nums">{formatNumber(redemption.balance ?? 0, 0)} pts</span>
+                        {" "}→ <span className="text-gold font-semibold tabular-nums">{formatNumber(redemption.muloForBalance ?? 0, 2)} MULO</span>
+                        {" "}at {redemption.rateMuloPerPoint ?? 1} MULO per point. Treasury holds{" "}
+                        {redemption.treasuryMulo == null ? "an unreadable balance" : `${formatNumber(redemption.treasuryMulo, 0)} MULO`}.
+                      </>
+                    ) : (
+                      "No points to redeem yet — complete quests above first."
+                    )}
+                  </p>
+                  <Button
+                    variant="gold"
+                    size="sm"
+                    className="w-full"
+                    disabled={(redemption.balance ?? 0) <= 0 || redeeming}
+                    onClick={() => void requestRedemption()}
+                  >
+                    {redeeming ? "Waiting for wallet…" : "Redeem points for MULO"}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
 
           {claimError && (
             <div className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30">
