@@ -78,6 +78,10 @@ export const rewardKeys = {
   referrerOf: (wallet: string) => k(`ref:${wallet.toLowerCase()}`),
   /** Binds a buy-tx proof signature to the wallet that first submitted it. */
   proof: (signature: string) => k(`proof:${signature.toLowerCase()}`),
+  /** Lifetime points issued (quests + referrals). */
+  issuedTotal: () => k(`issued-total`),
+  /** Rolling public payout feed (newest first, trimmed). */
+  feed: () => k(`feed`),
   nonce: (hash: string) => k(`nonce:${hash}`),
 };
 
@@ -118,6 +122,46 @@ export async function expire(key: string, seconds: number): Promise<void> {
 
 export async function del(key: string): Promise<void> {
   await call(`del/${enc(key)}`);
+}
+
+export interface FeedEntry {
+  wallet: string;
+  quest: string;
+  points: number;
+  ts: number;
+}
+
+const FEED_KEEP = 50;
+const FEED_EX_SECONDS = 30 * DAY_SECONDS;
+
+/** Push a payout to the public feed (newest first, trimmed, expiring). */
+export async function pushFeed(entry: FeedEntry): Promise<void> {
+  const key = rewardKeys.feed();
+  await call(`lpush/${enc(key)}/${enc(JSON.stringify(entry))}`);
+  await call(`ltrim/${enc(key)}/0/${FEED_KEEP - 1}`);
+  await expire(key, FEED_EX_SECONDS);
+}
+
+export async function readFeed(limit = 20): Promise<FeedEntry[]> {
+  const result = await call(`lrange/${enc(rewardKeys.feed())}/0/${limit - 1}`);
+  if (!Array.isArray(result)) return [];
+  const entries: FeedEntry[] = [];
+  for (const raw of result) {
+    try {
+      const parsed = JSON.parse(String(raw)) as Partial<FeedEntry>;
+      if (
+        typeof parsed.wallet === "string" &&
+        typeof parsed.quest === "string" &&
+        typeof parsed.points === "number" &&
+        typeof parsed.ts === "number"
+      ) {
+        entries.push({ wallet: parsed.wallet, quest: parsed.quest, points: parsed.points, ts: parsed.ts });
+      }
+    } catch {
+      // Skip malformed entries.
+    }
+  }
+  return entries;
 }
 
 /**

@@ -4,6 +4,7 @@ import { MULOCOIN, MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
 import { SOCIAL_LINKS } from "@/lib/constants";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
+import { TreasurySection } from "@/components/verify/TreasurySection";
 import { buildTrustPack } from "@/services/trust/pack";
 import { formatNumber, formatCompact } from "@/lib/formatting";
 
@@ -227,6 +228,9 @@ export default async function VerifyPage() {
           account on Solscan before deciding anything.
         </p>
       </section>
+
+{/* Treasury, live */}
+      <TreasurySection />
 
       {/* Official channels */}
       <section>

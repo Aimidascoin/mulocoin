@@ -20,6 +20,7 @@ import {
   getNumber,
   getString,
   incrBy,
+  pushFeed,
   rewardKeys,
   rewardsConfigured,
   setNX,
@@ -218,6 +219,18 @@ export async function POST(request: Request) {
       getNumber(rewardKeys.earnedToday(address, day)),
       getNumber(rewardKeys.pool(day)),
     ]);
+
+    // Public accounting: lifetime issuance + rolling payout feed (best effort).
+    const now = Date.now();
+    try {
+      await incrBy(rewardKeys.issuedTotal(), quest.points + referralAwarded);
+      await pushFeed({ wallet: address, quest: quest.id, points: quest.points, ts: now });
+      if (referralAwarded > 0 && body.referrer) {
+        await pushFeed({ wallet: body.referrer, quest: "referral", points: referralAwarded, ts: now });
+      }
+    } catch {
+      // Accounting must never fail a paid claim.
+    }
 
     return NextResponse.json({
       success: true,
