@@ -82,8 +82,20 @@ export async function fetchMuvaMarketSummary(): Promise<MuvaMarketSnapshot> {
     const baseReserve = baseBal;
     const quoteReserve = quoteBal;
 
+    const poolQuoteReserveLamports =
+      poolState?.poolState?.quoteReserve
+        ? Number(poolState.poolState.quoteReserve.toString())
+        : 0;
+    const curveComplete =
+      migrationThresholdLamports !== null &&
+      poolQuoteReserveLamports >= migrationThresholdLamports.toNumber();
+
+    // No live market trades on this contract after migration: the residual
+    // ratio is dust math, not a price. Quoting it (and a market cap
+    // extrapolated from it) next to "no live market" is a contradiction,
+    // so price and market cap go dark while reserves stay real.
     let priceSol = 0;
-    if (baseReserve > 0 && quoteReserve > 0) {
+    if (!curveComplete && baseReserve > 0 && quoteReserve > 0) {
       priceSol = quoteReserve / baseReserve;
     }
     const marketCapSol = priceSol * MUVA.totalSupply;
@@ -96,14 +108,6 @@ export async function fetchMuvaMarketSummary(): Promise<MuvaMarketSnapshot> {
       migrationThresholdLamports !== null
         ? migrationThresholdLamports.toNumber() / 10 ** MUVA.quoteDecimals
         : null;
-
-    const poolQuoteReserveLamports =
-      poolState?.poolState?.quoteReserve
-        ? Number(poolState.poolState.quoteReserve.toString())
-        : 0;
-    const curveComplete =
-      migrationThresholdLamports !== null &&
-      poolQuoteReserveLamports >= migrationThresholdLamports.toNumber();
 
     const progressPct =
       migrationThresholdSol !== null && migrationThresholdSol > 0

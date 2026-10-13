@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { MUVA } from "@/lib/muva";
+import { formatCompact } from "@/lib/formatting";
 
 export interface MuvaCreatorIncome {
   status: "ready" | "unavailable";
@@ -67,6 +68,22 @@ export async function fetchMuvaCreatorIncome(
     solUsd = null;
   }
 
+  // Live treasury balance — never a hardcoded figure. Unreadable reads as
+  // unreadable, not as zero.
+  let reserveMulo: number | null = null;
+  try {
+    const res = await fetch("/api/mulocoin/treasury", { cache: "no-store" });
+    if (res.ok) {
+      const json = (await res.json().catch(() => null)) as {
+        data?: { treasury?: { mulo?: unknown } };
+      } | null;
+      const mulo = json?.data?.treasury?.mulo;
+      if (typeof mulo === "number" && Number.isFinite(mulo)) reserveMulo = mulo;
+    }
+  } catch {
+    reserveMulo = null;
+  }
+
   return {
     status: "ready",
     wallet: walletStr,
@@ -74,10 +91,13 @@ export async function fetchMuvaCreatorIncome(
     isCreatorOwner,
     solUsd,
     creatorReserve: {
-      mulocoinHeld: 530_000,
+      mulocoinHeld: reserveMulo ?? 0,
       mulocoinWorthSol: 0,
       mulocoinWorthUsd: solUsd !== null ? 0 : null,
-      note: "Creator reserve: the 530K MULO you hold from your launch. Real income is realized when you sell reserve into the curve. MUVA pool carries the on-chain claimable Meteora creator fee.",
+      note:
+        reserveMulo === null
+          ? "Creator reserve is unreadable right now — verify the treasury wallet on Solscan instead of trusting a number here."
+          : `Creator reserve: ${formatCompact(reserveMulo)} MULO in the treasury wallet (live). Real income is realized only by selling reserve into the curve — there is no automatic payout. MUVA pool carries the on-chain claimable Meteora creator fee.`,
     },
     pools: [
       {
