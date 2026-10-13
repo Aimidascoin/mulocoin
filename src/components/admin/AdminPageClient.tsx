@@ -629,11 +629,9 @@ function ActionResult({ data }: { data: unknown }) {
             variant={
               status === "success"
                 ? "green"
-                : status === "not-enabled"
-                  ? "amber"
-                  : status === "readonly"
-                    ? "gold"
-                    : "gray"
+                : status === "readonly"
+                  ? "gold"
+                  : "gray"
             }
           >
             {status}
