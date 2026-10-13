@@ -77,6 +77,16 @@ The default is zero-fee until you decide otherwise.
 | `POST /api/admin/nonce` | Issue SIWS challenge for the creator wallet |
 | `POST /api/admin/dashboard` | Signature-verified admin read-only dashboard |
 | `POST /api/admin/config` | Signature-authorized admin read of on-chain trading parameters |
+| `GET /api/mulocoin/treasury` | Treasury wallet, fee earnings, curve progress, rewards liability + payout feed |
+| `POST /api/rewards/nonce` | Issue wallet challenge for rewards claims |
+| `GET /api/rewards/balance?address=` | Points balance, daily caps, quest states (`configured:false` until Upstash) |
+| `POST /api/rewards/claim` | Signature-verified quest claim (caps enforced, on-chain proof where needed) |
+| `GET /api/rewards/redemption?address=` | Graduation gate, rate, redeemable MULO, open redemption |
+| `POST /api/rewards/redeem/request` | Debit points, open a pending redemption (post-graduation only) |
+| `POST /api/rewards/redeem/pending` | Creator-gated redemption queue |
+| `POST /api/rewards/redeem/prepare` | Build the unsigned Token-2022 treasury payout |
+| `POST /api/rewards/redeem/submit` | Verify-then-broadcast the signed payout (message-hash bound) |
+| `POST /api/rewards/redeem/refund` | Cancel a pending redemption, points back to the wallet |
 
 Admin `/admin` signs the SIWS message with the creator wallet (ed25519, `node:crypto` server verification,
 nonce TTL 5 min, single-use).
