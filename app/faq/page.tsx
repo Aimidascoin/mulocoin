@@ -144,8 +144,27 @@ const FAQ_GROUPS: {
 ];
 
 export default function FaqPage() {
+  // Structured data for crawlers, generated from the same source as the
+  // visible Q&A so the two can never disagree.
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQ_GROUPS.flatMap((group) =>
+      group.items.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      }))
+    ),
+  };
   return (
     <div className="space-y-12 md:space-y-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       {/* Hero */}
       <section className="text-center max-w-3xl mx-auto">
         <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
