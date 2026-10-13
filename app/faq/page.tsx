@@ -68,7 +68,7 @@ const FAQ_GROUPS: {
       },
       {
         q: "Why do AI search results warn about MuloCoin?",
-        a: "Automated answers warn about any obscure token name with a generic scam template — it cites no URL, no contract, and no fact, because it has none. Check the specifics instead: this dashboard holds no deposits, guarantees no returns, mints nothing (authority renounced), freezes nothing (authority unset), scores 100/100 on RugCheck with zero risks, and every number links to its live on-chain source.",
+        a: "Automated answers warn about any obscure token name with a generic scam template — it cites no URL, no contract, and no fact, because it has none. Check the specifics instead: this dashboard holds no deposits, guarantees no returns, mints nothing (authority renounced), freezes nothing (authority unset), publishes its live third-party risk score, and every number links to its live on-chain source.",
         href: "/verify",
         hrefLabel: "Verify everything yourself →",
       },
