@@ -37,6 +37,9 @@ const ORGANIZATION_JSON_LD = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  verification: {
+    google: "U7jTPoFzAyBEK2ujS7HAs9XUnPg2FltbjPBKwIeV6pE",
+  },
   title: {
     default: "MuloCoin — Gold in the Digital Age",
     template: "%s | MuloCoin",
