@@ -1,5 +1,9 @@
 import { assertServerOnly } from "@/lib/server-safe";
-import { MULO_MINT, MULO_BONDING_CURVE } from "@/lib/constants";
+import { PublicKey } from "@solana/web3.js";
+import { MULO_MINT, MULO_BONDING_CURVE, CREATOR_WALLET } from "@/lib/constants";
+import { MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
+import { bondingCurvePda } from "@/lib/trading/pumpfun/constants";
+import { getServerConnection } from "@/services/solana/server";
 import {
   classifyWallets,
   gmgnKeyConfigured,
@@ -83,6 +87,8 @@ export interface GmgnHoldersSummary {
 export interface GmgnHoldersSnapshot {
   summary: GmgnHoldersSummary;
   holders: GmgnHolder[];
+  /** Where the rows came from — GMGN tags when available, chain balances otherwise. */
+  source: "gmgn" | "chain";
 }
 
 function toNum(value: unknown): number {
@@ -242,25 +248,37 @@ async function enrichWallet(
 }
 
 export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
-  if (!gmgnKeyConfigured()) return null;
   if (holderCache.value && Date.now() - holderCache.at < CACHE_MS) {
     return holderCache.value;
   }
 
-  const data = await gmgnGet<{ list?: GmgnHolderRaw[] }>(
-    "/v1/market/token_top_holders",
-    {
-      chain: "sol",
-      address: MULO_MINT,
-      limit: String(HOLDERS_LIMIT),
-      order_by: "amount_percentage",
-      direction: "desc",
-    }
-  );
+  let rawList: GmgnHolderRaw[] = [];
+  if (gmgnKeyConfigured()) {
+    const data = await gmgnGet<{ list?: GmgnHolderRaw[] }>(
+      "/v1/market/token_top_holders",
+      {
+        chain: "sol",
+        address: MULO_MINT,
+        limit: String(HOLDERS_LIMIT),
+        order_by: "amount_percentage",
+        direction: "desc",
+      }
+    );
+    rawList = (data?.list ?? []).filter(
+      (h) => typeof h?.address === "string" && h.address !== MULO_MINT
+    );
+  }
 
-  const rawList = (data?.list ?? []).filter(
-    (h) => typeof h?.address === "string" && h.address !== MULO_MINT
-  );
+  // GMGN returns no rows for tiny holder sets (and the key may be absent):
+  // fall back to first-party chain balances so the panel shows truth
+  // instead of hollow "--" chips.
+  if (rawList.length === 0) {
+    const chain = await fetchChainHoldersFallback().catch(() => [] as GmgnHolder[]);
+    if (chain.length === 0) return null;
+    const snapshot = buildSnapshot(chain, "chain");
+    holderCache = { at: Date.now(), value: snapshot };
+    return snapshot;
+  }
 
   const holders = rawList.map(normalizeHolder);
 
@@ -317,14 +335,85 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
     enrichedList.push(holder);
   }
 
-  const supply =
-    enrichedList.reduce((acc, h) => acc + Math.max(h.supplyPct, 0), 0) || 1;
+  const snapshot = buildSnapshot(enrichedList, "gmgn");
+  holderCache = { at: Date.now(), value: snapshot };
+  return snapshot;
+}
 
-  const pool = enrichedList.find(
+/**
+ * First-party fallback: largest token accounts with owners resolved
+ * on-chain, shaped like GMGN rows (supply shares as fractions, not
+ * percents). Wallet tags beyond the pool/creator marks are unavailable
+ * here — balances are the story.
+ */
+async function fetchChainHoldersFallback(): Promise<GmgnHolder[]> {
+  const connection = getServerConnection();
+  const mint = new PublicKey(MULO_MINT);
+  const curvePda = bondingCurvePda(mint).toBase58();
+  const totalBase = Number(MULO_INTEGER_SUPPLY);
+  const { value } = await connection.getTokenLargestAccounts(mint);
+
+  const out: GmgnHolder[] = [];
+  for (const account of value) {
+    const balanceBase = Number(account.amount);
+    let owner: string | null = null;
+    try {
+      const info = await connection.getParsedAccountInfo(account.address);
+      const parsed = info.value
+        ? (info.value.data as { parsed?: { info?: { owner?: string } } }).parsed?.info
+        : null;
+      owner = parsed?.owner ?? null;
+    } catch {
+      owner = null;
+    }
+    const address = owner ?? account.address.toBase58();
+    const isPool = owner === curvePda || address === MULO_BONDING_CURVE;
+    const isCreator = (owner ?? "") === CREATOR_WALLET;
+    const tags = isCreator ? ["creator"] : [];
+    out.push({
+      address,
+      addrType: isPool ? 2 : 0,
+      name: isPool ? "Bonding curve" : isCreator ? "Creator" : null,
+      twitter: null,
+      tags,
+      topClass: classifyWallets(tags.length > 0 ? tags : ["other"]),
+      balance: Number(account.uiAmount ?? 0),
+      usdValue: 0,
+      supplyPct: totalBase > 0 ? balanceBase / totalBase : 0,
+      buyTxCount: 0,
+      sellTxCount: 0,
+      buyVolumeUsd: 0,
+      sellVolumeUsd: 0,
+      avgCost: null,
+      realizedProfit: null,
+      unrealizedProfit: null,
+      isOnCurve: false,
+      isSuspicious: false,
+      startHoldingAt: null,
+      lastActive: null,
+      fundFrom: null,
+      fundFromAddress: null,
+      fundAmount: null,
+      createdTokenCount: null,
+    });
+  }
+  // getTokenLargestAccounts is already ordered; drop dust/empty accounts.
+  return out.filter((h) => h.balance > 0);
+}
+
+/** Pure summary math over a holder list (exported for tests). */
+export function buildSnapshot(
+  list: GmgnHolder[],
+  source: "gmgn" | "chain"
+): GmgnHoldersSnapshot {
+  const supply =
+    list.reduce((acc, h) => acc + Math.max(h.supplyPct, 0), 0) || 1;
+
+  const pool = list.find(
     (h) => h.addrType === 2 || h.address === MULO_BONDING_CURVE
   );
-  const burn = enrichedList.find((h) => h.addrType === 1);
-  const dev = enrichedList.find(
+  const burn = list.find((h) => h.addrType === 1);
+  const dev = list.find(
     (h) => h.tags.includes("creator") || h.tags.includes("dev")
   );
 
@@ -332,8 +421,8 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
   const burnShare = burn ? Math.max(burn.supplyPct, 0) : null;
   const devShare = dev ? Math.max(dev.supplyPct, 0) : null;
 
-  const top10 = enrichedList.slice(0, 10).reduce((a, h) => a + h.supplyPct, 0);
-  const top20 = enrichedList.slice(0, 20).reduce((a, h) => a + h.supplyPct, 0);
+  const top10 = list.slice(0, 10).reduce((a, h) => a + h.supplyPct, 0);
+  const top20 = list.slice(0, 20).reduce((a, h) => a + h.supplyPct, 0);
 
   const floatPct = Math.max(
     (1 - (poolShare ?? 0) - (burnShare ?? 0)) / supply,
@@ -342,11 +431,11 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
   const degenerateFloat = floatPct < 0.02;
 
   const countTags = (pred: (h: GmgnHolder) => boolean) =>
-    enrichedList.filter(pred).length;
+    list.filter(pred).length;
 
   const summary: GmgnHoldersSummary = {
     available: true,
-    holderCount: rawList.length,
+    holderCount: list.length,
     poolShare,
     burnShare,
     devShare,
@@ -365,7 +454,5 @@ export async function fetchGmgnHolders(): Promise<GmgnHoldersSnapshot | null> {
     },
   };
 
-  const snapshot: GmgnHoldersSnapshot = { summary, holders: enrichedList };
-  holderCache = { at: Date.now(), value: snapshot };
-  return snapshot;
+  return { summary, holders: list, source };
 }

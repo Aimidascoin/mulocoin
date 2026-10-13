@@ -184,7 +184,7 @@ export function HolderIntelPanel() {
         </h3>
         <div className="flex items-center gap-1.5">
           <Badge variant="gray" className="!text-[0.55rem]">
-            GMGN Radar
+            {snapshot?.source === "chain" ? "On-chain" : "GMGN Radar"}
           </Badge>
           <UsersIcon className="h-4 w-4 muted-text" />
         </div>
