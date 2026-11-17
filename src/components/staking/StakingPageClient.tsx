@@ -34,7 +34,13 @@ import type {
 import { compareLiquidProviders, recommendStaking } from "@/lib/liquid-staking/recommendation";
 import type { RecommendationResult, StakingPreference } from "@/lib/liquid-staking/recommendation";
 import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
-import { breakEvenDays, exitCostSol, projectGrowth } from "@/lib/staking/growth";
+import { basisLooksStale, exitCostSol } from "@/lib/staking/growth";
+import {
+  recordGrowthSnapshot,
+  readGrowthSnapshots,
+  realGrowth,
+  type GrowthSnapshot,
+} from "@/lib/staking/growth-history";
 import {
   DEFAULT_MIN_DELEGATION_SOL,
   buildDelegationTransaction,
@@ -468,9 +474,45 @@ export function StakingPageClient() {
     return () => clearTimeout(t);
   }, [liquidRecords, liquidRefreshKey]);
 
+  const snapshotWalletKey = publicKey?.toBase58() ?? null;
+
+  // Record one REAL balance snapshot per calendar day per wallet/pathway. These
+  // snapshots are the only source for the growth bars — no APY forecast is drawn.
+  const [growthSnaps, setGrowthSnaps] = useState<Record<string, GrowthSnapshot[]>>({});
+  useEffect(() => {
+    if (!snapshotWalletKey) return;
+    const paths: Array<[string, number]> = [
+      ["native", totalStakedSol],
+      ["marinade", marinadeSol],
+      ["jito", jitoSol],
+    ];
+    const next: Record<string, GrowthSnapshot[]> = {};
+    let added = false;
+    for (const [id, sol] of paths) {
+      const key = `${snapshotWalletKey}:${id}`;
+      const before = readGrowthSnapshots(key).length;
+      const after = recordGrowthSnapshot(key, sol);
+      next[key] = after;
+      if (after.length !== before) added = true;
+    }
+    if (added) {
+      const t = setTimeout(() => setGrowthSnaps(next), 0);
+      return () => clearTimeout(t);
+    }
+  }, [snapshotWalletKey, totalStakedSol, marinadeSol, jitoSol]);
+
   const growthRows = useMemo(() => {
     const fees = new Map(compareLiquidProviders().map((p) => [p.id, p]));
     const balances = { marinade: marinadeSol, jito: jitoSol };
+
+    const realPoints = (id: string, balanceSol: number) => {
+      const key = `${snapshotWalletKey ?? "anon"}:${id}`;
+      return realGrowth({
+        key,
+        currentSol: balanceSol,
+        snapshots: growthSnaps[key] ?? readGrowthSnapshots(key),
+      });
+    };
 
     const liquidRow = (id: LiquidProviderId, label: string, note: string) => {
       const balanceSol = balances[id];
@@ -478,25 +520,24 @@ export function StakingPageClient() {
       const record = resolveLiquidRecord(id, liquidRecords, balances, legacyLiquidRecord);
       const exitFeePct = fees.get(id)?.delayedWithdrawalFeePct ?? 0;
       const exitFeeSol = exitCostSol(balanceSol, exitFeePct);
-      const breakEven = breakEvenDays({ positionSol: balanceSol, netApyPct: apyPct, costSol: exitFeeSol });
-      const stakedDays = record ? daysSince(record.date) : null;
+      const investedSol = record?.initialSol ?? null;
       return {
         id,
         label,
         note,
         apyPct,
         balanceSol,
-        investedSol: record?.initialSol ?? null,
+        investedSol,
         sinceDate: record?.date ?? null,
+        realGainSol: investedSol !== null ? balanceSol - investedSol : null,
+        basisLooksStale: investedSol !== null && basisLooksStale(investedSol, balanceSol),
         exitFeePct,
         exitFeeSol,
-        breakEven,
-        breakEvenInDays:
-          breakEven !== null && stakedDays !== null ? Math.max(0, breakEven - stakedDays) : null,
-        points: projectGrowth({ netApyPct: apyPct, balanceSol }),
+        points: realPoints(id, balanceSol),
       };
     };
 
+    const nativeInvested = nativeCostBasis.investedSol > 0 ? nativeCostBasis.investedSol : null;
     return [
       {
         id: "native" as const,
@@ -504,18 +545,20 @@ export function StakingPageClient() {
         note: selected ? `commission ${selected.commission}%` : "base-yield estimate",
         apyPct: nativeGrowthApyPct,
         balanceSol: totalStakedSol,
-        investedSol: nativeCostBasis.investedSol > 0 ? nativeCostBasis.investedSol : null,
+        investedSol: nativeInvested,
         sinceDate: nativeCostBasis.since,
+        realGainSol: nativeInvested !== null ? totalStakedSol - nativeInvested : null,
+        basisLooksStale: nativeInvested !== null && basisLooksStale(nativeInvested, totalStakedSol),
         exitFeePct: 0,
         exitFeeSol: null,
-        breakEven: null,
-        breakEvenInDays: null,
-        points: projectGrowth({ netApyPct: nativeGrowthApyPct, balanceSol: totalStakedSol }),
+        points: realPoints("native", totalStakedSol),
       },
       liquidRow("marinade", "Marinade (mSOL)", "0% reward fee"),
       liquidRow("jito", "Jito (JitoSOL)", "4% reward fee"),
     ];
   }, [
+    snapshotWalletKey,
+    growthSnaps,
     nativeGrowthApyPct,
     selected,
     totalStakedSol,
@@ -526,18 +569,17 @@ export function StakingPageClient() {
     legacyLiquidRecord,
   ]);
 
-  // One-line answer to "when does exiting stop costing me?": the soonest
-  // break-even across funded positions, plus the portfolio's yearly profit.
+  // Portfolio totals use only measured values: live balances and the real gain
+  // against saved deposit records. No yearly forecast is shown.
   const growthSummary = useMemo(() => {
     const funded = growthRows.filter((r) => r.balanceSol > 0);
-    const pending = funded
-      .map((r) => r.breakEvenInDays)
-      .filter((d): d is number => d !== null);
+    const gains = funded
+      .map((r) => r.realGainSol)
+      .filter((g): g is number => g !== null);
     return {
       totalSol: funded.reduce((s, r) => s + r.balanceSol, 0),
-      yearlySol: funded.reduce((s, r) => s + r.points[3].sol, 0),
-      exitCoverInDays: pending.length ? Math.min(...pending) : null,
-      hasFundedLiquid: funded.some((r) => r.id !== "native"),
+      realGainSol: gains.length ? gains.reduce((s, g) => s + g, 0) : null,
+      anyStaleBasis: funded.some((r) => r.basisLooksStale),
     };
   }, [growthRows]);
 
@@ -673,9 +715,10 @@ export function StakingPageClient() {
       <GlassCard className="space-y-3" id="staking-growth">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <div className="text-sm font-semibold text-foreground">Profit growth by horizon</div>
+            <div className="text-sm font-semibold text-foreground">Real growth by horizon</div>
             <div className="text-xs muted-text">
-              Projected SOL profit on the positions you actually hold. Green = growth, red = decline.
+              Measured changes from daily snapshots stored in this browser — never a projection.
+              A horizon stays locked (&ldquo;need Nd&rdquo;) until that much real history exists.
             </div>
           </div>
           <div className="flex items-center gap-3 text-[0.6rem] muted-text">
@@ -697,21 +740,27 @@ export function StakingPageClient() {
               </div>
             </div>
             <div>
-              <div className="text-[0.55rem] muted-text">Projected profit / year</div>
-              <div className="text-sm font-semibold text-emerald-300 tabular-nums">
-                +{formatSolShort(growthSummary.yearlySol)}
+              <div className="text-[0.55rem] muted-text">Real gain on deposits</div>
+              <div
+                className={`text-sm font-semibold tabular-nums ${
+                  (growthSummary.realGainSol ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"
+                }`}
+              >
+                {growthSummary.realGainSol === null
+                  ? "no deposit record"
+                  : `${growthSummary.realGainSol >= 0 ? "+" : ""}${formatSolShort(
+                      growthSummary.realGainSol
+                    )}`}
               </div>
             </div>
             <div>
-              <div className="text-[0.55rem] muted-text">Yield covers exit fee</div>
-              <div className="text-sm font-semibold text-foreground tabular-nums">
-                {growthSummary.exitCoverInDays === null
-                  ? growthSummary.hasFundedLiquid
-                    ? "needs deposit date"
-                    : "—"
-                  : growthSummary.exitCoverInDays === 0
-                    ? "already covered"
-                    : `in ${formatNumber(growthSummary.exitCoverInDays, 1)} days`}
+              <div className="text-[0.55rem] muted-text">Deposit basis</div>
+              <div
+                className={`text-sm font-semibold tabular-nums ${
+                  growthSummary.anyStaleBasis ? "text-amber-300" : "text-foreground"
+                }`}
+              >
+                {growthSummary.anyStaleBasis ? "check — looks stale" : "looks consistent"}
               </div>
             </div>
           </div>
@@ -727,9 +776,10 @@ export function StakingPageClient() {
               balanceSol={row.balanceSol}
               investedSol={row.investedSol}
               sinceDays={row.sinceDate !== null ? daysSince(row.sinceDate) : null}
+              realGainSol={row.realGainSol}
+              basisLooksStale={row.basisLooksStale}
               exitFeePct={row.exitFeePct}
               exitFeeSol={row.exitFeeSol}
-              breakEven={row.breakEven}
               points={row.points}
               emptyLabel={`No ${
                 row.id === "native" ? "native stake" : `${row.label.split(" ")[0]} position`
@@ -739,12 +789,12 @@ export function StakingPageClient() {
         </div>
 
         <div className="text-[0.6rem] muted-text italic">
-          Built from your live balances and the deposit amounts saved in this browser; native uses the selected
-          validator&rsquo;s commission and liquid uses each provider&rsquo;s net APY. Bar heights use a square-root scale
-          so the one-day bar stays visible — each bar shows its percentage growth above the exact SOL profit.
-          &ldquo;Covered by yield&rdquo; means the
-          profits shown would have paid the exit fee, not that exiting is free. Token-account rent is refundable when
-          the account is closed. Estimates only; a negative yield renders red below the baseline.
+          Bars are measured from one real balance snapshot per day kept in this browser (per wallet and pathway).
+          Nothing is projected: a bar stays locked until the whole day / week / month / year has actually elapsed and
+          a snapshot exists for it. Green is a real increase, red a real decrease. The APY shown is the current rate,
+          not a gain. &ldquo;Covered by real gain&rdquo; means the measured gain already exceeds the exit fee, not that
+          exiting is free. A stale deposit basis is flagged where the saved amount is far from the live balance —
+          usually a partial withdrawal, not a market loss. Token-account rent is refundable when the account is closed.
         </div>
       </GlassCard>
 
@@ -894,11 +944,7 @@ export function StakingPageClient() {
       </GlassCard>
 
       {/* SOLMINER AI validator intelligence */}
-      <ValidatorIntelligencePanel
-        amountUsd={amountUsdNum}
-        solPrice={solPrice}
-        onUseValidator={handleUseValidator}
-      />
+      <ValidatorIntelligencePanel onUseValidator={handleUseValidator} />
 
       {/* Native profit tracker + epoch progress */}
       {connected && positions.length > 0 && (

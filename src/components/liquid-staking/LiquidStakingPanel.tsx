@@ -11,9 +11,15 @@ import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/f
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, resolveLiquidRecord, profitPct, daysSince } from "@/lib/staking/profit-tracker";
-import { earningsUsd, netApyPctForProvider, projectEarnings } from "@/lib/liquid-staking/earnings";
+import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
 import { compareLiquidProviders } from "@/lib/liquid-staking/recommendation";
-import { breakEvenDays, exitCostSol, projectGrowth } from "@/lib/staking/growth";
+import { basisLooksStale, costCoverage, exitCostSol } from "@/lib/staking/growth";
+import {
+  readGrowthSnapshots,
+  recordGrowthSnapshot,
+  realGrowth,
+  type GrowthSnapshot,
+} from "@/lib/staking/growth-history";
 import { GrowthBars } from "@/components/staking/GrowthBars";
 import { Transaction } from "@solana/web3.js";
 
@@ -114,18 +120,6 @@ function providerMeta(id: ProviderId): { name: string; tokenSymbol: string } {
   return id === "jito"
     ? { name: "Jito", tokenSymbol: "JitoSOL" }
     : { name: "Marinade", tokenSymbol: "mSOL" };
-}
-
-// Sub-cent SOL earnings would round away to "$0.00" with formatUsd.
-function formatEarningsUsd(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return "$0.00";
-  if (value < 0.0001) return "<$0.0001";
-  if (value < 1) return `$${value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
-  return `$${formatNumber(value, 2)}`;
-}
-
-function usdSuffix(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : ` (${formatEarningsUsd(value)})`;
 }
 
 export function LiquidStakingPanel() {
@@ -467,19 +461,39 @@ export function LiquidStakingPanel() {
   const solPriceUsd = solPrice > 0 ? solPrice : 0;
   const tokenSymbol = provider?.tokenSymbol ?? providerMeta(providerId).tokenSymbol;
 
-  // Projected earnings for the selected provider: net APY is the same figure
-  // the recommendation engine uses (gross estimate minus the reward fee).
+  // Net APY is shown only as the current rate — never used to draw a gain.
   const netApyPct = useMemo(() => netApyPctForProvider(providerId), [providerId]);
   const positionSol = position?.solEquivalent ?? 0;
-  const earnings = useMemo(
-    () => projectEarnings({ solEquivalent: positionSol, netApyPct }),
-    [positionSol, netApyPct]
-  );
-  const earningsUsdView = useMemo(() => earningsUsd(earnings, solPriceUsd), [earnings, solPriceUsd]);
+
+  // One real daily snapshot per wallet/provider feeds the growth bars.
+  const snapshotKey = publicKey ? `${publicKey.toBase58()}:${providerId}` : null;
+  const [growthSnaps, setGrowthSnaps] = useState<GrowthSnapshot[] | null>(null);
+  useEffect(() => {
+    if (!snapshotKey) return;
+    const before = readGrowthSnapshots(snapshotKey).length;
+    const after = recordGrowthSnapshot(snapshotKey, positionSol);
+    if (after.length !== before) {
+      const t = setTimeout(() => setGrowthSnaps(after), 0);
+      return () => clearTimeout(t);
+    }
+  }, [snapshotKey, positionSol]);
+
   const growthPoints = useMemo(
-    () => projectGrowth({ netApyPct, balanceSol: positionSol }),
-    [netApyPct, positionSol]
+    () =>
+      realGrowth({
+        key: snapshotKey ?? "anon",
+        currentSol: positionSol,
+        snapshots: growthSnaps ?? undefined,
+      }),
+    [snapshotKey, positionSol, growthSnaps]
   );
+
+  const realGainSol =
+    liquidRecord && position ? position.solEquivalent - liquidRecord.initialSol : null;
+  const staleBasis =
+    liquidRecord && position
+      ? basisLooksStale(liquidRecord.initialSol, position.solEquivalent)
+      : false;
 
   // What leaving actually costs, priced on this position rather than per SOL.
   const providerFees = useMemo(
@@ -488,11 +502,7 @@ export function LiquidStakingPanel() {
   );
   const delayedExitFeePct = provider?.withdrawalFeePct ?? providerFees?.delayedWithdrawalFeePct ?? 0;
   const exitFeeSol = exitCostSol(positionSol, delayedExitFeePct);
-  const exitBreakEvenDays = breakEvenDays({
-    positionSol,
-    netApyPct,
-    costSol: exitFeeSol,
-  });
+  const exitCoverage = costCoverage(realGainSol, exitFeeSol);
 
   const hasAnyLiquidPosition = useMemo(
     () => allPositions.some((p) => (p.position?.tokenBalance ?? 0) > 0),
@@ -743,50 +753,62 @@ export function LiquidStakingPanel() {
       )}
 
       {/* Earnings from the rising exchange rate — nothing to claim */}
-      {position && position.tokenBalance > 0 && earnings.eligible && (
+      {position && position.tokenBalance > 0 && (
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3 space-y-1 text-xs">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="text-sm font-semibold text-foreground">Projected earnings on your position</div>
-            <div className="text-[0.65rem] muted-text">{formatNumber(netApyPct, 2)}% net APY</div>
+            <div className="text-sm font-semibold text-foreground">Real growth on your position</div>
+            <div className="text-[0.65rem] muted-text" title="Current rate only — not a projected gain">
+              {formatNumber(netApyPct, 2)}% net APY (rate)
+            </div>
           </div>
           <GrowthBars points={growthPoints} height={64} />
           <div className="flex justify-between">
-            <span className="muted-text">Per day</span>
-            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.dailySol)}{usdSuffix(earningsUsdView?.dailyUsd)}</span>
+            <span className="muted-text">Live value</span>
+            <span className="text-foreground">
+              {formatNumber(position.solEquivalent, 6)} SOL
+              {solPriceUsd > 0 ? ` (${formatUsd(position.solEquivalent * solPriceUsd)})` : ""}
+            </span>
           </div>
           <div className="flex justify-between">
-            <span className="muted-text">Per week</span>
-            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.weeklySol)}{usdSuffix(earningsUsdView?.weeklyUsd)}</span>
+            <span className="muted-text">Real gain since deposit</span>
+            <span
+              className={`font-semibold ${
+                (realGainSol ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"
+              }`}
+            >
+              {realGainSol === null
+                ? "no local record"
+                : `${realGainSol >= 0 ? "+" : ""}${formatSolShort(realGainSol)}`}
+            </span>
           </div>
-          <div className="flex justify-between">
-            <span className="muted-text">Per month</span>
-            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.monthlySol)}{usdSuffix(earningsUsdView?.monthlyUsd)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="muted-text">Per year</span>
-            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.yearlySol)}{usdSuffix(earningsUsdView?.yearlyUsd)}</span>
-          </div>
-          {exitBreakEvenDays !== null && exitBreakEvenDays > 0 && (
+          {staleBasis && (
+            <div className="text-amber-300/90 text-[0.6rem]">
+              ⚠ Saved deposit basis is far from the live balance — likely a partial withdrawal.
+              Check the profit tracker below.
+            </div>
+          )}
+          {exitFeeSol > 0 && (
             <div className="space-y-1 border-t border-white/10 pt-1 mt-1">
               <div className="flex justify-between">
                 <span className="muted-text">Delayed exit fee ({formatNumber(delayedExitFeePct, 2)}%)</span>
                 <span className="text-foreground">{formatNumber(exitFeeSol, 9)} SOL</span>
               </div>
               <div className="flex justify-between">
-                <span className="muted-text">Yield earns that back in</span>
-                <span className="font-semibold text-foreground">{formatNumber(exitBreakEvenDays, 1)} days</span>
+                <span className="muted-text">Covered by real gain</span>
+                <span className="font-semibold text-foreground">
+                  {exitCoverage === null
+                    ? "no measured gain to compare"
+                    : exitCoverage.covered
+                      ? "yes"
+                      : `no — short ${formatSolShort(exitCoverage.shortfallSol)}`}
+                </span>
               </div>
             </div>
           )}
-          <div className="flex justify-between border-t border-white/10 pt-1 mt-1">
-            <span className="muted-text">Value in 30 days</span>
-            <span className="text-foreground">{formatNumber(earnings.valueAfterMonthSol, 6)} SOL{solPriceUsd > 0 ? ` (${formatUsd(earnings.valueAfterMonthSol * solPriceUsd)})` : ""}</span>
-          </div>
           <div className="text-[0.6rem] muted-text italic">
-            Estimate, not a promise: {formatNumber(position.solEquivalent, 6)} SOL at {formatNumber(netApyPct, 2)}% net APY
-            ({provider?.name ?? providerMeta(providerId).name} takes {provider?.rewardFeePct ?? 0}% of rewards), split linearly and
-            ignoring compounding. The exit fee is charged on the position, and token-account rent is refundable when you
-            close the account. Rewards accrue through the rising exchange rate — there is nothing to claim and no action needed.
+            Bars come from one real balance snapshot per day in this browser — no APY projection and no simulation.
+            A horizon stays locked until that much real time has passed and a snapshot exists for it. The APY is the
+            current rate only. Rewards accrue through the rising exchange rate — there is nothing to claim.
           </div>
         </div>
       )}
@@ -842,7 +864,13 @@ export function LiquidStakingPanel() {
           <div className="flex justify-between"><span className="muted-text">Current value</span><span className="text-foreground">{formatNumber(position.solEquivalent, 6)} SOL{solPriceUsd > 0 ? ` (${formatUsd(position.solEquivalent * solPriceUsd)})` : ""}</span></div>
           <div className="flex justify-between"><span className="muted-text">Gain</span><span className="text-foreground">{formatNumber(position.solEquivalent - liquidRecord.initialSol, 6)} SOL ({profitPct(liquidRecord.initialSol, position.solEquivalent)?.toFixed(2) ?? "—"}%)</span></div>
           <div className="flex justify-between"><span className="muted-text">Days staked</span><span className="text-foreground">{daysSince(liquidRecord.date).toFixed(1)}</span></div>
-          <div className="text-[0.6rem] muted-text italic">Estimate based on local record + live exchange rate. Not an accounting statement.</div>
+          {staleBasis && (
+            <div className="text-amber-300/90 text-[0.6rem]">
+              ⚠ Saved deposit basis is far from the live balance — likely a partial withdrawal. This gain reading may
+              be understated.
+            </div>
+          )}
+          <div className="text-[0.6rem] muted-text italic">Measured from the local record + live exchange rate. Not an accounting statement.</div>
         </div>
       )}
 
@@ -859,10 +887,6 @@ export function LiquidStakingPanel() {
           <div className="space-y-1.5">
             {allPositions.map((row) => {
               const bal = row.position?.tokenBalance ?? 0;
-              const rowMonthly = projectEarnings({
-                solEquivalent: row.position?.solEquivalent ?? 0,
-                netApyPct: netApyPctForProvider(row.id),
-              }).monthlySol;
               return (
                 <div key={row.id} className="flex items-center justify-between gap-2 text-xs">
                   <span className="text-foreground font-semibold">
@@ -870,7 +894,7 @@ export function LiquidStakingPanel() {
                   </span>
                   <span className="muted-text text-right">
                     {bal > 0 && row.position
-                      ? `${formatNumber(bal, 6)} ${row.tokenSymbol} ≈ ${formatNumber(row.position.solEquivalent, 6)} SOL · +${formatSolShort(rowMonthly)}/mo`
+                      ? `${formatNumber(bal, 6)} ${row.tokenSymbol} ≈ ${formatNumber(row.position.solEquivalent, 6)} SOL`
                       : "0"}
                   </span>
                 </div>
@@ -887,8 +911,8 @@ export function LiquidStakingPanel() {
 
       <div className="text-[0.65rem] muted-text">
         {provider?.name ?? providerMeta(providerId).name} charges {provider?.rewardFeePct ?? 0}% on rewards and {provider?.withdrawalFeePct ?? 0}% on delayed unstake.
-        Projected earnings use a static net-APY estimate, not a live APY feed, and the exchange rate is the only live variable.
-        Liquid staking carries additional protocol, smart-contract, liquidity and token-market risks. Not financial advice.
+        Growth bars are measured from real daily snapshots only — no projected or simulated earnings. The exchange rate
+        is read live. Liquid staking carries additional protocol, smart-contract, liquidity and token-market risks. Not financial advice.
       </div>
       <WalletModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
     </GlassCard>

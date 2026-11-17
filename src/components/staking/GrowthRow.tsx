@@ -1,7 +1,7 @@
 "use client";
 
 import { formatNumber, formatSolShort } from "@/lib/formatting";
-import type { GrowthPoint } from "@/lib/staking/growth";
+import { costCoverage, type GrowthPoint } from "@/lib/staking/growth";
 import { GrowthBars } from "./GrowthBars";
 
 export interface GrowthRowProps {
@@ -14,20 +14,23 @@ export interface GrowthRowProps {
   investedSol: number | null;
   /** Days since that deposit, or null when unknown. */
   sinceDays: number | null;
+  /** Real gain since deposit, measured from the saved basis. */
+  realGainSol: number | null;
+  /** The saved basis is far from the live balance (likely a partial exit). */
+  basisLooksStale: boolean;
   exitFeePct: number;
   /** Exit fee in SOL, or null when the pathway has no protocol exit fee. */
   exitFeeSol: number | null;
-  /** Days of yield needed to cover the exit fee, or null when unknown. */
-  breakEven: number | null;
   points: GrowthPoint[];
   /** Empty-state wording, e.g. "No Jito position yet". */
   emptyLabel: string;
 }
 
 /**
- * One pathway in the growth card: the ACUTAL position's projected profit as
- * day / week / month / year bars, then the cost basis and the exit-fee
- * break-even that tells the user when withdrawing stops eating their yield.
+ * One pathway in the growth card: the REAL measured change of the actual
+ * position as day / week / month / year bars (locked until real history
+ * exists), plus the cost basis and whether the measured gain covers the exit
+ * fee. No APY forecast is drawn anywhere.
  */
 export function GrowthRow({
   label,
@@ -36,14 +39,14 @@ export function GrowthRow({
   balanceSol,
   investedSol,
   sinceDays,
+  realGainSol,
+  basisLooksStale,
   exitFeePct,
   exitFeeSol,
-  breakEven,
   points,
   emptyLabel,
 }: GrowthRowProps) {
-  const gain = investedSol !== null ? balanceSol - investedSol : null;
-  const breakEvenCovered = breakEven !== null && sinceDays !== null && sinceDays >= breakEven;
+  const coverage = costCoverage(realGainSol, exitFeeSol);
 
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
@@ -52,8 +55,8 @@ export function GrowthRow({
           {label}
           <span className="ml-1 text-[0.55rem] font-normal muted-text">{note}</span>
         </div>
-        <div className="text-xs font-semibold text-foreground tabular-nums">
-          {formatNumber(apyPct, 2)}%
+        <div className="text-xs font-semibold text-foreground tabular-nums" title="Current net APY — a rate, not a projected gain">
+          {formatNumber(apyPct, 2)}% APY
         </div>
       </div>
 
@@ -61,29 +64,36 @@ export function GrowthRow({
         <>
           <GrowthBars points={points} />
           <div className="space-y-0.5 text-[0.6rem] muted-text">
-            <div>
-              Position {formatSolShort(balanceSol)} →{" "}
-              <span className="text-emerald-300">+{formatSolShort(points[3].sol)} / year</span>
-            </div>
-            {investedSol !== null && gain !== null ? (
-              <div>
-                Invested {formatSolShort(investedSol)}
-                {sinceDays !== null ? ` ${formatNumber(sinceDays, 1)} days ago` : ""} ·{" "}
-                <span className={gain >= 0 ? "text-emerald-300" : "text-rose-300"}>
-                  {gain >= 0 ? "+" : ""}
-                  {formatSolShort(gain)} since deposit
-                </span>
-              </div>
+            <div>Live balance {formatSolShort(balanceSol)} · measured changes only</div>
+            {investedSol !== null && realGainSol !== null ? (
+              <>
+                <div>
+                  Invested {formatSolShort(investedSol)}
+                  {sinceDays !== null ? ` ${formatNumber(sinceDays, 1)} days ago` : ""} ·{" "}
+                  <span className={realGainSol >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                    {realGainSol >= 0 ? "+" : ""}
+                    {formatSolShort(realGainSol)} since deposit
+                  </span>
+                </div>
+                {basisLooksStale && (
+                  <div className="text-amber-300/90">
+                    ⚠ Deposit basis looks stale — it is far from the live balance. Check for a
+                    partial withdrawal; the gain above may be understated.
+                  </div>
+                )}
+              </>
             ) : (
-              <div>No local deposit record — charting the live balance only.</div>
+              <div>No local deposit record — showing snapshot changes only.</div>
             )}
-            {exitFeeSol !== null && exitFeeSol > 0 && breakEven !== null ? (
+            {exitFeeSol !== null && exitFeeSol > 0 ? (
               <div>
                 Exit fee {formatNumber(exitFeePct, 2)}% = {formatSolShort(exitFeeSol)} ·{" "}
-                {breakEvenCovered ? (
-                  <span className="text-emerald-300">already covered by yield</span>
+                {coverage === null ? (
+                  "no measured gain to compare"
+                ) : coverage.covered ? (
+                  <span className="text-emerald-300">covered by real gain</span>
                 ) : (
-                  `covered after ${formatNumber(breakEven, 1)} days`
+                  `not covered yet (short ${formatSolShort(coverage.shortfallSol)})`
                 )}
               </div>
             ) : (

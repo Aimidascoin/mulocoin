@@ -1,10 +1,8 @@
-// Growth projections for staking pathways, in the shape the bar charts need.
+// Shared shapes and helpers for the real staking-growth bars.
 //
-// Native staking and liquid staking both pay in SOL: native via epoch rewards,
-// liquid via a rising exchange rate. Either way the projected growth over a
-// horizon is `apy x horizon / year`, which is what these bars plot. Sign is
-// preserved so a negative (or unavailable) yield renders as a decline instead
-// of a zero-height bar. Purely an estimate - no forecast, no compounding.
+// The bars are fed by measured daily snapshots (see ./growth-history.ts), not
+// by an APY projection. Nothing here forecasts a future amount; sign is
+// preserved only so a real decline renders below the baseline as a red bar.
 
 import { formatSolShort } from "@/lib/formatting";
 
@@ -25,35 +23,17 @@ export const GROWTH_HORIZONS: readonly GrowthHorizon[] = [
 ] as const;
 
 export interface GrowthPoint extends GrowthHorizon {
-  /** Projected growth over the horizon, in percent of the position. */
+  /** Measured growth over the horizon, in percent of the snapshot baseline. */
   pct: number;
-  /** Same growth expressed in SOL for the given balance (0 when no balance). */
+  /** Same growth expressed in SOL for the measured balance. */
   sol: number;
-}
-
-export interface GrowthInput {
-  /** Net APY after fees, in percent. Negative means a projected decline. */
-  netApyPct: number;
-  /** Optional position size, so each point can also carry a SOL amount. */
-  balanceSol?: number;
-}
-
-const PCT_PRECISION = 6;
-const SOL_PRECISION = 12;
-
-function finiteOrZero(value: number | null | undefined): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-export function projectGrowth({ netApyPct, balanceSol }: GrowthInput): GrowthPoint[] {
-  const apy = finiteOrZero(netApyPct);
-  const balance = Math.max(0, finiteOrZero(balanceSol));
-
-  return GROWTH_HORIZONS.map((horizon) => {
-    const pct = Number((apy * (horizon.days / 365)).toFixed(PCT_PRECISION));
-    const sol = Number(((balance * pct) / 100).toFixed(SOL_PRECISION));
-    return { ...horizon, pct, sol };
-  });
+  /** "real" = measured from snapshots; "pending" = not enough history yet. */
+  status: "real" | "pending";
+  /** Whole days still needed before a real reading exists (0 when real). */
+  needDays: number;
+  /** Snapshot the real reading was measured from. */
+  baseSol?: number;
+  baseAt?: number;
 }
 
 /** Largest absolute percentage in a series, for bar scaling. Never returns 0. */
@@ -103,22 +83,36 @@ export function exitCostSol(positionSol: number, feePct: number): number {
   return Number(((positionSol * feePct) / 100).toFixed(9));
 }
 
-export interface BreakEvenInput {
-  positionSol: number;
-  netApyPct: number;
-  /** One-off cost to recover, in SOL (exit fee, rent not yet refunded, network fees). */
-  costSol: number;
+/**
+ * A saved deposit that differs from the live position by more than a quarter
+ * cannot be explained by staking yield over a short window. Flag it so a real
+ * loss reading is not mistaken for a market move — usually a partial exit left
+ * the stored cost basis behind.
+ */
+export function basisLooksStale(investedSol: number, currentSol: number): boolean {
+  if (!Number.isFinite(investedSol) || investedSol <= 0) return false;
+  if (!Number.isFinite(currentSol) || currentSol <= 0) return false;
+  return Math.abs(currentSol - investedSol) / investedSol > 0.25;
+}
+
+export interface CostCoverage {
+  /** The measured gain has already covered the cost. */
+  covered: boolean;
+  /** Real SOL still missing; 0 when already covered. */
+  shortfallSol: number;
 }
 
 /**
- * Days of yield needed to cover a one-off cost, rounded to a tenth of a day.
- * Returns 0 when there is nothing to recover, and null when the position or
- * the yield is unusable (no honest answer exists).
+ * Whether the one-off cost is covered by the gain actually measured so far.
+ * Reports a real shortfall instead of forecasting how many days it might take.
+ * Returns null when there is no cost or no measured gain to compare.
  */
-export function breakEvenDays({ positionSol, netApyPct, costSol }: BreakEvenInput): number | null {
-  if (!Number.isFinite(positionSol) || positionSol <= 0) return null;
-  if (!Number.isFinite(netApyPct) || netApyPct <= 0) return null;
-  if (!Number.isFinite(costSol) || costSol <= 0) return 0;
-  const dailySol = (positionSol * netApyPct) / 100 / 365;
-  return Math.round((costSol / dailySol) * 10) / 10;
+export function costCoverage(
+  gainSol: number | null,
+  costSol: number | null
+): CostCoverage | null {
+  if (costSol === null || !Number.isFinite(costSol) || costSol <= 0) return null;
+  if (gainSol === null || !Number.isFinite(gainSol)) return null;
+  const shortfallSol = Math.max(0, Number((costSol - gainSol).toFixed(12)));
+  return { covered: shortfallSol === 0, shortfallSol };
 }

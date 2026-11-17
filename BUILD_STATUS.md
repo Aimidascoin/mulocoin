@@ -34,13 +34,49 @@ still missing. It is updated after every stage.
 | 11 | Documentation & handover | DONE | `docs/STAGE0_AUDIT.md`, `docs/NATIVE_STAKING.md`, `docs/PROVIDER_COMPARISON.md`, BUILD_STATUS.md. |
 | 12 | JitoSOL second liquid provider | DONE | `src/services/liquid-staking/providers/jito/adapter.ts` + service registry. Provider selector (mSOL/JitoSOL) in liquid tab; quote/deposit/position/exit/verify wired to the selected provider. Recommendation returns multi-provider comparison (`liquidProviders`). Tests: JitoSOL comparison cases in `recommendation.test.ts`. |
 | 13 | Live provider comparison + scored pick | DONE | `GET /api/liquid-staking/compare` reads both adapters' live on-chain rates and fees, then `src/lib/liquid-staking/provider-score.ts` scores them 0–100 (reward fee 45%, delayed exit 20%, instant exit 20%, liquidity 15%). Liquid tab renders a side-by-side provider table (rate ✓ live, fees, exit route, status, Select), a scored recommendation for the entered amount, SOL + USD presets, and a cross-provider "Liquid positions" list. Combined `/staking` summary now reads both mSOL and JitoSOL balances. 9 new scoring tests. |
-| 14 | Projected earnings card | DONE | `src/lib/liquid-staking/earnings.ts` projects +SOL per day / week / month / year and the 30-day value from the live position, using the recommendation engine's net APY (static estimate, labelled as such). Rendered under the position card, plus a per-row `+X SOL/mo` in "Liquid positions". 8 new tests. |
-| 15 | Growth bar charts (native vs mSOL vs JitoSOL) | DONE | `src/lib/staking/growth.ts` + `src/components/staking/GrowthBars.tsx`: vertical day / week / month / year bars per pathway, green for growth and red for decline (sign-preserving). Native uses the selected validator's commission-adjusted yield; mSOL/JitoSOL use their net APY. Bar heights use a square-root scale so the one-day bar stays visible; printed values are exact. Also added inside the liquid projected-earnings card. |
+| 14 | Projected earnings card | REMOVED | Superseded by stage 21 — APY projections were removed at the user's request. `earnings.ts` now exposes only `netApyPctForProvider` (a current rate shown as context). |
+| 15 | Growth bar charts (native vs mSOL vs JitoSOL) | DONE | `src/components/staking/GrowthBars.tsx`: vertical day / week / month / year bars per pathway, green for real growth and red for a real decline. Fed only by measured daily snapshots (stage 21) — a horizon with no real history stays locked with "need Nd". Bar heights use a square-root scale so a small real day change stays visible; printed values are exact. |
 | 16 | Actual-position growth + withdrawal break-even | DONE | The growth card now charts the user's real holdings in SOL (native stake accounts, live mSOL/JitoSOL balances) instead of a per-1-SOL hypothetical. Deposit cost basis is stored per provider (`solminer:liquid:positions`), legacy single-slot records adopt only the sole funded provider, and partial exits shrink the basis. Each row shows invested → current, gain since deposit, the exit fee priced on that position, and the days of yield needed to cover it. Zero positions render an empty state. Cross-component `solminer:liquid-updated` event refreshes the card after deposit/exit. 5 new growth/sol-label tests, 8 record tests, 11 component tests. |
 | 17 | In-app chart-accuracy agent + data-integrity alerts | REMOVED | Superseded by stage 20 — the card, polling hook, telemetry bridge, evaluator, alerts, API route and tests were removed at the user's request. The 3s live chart refresh from stage 17 remains. |
 | 18 | Percentage growth on the bars | DONE | `GrowthBars` gained a `both` label mode (default): each rising bar shows its percentage growth as the primary, colour-coded label with the exact SOL profit underneath, so the percentage is visible as the chart goes up. `sol` / `pct` single-label modes remain for callers that need them. Both `/staking` call sites now use the default. |
 | 19 | Remove all simulation/demo data paths | DONE | Deleted `src/lib/demo.ts` and the `DEMO_MODE` switch; removed every demo branch from the data hooks, the market service, the trade panel and settings UI; narrowed the `source` unions so a `demo` provenance can no longer be represented; APIs now report `demoMode: false`. Every figure is a real mainnet read. |
 | 20 | Remove chart-accuracy agent | DONE | Removed the Chart Accuracy Agent card from `/`, `/trade` and `/staking` at the user's request. Deleted `ChartAuditCard`, `useChartAudit`, the `src/lib/chart-audit/` bridge/evaluator/alerts, `/api/chart-audit` and its tests, plus all telemetry reporting in the candle and staking charts. Charts still refresh from live mainnet sources every 3 seconds. |
+| 21 | Real growth readings, no projections | DONE | Replaced every APY-based profit figure with measured readings. `src/lib/staking/growth-history.ts` stores one daily SOL-balance snapshot per wallet/pathway in the browser; `realGrowth()` unlocks a day/week/month/year bar only when real history exists, otherwise shows "need Nd". Removed `projectGrowth`, `breakEvenDays`, `projectEarnings`/`earningsUsd` and their tests. Exit-fee coverage now reports a real shortfall; a stale saved deposit basis is flagged. |
+
+---
+
+## Real growth readings replace projections — 2026-11-17
+
+Status: DONE (lib, components, tests, docs). Non-custodial and read-only.
+
+- The day / week / month / year figures the user quoted (`+0.019% / 0.000017211 SOL`, etc.) were
+  APY projections: `apy × horizon ÷ 365 × balance`. They are gone from both the `/staking` growth
+  card and the liquid position card.
+- `src/lib/staking/growth-history.ts` stores **one real SOL-balance snapshot per calendar day**,
+  scoped per wallet and pathway (`native`, `marinade`, `jito`) in `solminer:growth-snapshots:v1`.
+  The 3-second refresh never adds rows or moves a day's baseline; storage failures leave history
+  empty rather than inventing readings.
+- `realGrowth()` emits a point as `"real"` only when a snapshot exists at or before the window
+  start and the whole window has actually elapsed. Otherwise the point is `"pending"`: zero value,
+  no coloured bar, and a visible `need Nd` lock. A deposit made today therefore shows no week,
+  month or year number until that much real time has passed.
+- Real values are measured as `current live balance − baseline snapshot balance`, with the baseline
+  date shown in each bar tooltip. A real decline renders red below the baseline.
+- No forecast remains: `projectGrowth`, `breakEvenDays`, `projectEarnings` and `earningsUsd` were
+  deleted together with their tests. `earnings.ts` now only exposes `netApyPctForProvider`, shown
+  explicitly as the current rate and not a gain. The card header reads "Real gain on deposits";
+  exit-fee coverage reports the real shortfall instead of "covered after N days".
+- A saved deposit basis that differs from the live balance by more than 25% is flagged in amber as
+  likely a partial withdrawal, not a market loss — so a negative real gain is not mistaken for yield.
+- The SOLMINER AI validator panel no longer renders its "Estimated rewards for $X staked" weekly /
+  monthly / annual projection card. (The advisory `estimateRewards` lib and `/api/ai/rewards` remain
+  as a documented API, but no projected profit figure is shown in the UI.)
+- Tests: `growth-history.test.ts` (8: daily dedupe, invalid balances, all-locked fresh deposit,
+  day unlock, month unlock, storage read, real decline), `growth.test.ts` (9 helpers),
+  `GrowthBars.test.tsx` (6) and `GrowthRow.test.tsx` (8) cover pending locks, stale basis and
+  real exit coverage.
+- Gates: `tsc` clean, ESLint 0 errors (9 pre-existing warnings), full suite 374 passed / 12 skipped,
+  `npm run build` clean.
 
 ---
 
@@ -52,7 +88,7 @@ Status: DONE (components, hooks, APIs, tests, docs).
   percentage growth as the primary colour-coded label (green up, red down) with the exact SOL
   profit on the position as a smaller line underneath, so the percentage is visible as the chart
   rises. The `sol` and `pct` modes remain available for single-value callers. Both `/staking`
-  growth charts (native/liquid `GrowthRow` and the liquid projected-earnings card) use the default.
+  growth charts (native/liquid `GrowthRow` and the liquid position card) use the default.
   `GrowthBars.test.tsx` verifies the percentage is a visible label, not just a tooltip.
 - No simulations: `src/lib/demo.ts` (all demo figure factories) and the `DEMO_MODE` switch are
   deleted. Every demo branch was removed from `useBuybackVault`, `useBondingCurve`, `useAntiRug`,
@@ -100,7 +136,8 @@ Status: DONE (API, scoring, UI, tests, docs). Deployed to production.
 
 ## Projected earnings card — 2026-11-17
 
-Status: DONE (lib, tests, UI, docs). Deployed to production.
+Status: REMOVED by stage 21 — kept for history only. The projection lib and its 8 tests were
+deleted; the card now shows measured snapshots instead.
 
 - Lib: `src/lib/liquid-staking/earnings.ts` — `projectEarnings({ solEquivalent, netApyPct })` splits the
   annual yield into day / week / month / year, plus position value after 30 days and after a year.
@@ -122,8 +159,8 @@ Status: DONE (lib, tests, UI, docs). Deployed to production.
 
 ## Actual-position growth charts + withdrawal break-even — 2026-11-17
 
-Status: DONE (lib, records, components, tests, UI). No new on-chain path; read-only
-plus browser-local cost basis.
+Status: SUPERSEDED by stage 21 — the bars now use measured snapshots, and the break-even day count
+was replaced by a real shortfall. Cost-basis storage and the deposit/exit refresh event remain.
 
 - The `/staking` growth card now charts **the position the user actually holds**, in SOL:
   native stake accounts (`positions` lamports), mSOL and JitoSOL (`solEquivalent` from the live
@@ -160,7 +197,8 @@ plus browser-local cost basis.
 
 ## Growth bar charts (native vs mSOL vs JitoSOL) — 2026-11-17
 
-Status: DONE (lib, component, tests, UI, docs). Deployed to production.
+Status: SUPERSEDED by stage 21 — the `projectGrowth` lib below was deleted; the bars now render
+measured daily snapshots only.
 
 - Lib: `src/lib/staking/growth.ts` — `projectGrowth({ netApyPct, balanceSol })` returns day / week /
   month / year points, each with the projected percentage and the SOL amount on the given balance.
@@ -314,12 +352,15 @@ Delegation works, with one hard protocol constraint:
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `mulocoin-dashboard-mqoe8rzub-herberts-projects-c74116c1.vercel.app`
-  (Ready, aliased to `mulocoin.online` / `www.mulocoin.online`, 2026-11-17). Verified live:
+- Latest production deployment: `dpl_RhuptFb3CnPViSutf8f4Z1iNd9bx`
+  (`mulocoin-dashboard-q4r5ey01i-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
+  `mulocoin.online` / `www.mulocoin.online`, 2026-11-17). Verified live:
+  - `/staking` renders "Real growth by horizon"; no "Projected earnings", "Estimated rewards" or
+    "Profit growth by horizon" text remains on `/` or `/staking`.
   - `/`, `/trade` and `/staking` no longer render the Chart Accuracy Agent card.
   - `/api/chart-audit` is removed (404). Its card, hook, evaluator, alerts and telemetry are gone;
     the 3-second live refresh of market, candles and positions remains.
-  - The prior deployment `mulocoin-dashboard-nsh6vhu9y-...` was the last to include the auditor card.
+  - Prior deployments: `mqoe8rzub-...` (auditor removal) and `nsh6vhu9y-...` (last with the auditor card).
 - `vercel.json` registers the daily monitoring cron `0 0 * * *` → `/api/ai/cron`.
 - Required production variables: `CRON_SECRET` (authenticates the cron route;
   stored as a Vercel Secret and also kept locally in `.env.local`), plus the

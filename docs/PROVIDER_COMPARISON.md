@@ -200,7 +200,8 @@ Justification:
   tracker follow the selected provider.
 - Recommendation: `liquidProviders` array with per-provider reward fee, gross/net APY and liquidity.
 
-**Shipped 2026-11-17 — projected earnings, actual-position growth and withdrawal break-even:**
+**Superseded 2026-11-17 — projected earnings and APY break-even (kept for history only; the
+projection lib and day-count guidance were removed — see "Real growth readings" below):**
 
 - `src/lib/liquid-staking/earnings.ts` projects a position's +SOL per day / week / month / year and
   its value in 30 days, from `solEquivalent × netApyPct`.
@@ -223,6 +224,20 @@ Justification:
   fee, not that exiting is free. Token-account rent is refundable when the account is closed.
 - Rewards accrue through the rising exchange rate, so there is nothing to claim — the card states
   this explicitly rather than implying a claimable yield.
+
+**Shipped 2026-11-17 — real growth readings, no projections:**
+
+- The day / week / month / year values are now **measured**, not projected. One real SOL-balance
+  snapshot per calendar day is stored per wallet and pathway in `solminer:growth-snapshots:v1`
+  (`src/lib/staking/growth-history.ts`); the 3-second refresh never adds rows or moves a baseline.
+- A horizon unlocks only when a snapshot exists for it and the whole window has actually elapsed.
+  Until then the bar reads `need Nd` with no value — a deposit made today shows no week / month /
+  year number until that real time has passed. Real values are `live balance − baseline snapshot`,
+  with the baseline date in each tooltip; a real decline renders red.
+- All APY forecast code is gone (`projectGrowth`, `breakEvenDays`, `projectEarnings`, `earningsUsd`
+  and their tests). The APY is displayed as the current rate only. Exit-fee coverage reports the
+  real shortfall, and a saved deposit more than 25% away from the live balance is flagged in amber
+  as a likely partial withdrawal rather than a market loss.
 
 **Shipped 2026-11-17 — 3s live refresh + percentage labels + real data only:**
 

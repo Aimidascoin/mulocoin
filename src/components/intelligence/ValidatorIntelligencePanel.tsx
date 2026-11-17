@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
-import { estimateRewards } from "@/lib/intelligence/rewards";
+import { formatNumber, formatSolShort, shortenAddress } from "@/lib/formatting";
 import {
   RECOMMENDATION_PROFILES,
   type RecommendationProfile,
@@ -90,12 +89,8 @@ export interface SelectedValidator {
 }
 
 export function ValidatorIntelligencePanel({
-  amountUsd,
-  solPrice,
   onUseValidator,
 }: {
-  amountUsd: number;
-  solPrice: number;
   onUseValidator: (validator: SelectedValidator) => void;
 }) {
   const [profile, setProfile] = useState<RecommendationProfile>("BALANCED");
@@ -188,14 +183,6 @@ export function ValidatorIntelligencePanel({
   );
 
   const primary = data?.primary ?? null;
-  const rewards = primary
-    ? estimateRewards({
-        amountSol: solPrice > 0 ? amountUsd / solPrice : 0,
-        grossApyPct: primary.score.inputs.grossApyPct ?? 7,
-        commissionPct: primary.validator.commission,
-        solPriceUsd: solPrice > 0 ? solPrice : null,
-      })
-    : null;
 
   return (
     <GlassCard className="space-y-4" id="solminer-ai">
@@ -350,34 +337,6 @@ export function ValidatorIntelligencePanel({
                 </div>
               </div>
             </div>
-
-            {rewards && (
-              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-3">
-                <div className="text-[0.62rem] muted-text">
-                  Estimated rewards for {formatUsd(amountUsd)} staked
-                </div>
-                <div className="grid grid-cols-3 gap-2 mt-1 text-xs">
-                  <div>
-                    <div className="muted-text">Weekly</div>
-                    <div className="font-semibold text-foreground">
-                      {formatSolShort(rewards.weekly.sol)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="muted-text">Monthly</div>
-                    <div className="font-semibold text-foreground">
-                      {formatSolShort(rewards.monthly.sol)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="muted-text">Annual</div>
-                    <div className="font-semibold text-foreground">
-                      {formatSolShort(rewards.annual.sol)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
 
             <div className="mt-4">
               <div className="text-[0.65rem] font-bold tracking-widest text-foreground/70">

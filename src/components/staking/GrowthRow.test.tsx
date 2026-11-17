@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GrowthRow } from "./GrowthRow";
-import { projectGrowth } from "@/lib/staking/growth";
+import { GROWTH_HORIZONS, type GrowthPoint } from "@/lib/staking/growth";
+
+function makePoints(): GrowthPoint[] {
+  return GROWTH_HORIZONS.map((h) => ({
+    ...h,
+    pct: 0,
+    sol: 0,
+    status: "pending" as const,
+    needDays: h.id === "day" ? 1 : h.id === "week" ? 7 : h.id === "month" ? 31 : 365,
+  }));
+}
 
 const funded = {
   label: "Jito (JitoSOL)",
@@ -10,62 +20,74 @@ const funded = {
   balanceSol: 0.09,
   investedSol: 0.09,
   sinceDays: 10,
+  realGainSol: 0.0002,
+  basisLooksStale: false,
   exitFeePct: 0.1,
   exitFeeSol: 0.00009,
-  breakEven: 5,
-  points: projectGrowth({ netApyPct: 7.29, balanceSol: 0.09 }),
+  points: makePoints(),
   emptyLabel: "No Jito position yet",
 };
 
 describe("GrowthRow", () => {
-  it("charts the actual position in SOL, not a per-1-SOL hypothetical", () => {
+  it("shows the live balance and measured bars, not a yearly forecast", () => {
     const html = renderToStaticMarkup(<GrowthRow {...funded} />);
 
-    expect(html).toContain("Position 0.09 SOL");
-    expect(html).toContain("0.006561"); // one-year profit on 0.09 SOL
-    expect(html).toContain("+0.006561 SOL / year");
+    expect(html).toContain("Live balance 0.09 SOL");
+    expect(html).toContain("measured changes only");
+    expect(html).toContain("7.29% APY");
+    expect(html).not.toContain("/ year");
     expect(html).toContain("role=\"img\"");
   });
 
-  it("shows the saved deposit and the gain since then", () => {
+  it("shows the saved deposit and the real gain since then", () => {
     const html = renderToStaticMarkup(<GrowthRow {...funded} />);
 
     expect(html).toContain("Invested 0.09 SOL 10.0 days ago");
-    expect(html).toContain("since deposit");
+    expect(html).toContain("+0.0002 SOL since deposit");
   });
 
-  it("states when yield has already covered the exit fee", () => {
+  it("flags a deposit basis that does not match the live balance", () => {
+    const html = renderToStaticMarkup(
+      <GrowthRow
+        {...funded}
+        investedSol={0.18}
+        realGainSol={-0.09}
+        basisLooksStale={true}
+      />
+    );
+
+    expect(html).toContain("Deposit basis looks stale");
+    expect(html).toContain("-0.09 SOL since deposit");
+  });
+
+  it("states when the measured gain already covers the exit fee", () => {
     const html = renderToStaticMarkup(<GrowthRow {...funded} />);
 
     expect(html).toContain("Exit fee 0.10% = 0.00009 SOL");
-    expect(html).toContain("already covered by yield");
+    expect(html).toContain("covered by real gain");
   });
 
-  it("counts down to break-even for a fresh deposit", () => {
-    const html = renderToStaticMarkup(<GrowthRow {...funded} sinceDays={1} />);
+  it("reports the real shortfall instead of forecasting days to break even", () => {
+    const html = renderToStaticMarkup(
+      <GrowthRow {...funded} realGainSol={0.00001} />
+    );
 
-    expect(html).toContain("covered after 5.0 days");
-    expect(html).not.toContain("already covered by yield");
+    expect(html).toContain("not covered yet (short 0.00008 SOL)");
+    expect(html).not.toContain("covered after");
   });
 
   it("says so when there is no local cost basis instead of inventing one", () => {
     const html = renderToStaticMarkup(
-      <GrowthRow {...funded} investedSol={null} sinceDays={null} />
+      <GrowthRow {...funded} investedSol={null} realGainSol={null} sinceDays={null} />
     );
 
     expect(html).toContain("No local deposit record");
-    expect(html).not.toContain("Invested 0.09 SOL");
+    expect(html).toContain("no measured gain to compare");
   });
 
   it("renders an empty state for a zero position", () => {
     const html = renderToStaticMarkup(
-      <GrowthRow
-        {...funded}
-        balanceSol={0}
-        investedSol={null}
-        sinceDays={null}
-        points={projectGrowth({ netApyPct: 7.29, balanceSol: 0 })}
-      />
+      <GrowthRow {...funded} balanceSol={0} investedSol={null} realGainSol={null} sinceDays={null} />
     );
 
     expect(html).toContain("No Jito position yet");
@@ -81,10 +103,9 @@ describe("GrowthRow", () => {
         note="commission 5%"
         balanceSol={2}
         investedSol={2}
+        realGainSol={0}
         exitFeePct={0}
         exitFeeSol={null}
-        breakEven={null}
-        points={projectGrowth({ netApyPct: 6.65, balanceSol: 2 })}
       />
     );
 
