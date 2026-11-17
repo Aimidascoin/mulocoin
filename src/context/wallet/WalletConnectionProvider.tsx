@@ -1,11 +1,30 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import type { DataStatus, WalletState } from "@/types";
-import { usePrices } from "@/context/prices/PriceProvider";
+import type { WalletState } from "@/types";
+import { usePrices, usdFromMulo, usdFromSol } from "@/context/prices/PriceProvider";
+import {
+  applyBalanceFetch,
+  INITIAL_BALANCE_STATE,
+  isCurrentWallet,
+  statusDuringFetch,
+  type BalanceFetchResult,
+  type BalanceState,
+  type WalletBalanceSnapshot,
+} from "./balance-state";
 
 const REFRESH_MS = 15_000;
+// A hung request used to leave "Loading balance..." on screen indefinitely.
+const FETCH_TIMEOUT_MS = 15_000;
 
 interface WalletSnapshot {
   success: boolean;
@@ -32,79 +51,94 @@ const WalletConnectionContext = createContext<WalletConnectionValue | null>(null
 export function WalletConnectionProvider({ children }: { children: ReactNode }) {
   const { connected, publicKey, wallet, signMessage, signTransaction } = useWallet();
   const { prices } = usePrices();
-  const [solBalance, setSolBalance] = useState<number | null>(null);
-  const [muloBalance, setMuloBalance] = useState<number | null>(null);
-  const [muvaBalance, setMuvaBalance] = useState<number | null>(null);
-  const [solValueUsd, setSolValueUsd] = useState<number | null>(null);
-  const [muloValueUsd, setMuloValueUsd] = useState<number | null>(null);
-  const [portfolioValueUsd, setPortfolioValueUsd] = useState<number | null>(null);
-  const [network, setNetwork] = useState<WalletState["network"]>("unknown");
-  const [balancesStatus, setBalancesStatus] = useState<DataStatus>("loading");
-  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [balanceState, setBalanceState] = useState<BalanceState>(INITIAL_BALANCE_STATE);
   const [refreshKey, setRefreshKey] = useState(0);
+  const stateRef = useRef<BalanceState>(INITIAL_BALANCE_STATE);
+
+  const pk = connected && publicKey ? publicKey.toBase58() : null;
+
+  // Balances belong to one wallet. A previous wallet's reading is never shown.
+  const data = isCurrentWallet(balanceState, pk) ? balanceState.data : null;
+  const solBalance = data?.solBalance ?? null;
+  const muloBalance = data?.muloBalance ?? null;
+  const muvaBalance = data?.muvaBalance ?? null;
+  const network = data?.network ?? "unknown";
+  const lastUpdated = data?.updatedAt ?? null;
+
+  // USD values are derived, never stored inside the fetch effect. PriceProvider
+  // replaces `prices` every 30s; putting it in that effect's dependencies made
+  // each price tick re-fetch balances and flash "Loading balance...".
+  const solValueUsd = useMemo(
+    () => usdFromSol(solBalance, prices.solUsd),
+    [solBalance, prices.solUsd]
+  );
+  const muloValueUsd = useMemo(
+    () => usdFromMulo(muloBalance, prices.muloUsd),
+    [muloBalance, prices.muloUsd]
+  );
+  const portfolioValueUsd = useMemo(() => {
+    const values = [solValueUsd, muloValueUsd].filter((v): v is number => v !== null);
+    return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) : null;
+  }, [solValueUsd, muloValueUsd]);
 
   useEffect(() => {
     let cancelled = false;
     let timer = 0;
     let interval = 0;
+    let controller: AbortController | null = null;
+
+    function commit(next: BalanceState) {
+      if (cancelled) return;
+      stateRef.current = next;
+      setBalanceState(next);
+    }
 
     async function sync() {
-      if (!connected || !publicKey) {
-        setSolBalance(null);
-        setMuloBalance(null);
-        setMuvaBalance(null);
-        setSolValueUsd(null);
-        setMuloValueUsd(null);
-        setPortfolioValueUsd(null);
-        setNetwork("unknown");
-        setBalancesStatus("loading");
-        setLastUpdated(null);
+      if (!pk) {
+        commit(INITIAL_BALANCE_STATE);
         return;
       }
 
-      const pk = publicKey.toBase58();
-      setBalancesStatus("loading");
-
-      const [snapshotRes] = await Promise.all([
-        fetch(`/api/wallet/${pk}`, { cache: "no-store" })
-          .then((res) => (res.ok ? (res.json() as Promise<WalletSnapshot>) : null))
-          .catch(() => null),
-      ]);
-      if (cancelled) return;
-
-      const snapshot = snapshotRes?.success ? snapshotRes.data : undefined;
-      const sol = snapshot?.solBalance ?? null;
-      const mulo = snapshot?.muloBalance ?? null;
-      const muva = snapshot?.muvaBalance ?? null;
-      const net: WalletState["network"] =
-        snapshot?.network === "mainnet-beta" || snapshot?.network === "wrong-network"
-          ? snapshot.network
-          : "unknown";
-
-      setSolBalance(sol);
-      setMuloBalance(mulo);
-      setMuvaBalance(muva);
-      setNetwork(net);
-      setBalancesStatus(sol === null && mulo === null ? "error" : "ready");
-      setLastUpdated(Date.now());
-
-      let portfolio: number | null = null;
-      let hasValue = false;
-      let solValue: number | null = null;
-      let muloValue: number | null = null;
-      if (sol !== null && prices.solUsd !== null) {
-        solValue = sol * prices.solUsd;
-        portfolio = (portfolio ?? 0) + solValue;
-        hasValue = true;
+      // Only a brand-new wallet shows a spinner. A background refresh keeps the
+      // last good reading on screen until the new data arrives.
+      if (!isCurrentWallet(stateRef.current, pk)) {
+        commit({ data: null, status: "loading" });
       }
-      if (mulo !== null && prices.muloUsd !== null) {
-        muloValue = mulo * prices.muloUsd;
-        portfolio = (portfolio ?? 0) + muloValue;
-        hasValue = true;
+
+      const myController = new AbortController();
+      controller = myController;
+      const timeoutId = window.setTimeout(() => myController.abort(), FETCH_TIMEOUT_MS);
+
+      let result: BalanceFetchResult = { ok: false };
+      try {
+        const res = await fetch(`/api/wallet/${pk}`, {
+          cache: "no-store",
+          signal: myController.signal,
+        });
+        if (res.ok) {
+          const json = (await res.json()) as WalletSnapshot;
+          if (json?.success && json.data) {
+            const snapshot: WalletBalanceSnapshot = {
+              solBalance: json.data.solBalance ?? null,
+              muloBalance: json.data.muloBalance ?? null,
+              muvaBalance: json.data.muvaBalance ?? null,
+              network:
+                json.data.network === "mainnet-beta" || json.data.network === "wrong-network"
+                  ? json.data.network
+                  : "unknown",
+            };
+            result = { ok: true, snapshot };
+          }
+        }
+      } catch {
+        // Timeout, abort or network failure — handled as a transient miss below.
+      } finally {
+        window.clearTimeout(timeoutId);
       }
-      setSolValueUsd(solValue);
-      setMuloValueUsd(muloValue);
-      setPortfolioValueUsd(hasValue ? portfolio : null);
+
+      // A newer sync (or a different wallet) owns the state now.
+      if (cancelled || controller !== myController) return;
+      commit(applyBalanceFetch(stateRef.current, pk, result));
     }
 
     timer = window.setTimeout(() => {
@@ -116,15 +150,18 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
 
     return () => {
       cancelled = true;
+      controller?.abort();
       window.clearTimeout(timer);
       window.clearInterval(interval);
     };
-  }, [connected, publicKey, refreshKey, prices]);
+  }, [pk, refreshKey]);
+
+  const balancesStatus = statusDuringFetch(balanceState, pk);
 
   const walletState: WalletState = useMemo(
     () => ({
       connected,
-      publicKey: publicKey?.toBase58() ?? null,
+      publicKey: pk,
       walletName: wallet?.adapter.name ?? null,
       solBalance,
       muloBalance,
@@ -142,7 +179,7 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
     }),
     [
       connected,
-      publicKey,
+      pk,
       wallet,
       solBalance,
       muloBalance,

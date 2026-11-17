@@ -1,6 +1,6 @@
 # SOLMINER — Build Status
 
-Last updated: 2026-11-17
+Last updated: 2026-11-18
 
 **Project:** SOLMINER — Non-Custodial Solana Staking Discovery Platform.
 **Current initiative:** Dual-pathway staking (native validator staking + liquid staking) per `docs/STAGE0_AUDIT.md`.
@@ -43,6 +43,7 @@ still missing. It is updated after every stage.
 | 20 | Remove chart-accuracy agent | DONE | Removed the Chart Accuracy Agent card from `/`, `/trade` and `/staking` at the user's request. Deleted `ChartAuditCard`, `useChartAudit`, the `src/lib/chart-audit/` bridge/evaluator/alerts, `/api/chart-audit` and its tests, plus all telemetry reporting in the candle and staking charts. Charts still refresh from live mainnet sources every 3 seconds. |
 | 21 | Real growth readings, no projections | DONE | Replaced every APY-based profit figure with measured readings. `src/lib/staking/growth-history.ts` stores one daily SOL-balance snapshot per wallet/pathway in the browser; `realGrowth()` unlocks a day/week/month/year bar only when real history exists, otherwise shows "need Nd". Removed `projectGrowth`, `breakEvenDays`, `projectEarnings`/`earningsUsd` and their tests. Exit-fee coverage now reports a real shortfall; a stale saved deposit basis is flagged. |
 | 22 | Wallet-scoped deposit basis | DONE | Liquid cost basis now stored per wallet + provider in `solminer:liquid:wallet-positions:v1`; old browser records migrate once into the wallet that actually holds each token. Two wallets (e.g. Solflare jtoSOL + Jupiter mSOL) in the same browser no longer cross-contaminate "since deposit". Reworded the amber warning to name old records / different wallets instead of assuming a withdrawal. |
+| 23 | Stable connected-wallet balances | DONE | Fixed "Loading balance..." that hung or flashed every 15/30s and balances that vanished after a few seconds. `src/context/wallet/balance-state.ts` is a pure, tested reducer: loading only before the first reading for a wallet, stale-while-revalidate on transient failure, error only with no prior data. `WalletConnectionProvider` no longer depends on `prices` (15s poll only), aborts requests after 15s, and derives USD values from live prices. `WalletButton` always shows a known balance. `server-balances.ts` parallelises independent RPC reads and bounds them with timeouts. 7 new tests. |
 
 ---
 
@@ -352,12 +353,50 @@ Delegation works, with one hard protocol constraint:
 - Signing remains entirely in the user's wallet. The backend cannot and does not
   sign stake transactions.
 
+## Stable wallet balances — 2026-11-18
+
+Status: DONE (lib, provider, UI, server, tests). Read-only, non-custodial.
+
+- **Root cause 1 — re-fetch on price ticks:** `WalletConnectionProvider`'s sync
+  effect listed the whole `prices` object as a dependency. `PriceProvider`
+  replaces that object every 30s, so every price tick restarted the wallet
+  poller and set `balancesStatus` back to `"loading"`. USD values are now
+  derived from balances + prices with `useMemo`; the effect depends only on the
+  connected pubkey and the manual refresh key.
+- **Root cause 2 — loading flash on every refresh:** every poll unconditionally
+  set `"loading"`, so the dropdown showed "Loading balance..." every 15s even
+  with a good reading on screen. `balance-state.ts` now keeps `"ready"` during
+  a background refresh; `"loading"` only appears before the first reading for
+  a wallet (or after a wallet switch).
+- **Root cause 3 — balances disappearing:** a failed poll wrote `null` balances
+  and an `"error"` status, so the UI showed `--`. Failed refreshes now keep the
+  last good balances and timestamp (stale-while-revalidate); `"error"`/`--` is
+  only used when no reading has ever been obtained for that wallet. Balances
+  are keyed by wallet pubkey, so switching wallets never shows a stale address's
+  numbers.
+- **Root cause 4 — unbounded wait:** the client fetch had no timeout or abort,
+  so a stalled RPC left "Loading balance..." indefinitely. Requests are now
+  aborted after 15s, with an in-flight guard so a superseded poll cannot
+  overwrite newer state.
+- **Server:** `fetchWalletSnapshot` used to await genesis hash, SOL balance and
+  both token-mint lookups serially, with no explicit timeout. They now run in
+  `Promise.all` (including per-token-account balance reads), each RPC attempt is
+  capped at 5s and the whole snapshot at 12s, so one slow endpoint cannot hold
+  up the others.
+- **UI:** `WalletButton` prefers a known balance over both "Loading balance..."
+  and `--`, regardless of status; the inline header and USD rows follow the
+  same rule. No fabricated fallback values — a missing reading is still `--`.
+
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_26TSacoVq7MupGuPnF82Rx92FSYt`
-  (`mulocoin-dashboard-p4peuozil-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
+- Latest production deployment: `dpl_5eZMFhLaUuyK8yyv9wvBokMeRoPv`
+  (`mulocoin-dashboard-pwypzei7u-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
   `mulocoin.online` / `www.mulocoin.online`, 2026-11-18). Verified live:
+  - `/api/wallet/7GtSarEHjTJ6RC7L2bYfkNr5SXMBy98Kp7fr971apEPG` returns HTTP 200 with real
+    mainnet balances (`solBalance: 0.451727255`, `muloBalance: 4587720.877661`,
+    `muvaBalance: 74139728.848345`) in ~0.6–1.1s on warm calls.
+  - `/` and `/staking` load in the browser with zero console errors.
   - `/staking` renders "Real growth by horizon"; no "Projected earnings", "Estimated rewards" or
     "Profit growth by horizon" text remains on `/` or `/staking`.
   - `/`, `/trade` and `/staking` no longer render the Chart Accuracy Agent card.

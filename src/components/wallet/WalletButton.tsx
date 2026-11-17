@@ -85,19 +85,17 @@ export function WalletButton() {
           {walletName}
         </span>
         <span className="tabular-nums">{short}</span>
-        {walletState.balancesStatus === "ready" &&
-          walletState.solBalance !== null && (
-            <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
-              {formatSolShort(walletState.solBalance)}
-            </span>
-          )}
-        {walletState.balancesStatus === "ready" &&
-          walletState.muloBalance !== null && (
-            <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
-              {formatMulo(walletState.muloBalance)} MULO
-            </span>
-          )}
-        {walletState.portfolioValueUsd !== null && walletState.balancesStatus === "ready" && (
+        {walletState.solBalance !== null && (
+          <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
+            {formatSolShort(walletState.solBalance)}
+          </span>
+        )}
+        {walletState.muloBalance !== null && (
+          <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
+            {formatMulo(walletState.muloBalance)} MULO
+          </span>
+        )}
+        {walletState.portfolioValueUsd !== null && (
           <span className="hidden sm:inline opacity-80 text-xs">
             ≈{formatUsd(walletState.portfolioValueUsd, { compact: true })}
           </span>
@@ -165,24 +163,23 @@ export function WalletButton() {
                   <span className="muted-text">{row.label}</span>
                   <span className="flex flex-col items-end gap-0.5">
                     <span className="font-semibold tabular-nums">
-                      {walletState.balancesStatus === "loading"
-                        ? "Loading balance..."
-                        : row.balance !== null
-                          ? row.balanceText
+                      {row.balance !== null
+                        ? row.balanceText
+                        : walletState.balancesStatus === "loading"
+                          ? "Loading balance..."
                           : "--"}
                     </span>
-                    {walletState.balancesStatus === "ready" &&
-                      row.balance !== null && (
-                        <span className="text-[0.65rem] tabular-nums text-gold-strong/80">
-                          {row.valueUsd !== null
-                            ? `≈ ${formatUsd(row.valueUsd)}`
-                            : "USD unavailable"}
-                        </span>
-                      )}
+                    {row.balance !== null && (
+                      <span className="text-[0.65rem] tabular-nums text-gold-strong/80">
+                        {row.valueUsd !== null
+                          ? `≈ ${formatUsd(row.valueUsd)}`
+                          : "USD unavailable"}
+                      </span>
+                    )}
                   </span>
                 </div>
               ))}
-              {walletState.balancesStatus === "ready" && (
+              {(walletState.solBalance !== null || walletState.muloBalance !== null) && (
                 <div className="flex justify-between items-center text-sm">
                   <span className="muted-text">Portfolio</span>
                   <span className="font-semibold tabular-nums text-gold-strong">
