@@ -20,7 +20,6 @@ import { BuybackVaultCard } from "@/components/dashboard/BuybackVaultCard";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { WhaleAlertsWidget } from "@/components/dashboard/WhaleAlertsWidget";
 import { PriceAlertCard } from "@/components/dashboard/PriceAlertCard";
-import { ChartAuditCard } from "@/components/dashboard/ChartAuditCard";
 import { CommunityWidget } from "@/components/dashboard/CommunityWidget";
 import { HoldersWidget } from "@/components/dashboard/HoldersWidget";
 import { MuvaLaunchCard } from "@/components/muva/MuvaLaunchCard";
@@ -90,7 +89,6 @@ export default function HomePage() {
         </div>
         <div className="lg:col-span-1 space-y-3">
           <PriceAlertCard />
-          <ChartAuditCard />
           <CommunityWidget />
         </div>
       </div>

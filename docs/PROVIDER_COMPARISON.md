@@ -224,23 +224,11 @@ Justification:
 - Rewards accrue through the rising exchange rate, so there is nothing to claim — the card states
   this explicitly rather than implying a claimable yield.
 
-**Shipped 2026-11-17 — chart-accuracy agent (data integrity only):**
+**Shipped 2026-11-17 — 3s live refresh + percentage labels + real data only:**
 
-- The growth card and the MULO candle chart now refresh from live reads every **3 seconds**. The
-  candle chart's random-walk generator was removed entirely — an empty feed shows an explicit "no
-  simulated data is ever shown" empty state instead of fabricated candles.
-- `GET /api/chart-audit` independently re-reads the market feed, candles and (when a wallet is
-  connected) both providers' balances plus native stake accounts on every poll. The pure evaluator
-  in `src/lib/chart-audit/audit.ts` grades demo mode, provenance, freshness, empty feeds, 3s cadence
-  and chart-vs-feed agreement.
-- `ChartAuditCard` on `/`, `/trade` and `/staking` surfaces LIVE / DEGRADED / CRITICAL, sources, last
-  verify and each check. Data-integrity alerts (simulated / no-live-data / stale / mismatch) fire
-  once on entry via toast and optional browser notification, with a localStorage history strip.
-- This is provenance assurance, not yield advice: it never changes the APY assumptions above, never
-  signs a transaction, and skips cross-checks it cannot make (e.g. a different candle interval or
-  no connected wallet) instead of guessing.
-
-**Shipped 2026-11-17 — percentage labels + real data only:**
+- The growth card and the MULO candle chart refresh from live reads every **3 seconds**. The candle
+  chart's random-walk generator was removed entirely — an empty feed shows an explicit "no simulated
+  data is ever shown" empty state instead of fabricated candles.
 
 - The growth bars now label every rising bar with its percentage growth (green up, red down) as the
   primary value, with the exact SOL profit on the position underneath — so the percentage is visible
@@ -248,7 +236,9 @@ Justification:
 - All simulation/demo data paths are gone: the `src/lib/demo.ts` factories and the `DEMO_MODE` switch
   were deleted, every demo branch in the data hooks / market service / trade panel / settings UI was
   removed, and the `source` unions no longer admit `demo`. Every displayed figure is a real Solana
-  mainnet read. The auditor's demo check remains as a defensive guard (`demoMode` is always `false`).
+  mainnet read (`demoMode` is always `false`).
+- The Chart Accuracy Agent card was removed from `/`, `/trade` and `/staking` at the user's request;
+  the 3-second live chart refresh and all real-data reads remain.
 
 **Not shipped (later):** durable position persistence, per-provider admin config, automated
 provider-specific alerts, live per-provider APY feeds.

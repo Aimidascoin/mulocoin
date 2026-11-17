@@ -14,6 +14,7 @@ still missing. It is updated after every stage.
 - **PARTIAL** — implemented with a documented limitation.
 - **PLANNED** — designed but not built.
 - **NOT STARTED** — not yet begun.
+- **REMOVED** — was built, later removed at the user's request.
 
 ## Stage summary (dual-pathway initiative)
 
@@ -36,9 +37,10 @@ still missing. It is updated after every stage.
 | 14 | Projected earnings card | DONE | `src/lib/liquid-staking/earnings.ts` projects +SOL per day / week / month / year and the 30-day value from the live position, using the recommendation engine's net APY (static estimate, labelled as such). Rendered under the position card, plus a per-row `+X SOL/mo` in "Liquid positions". 8 new tests. |
 | 15 | Growth bar charts (native vs mSOL vs JitoSOL) | DONE | `src/lib/staking/growth.ts` + `src/components/staking/GrowthBars.tsx`: vertical day / week / month / year bars per pathway, green for growth and red for decline (sign-preserving). Native uses the selected validator's commission-adjusted yield; mSOL/JitoSOL use their net APY. Bar heights use a square-root scale so the one-day bar stays visible; printed values are exact. Also added inside the liquid projected-earnings card. |
 | 16 | Actual-position growth + withdrawal break-even | DONE | The growth card now charts the user's real holdings in SOL (native stake accounts, live mSOL/JitoSOL balances) instead of a per-1-SOL hypothetical. Deposit cost basis is stored per provider (`solminer:liquid:positions`), legacy single-slot records adopt only the sole funded provider, and partial exits shrink the basis. Each row shows invested → current, gain since deposit, the exit fee priced on that position, and the days of yield needed to cover it. Zero positions render an empty state. Cross-component `solminer:liquid-updated` event refreshes the card after deposit/exit. 5 new growth/sol-label tests, 8 record tests, 11 component tests. |
-| 17 | In-app chart-accuracy agent + data-integrity alerts | DONE | A live auditor re-reads every chart data source independently every 3 seconds and grades demo mode, feed provenance, freshness, empty feeds, 3s refresh cadence and chart-vs-feed balance/close agreement. `ChartAuditCard` shows LIVE / DEGRADED / CRITICAL, each check, source and last verify; alerts fire once on state entry (toast + optional browser notification + localStorage history). The candle chart's random-walk demo path is removed and its refresh moved from 15s to 3s; `/staking` positions refresh every 3s. 15 pure evaluator/transition tests. |
+| 17 | In-app chart-accuracy agent + data-integrity alerts | REMOVED | Superseded by stage 20 — the card, polling hook, telemetry bridge, evaluator, alerts, API route and tests were removed at the user's request. The 3s live chart refresh from stage 17 remains. |
 | 18 | Percentage growth on the bars | DONE | `GrowthBars` gained a `both` label mode (default): each rising bar shows its percentage growth as the primary, colour-coded label with the exact SOL profit underneath, so the percentage is visible as the chart goes up. `sol` / `pct` single-label modes remain for callers that need them. Both `/staking` call sites now use the default. |
-| 19 | Remove all simulation/demo data paths | DONE | Deleted `src/lib/demo.ts` and the `DEMO_MODE` switch; removed every demo branch from the data hooks, the market service, the trade panel and settings UI; narrowed the `source` unions so a `demo` provenance can no longer be represented; APIs now report `demoMode: false` (auditor contract preserved). Every figure is a real mainnet read. |
+| 19 | Remove all simulation/demo data paths | DONE | Deleted `src/lib/demo.ts` and the `DEMO_MODE` switch; removed every demo branch from the data hooks, the market service, the trade panel and settings UI; narrowed the `source` unions so a `demo` provenance can no longer be represented; APIs now report `demoMode: false`. Every figure is a real mainnet read. |
+| 20 | Remove chart-accuracy agent | DONE | Removed the Chart Accuracy Agent card from `/`, `/trade` and `/staking` at the user's request. Deleted `ChartAuditCard`, `useChartAudit`, the `src/lib/chart-audit/` bridge/evaluator/alerts, `/api/chart-audit` and its tests, plus all telemetry reporting in the candle and staking charts. Charts still refresh from live mainnet sources every 3 seconds. |
 
 ---
 
@@ -57,10 +59,22 @@ Status: DONE (components, hooks, APIs, tests, docs).
   `useCreatorVault`, `useHolders`, `useWhaleAlerts`, `useTrustPack`, `useTokenMetadata`,
   `useSupply`, `useRecentTrades`, `fetchMarketData`, `TradePanel` and `SettingsPageClient`.
   The `source` unions in `src/types` no longer admit `"demo"`, and the Settings page now shows a
-  static "Live · mainnet only" badge. `/api/config`, `/api/mulocoin/config` and `/api/chart-audit`
-  report `demoMode: false`; the auditor's demo check is preserved as a defensive guard.
+  static "Live · mainnet only" badge. `/api/config` and `/api/mulocoin/config` report `demoMode: false`.
 - `.env.example` and `README.md` no longer document `NEXT_PUBLIC_DEMO_MODE`.
 - Gates: `tsc` clean, ESLint 0 errors, full suite green, `npm run build` clean.
+
+---
+
+## Chart-accuracy agent removed — 2026-11-17
+
+Status: DONE (UI, hooks, API, tests, docs).
+
+- The Chart Accuracy Agent card no longer appears on `/`, `/trade` or `/staking`; it was removed at
+  the user's request along with its 3s polling hook, in-app integrity alerts and notification controls.
+- Deleted: `src/components/dashboard/ChartAuditCard.tsx`, `src/hooks/useChartAudit.ts`,
+  `src/lib/chart-audit/` (telemetry bridge, evaluator, alerts, 15 tests) and `app/api/chart-audit/`.
+- Removed the `reportCandleTelemetry()` / `reportStakingTelemetry()` calls from `CandleChartCard` and
+  `StakingPageClient`. The underlying 3-second live refresh of market, candles and positions is kept.
 
 ---
 
@@ -141,47 +155,6 @@ plus browser-local cost basis.
   live at `/staking` with 0 console errors. A funded browser pass still needs a wallet.
 - Gates at Stage 16: `tsc` clean, ESLint 0 errors (1 pre-existing warning in `StakingPageClient.tsx`), full suite
   377 passed / 12 skipped (45 files), `npm run build` clean. (Stage 17 counts below supersede these.)
-
----
-
-## In-app chart-accuracy agent — 2026-11-17
-
-Status: DONE (pure evaluator, API, hook, UI, tests). Non-custodial: the agent only reads data.
-
-- Purpose: prove that every chart is fed by a live mainnet read, never a simulation, and that the
-  read is fresh. It gives no price or yield advice.
-- Pure engine: `src/lib/chart-audit/audit.ts` grades eight checks — demo switch, market source,
-  market freshness, candle feed (source/data/freshness), candle chart vs fresh feed, staking chart
-  vs fresh feed, position feed provenance, and 3s refresh cadence. Verdict is `live` / `degraded` /
-  `critical`; any simulated source is critical, missing/stale/mismatched data is a warning.
-- Transitions: `src/lib/chart-audit/alerts.ts` diffs consecutive snapshots with `diffAlerts()` so
-  a stale/no-live-data/simulated/mismatch alert notifies **once on entry**, never on every 3s poll.
-  History persists in `mulocoin.chart-audit.alerts.v1`; browser notifications are opt-in.
-- Independent read: `GET /api/chart-audit?wallet=…&network=…&interval=…&stake=pubkey,…` reads
-  `/api/market`'s server source, `fetchCandles()` directly, and both liquid adapters for the
-  connected wallet. Native stake is re-read from the exact pubkeys the growth chart drew via
-  `getMultipleAccountsInfo` (~0.7s warm) instead of an 8–21s `getParsedProgramAccounts` scan.
-  `Cache-Control: no-store`, so each poll is a fresh second opinion.
-- Bridge: `src/lib/chart-audit/telemetry.ts` is a tiny client store the charts write to after each
-  refresh; the evaluator compares what the chart draws against the independent read (1% close
-  tolerance, 2%/1e-5 SOL balance tolerance). Different candle intervals are skipped, not flagged.
-- Hook: `src/hooks/useChartAudit.ts` polls every 3000ms. Options/notify live in refs so `run` is
-  referentially stable and the polling effect stays mounted — a re-subscribing effect used to abort
-  its own in-flight read on each 3s tick (`net::ERR_ABORTED`) and starve the auditor. Cleanup no
-  longer aborts a healthy request; state updates are guarded by `mountedRef` instead. An in-flight
-  guard prevents pile-ups under slow RPC, `visibilitychange` triggers an immediate recheck, hidden
-  tabs are skipped, and no setState runs synchronously inside an effect.
-- UI: `src/components/dashboard/ChartAuditCard.tsx` on `/`, `/trade` and `/staking`. Shows the
-  LIVE/DEGRADED/CRITICAL badge, market/candle source, last verified time, all checks, active alerts,
-  a "Recent" history strip, and Enable notifications / Clear controls.
-- Real charts: `CandleChartCard` has no simulated random-walk path and now refreshes
-  every 3s; `/staking` native + liquid positions also refresh every 3s. `/api/market` and
-  `/api/mulocoin/candles` CDN caches were reduced from 30s/15s to 3s (browser `max-age=0`).
-- Tests: `src/lib/chart-audit/audit.test.ts` (15: live verdict, demo mode, demo feeds, empty feeds,
-  stale market/candle, interval slack, candle/balance mismatch, interval skip, no-wallet skip,
-  no stale-telemetry warning without a wallet, refresh cadence, alert enter/exit idempotence).
-- Gates: `tsc` clean, ESLint 0 errors (9 pre-existing warnings), full suite
-  392 passed / 12 skipped (46 files), `npm run build` clean.
 
 ---
 
@@ -341,16 +314,12 @@ Delegation works, with one hard protocol constraint:
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `mulocoin-dashboard-nsh6vhu9y-herberts-projects-c74116c1.vercel.app`
+- Latest production deployment: `mulocoin-dashboard-mqoe8rzub-herberts-projects-c74116c1.vercel.app`
   (Ready, aliased to `mulocoin.online` / `www.mulocoin.online`, 2026-11-17). Verified live:
-  - `/api/chart-audit` returns `{ demoMode:false, market:pumpfun, candles:onchain, count:20 }`.
-  - `/staking` renders the Chart Accuracy Agent card. With no wallet connected it shows DEGRADED
-    (correct: the genuine MULO candle feed's last swap is ~46 days old) with `PUMPFUN` / `ONCHAIN`
-    sources, eight checks, one "Chart data went stale" alert fired once, and zero console errors.
-  - Confirmed no `net::ERR_ABORTED` audit requests — 3 polls completed `200` (0 aborted) — so the
-    stable-`run` hook fix removed the self-aborting poll starvation.
-  - The prior deployment `mulocoin-dashboard-8vnhloooc-...` served the "Projected SOL profit on the
-    positions you actually hold" card.
+  - `/`, `/trade` and `/staking` no longer render the Chart Accuracy Agent card.
+  - `/api/chart-audit` is removed (404). Its card, hook, evaluator, alerts and telemetry are gone;
+    the 3-second live refresh of market, candles and positions remains.
+  - The prior deployment `mulocoin-dashboard-nsh6vhu9y-...` was the last to include the auditor card.
 - `vercel.json` registers the daily monitoring cron `0 0 * * *` → `/api/ai/cron`.
 - Required production variables: `CRON_SECRET` (authenticates the cron route;
   stored as a Vercel Secret and also kept locally in `.env.local`), plus the

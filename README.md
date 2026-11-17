@@ -94,8 +94,7 @@ nonce TTL 5 min, single-use).
 
 On-chain values come only from verified sources (RPC, Jupiter, configured program IDs).
 Anything unavailable renders as **"Data unavailable"** / **"Awaiting on-chain data"** — no fabricated figures.
-There is no demo or simulation mode: every figure shown is a real Solana mainnet read, and an in-app
-chart-accuracy auditor checks feed provenance and freshness on every poll.
+There is no demo or simulation mode: every figure shown is a real Solana mainnet read.
 
 ## Scripts
 

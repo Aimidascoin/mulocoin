@@ -14,8 +14,6 @@ import {
 import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
 import { LiquidStakingPanel } from "@/components/liquid-staking/LiquidStakingPanel";
 import { GrowthRow } from "@/components/staking/GrowthRow";
-import { ChartAuditCard } from "@/components/dashboard/ChartAuditCard";
-import { getChartTelemetry, reportStakingTelemetry } from "@/lib/chart-audit/telemetry";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import {
@@ -211,12 +209,6 @@ export function StakingPageClient() {
         return { pubkey: a.pubkey.toBase58(), lamports, voter };
       });
       setPositions(parsed);
-      const nativeSol = parsed.reduce((sum, p) => sum + p.lamports / LAMPORTS_PER_SOL, 0);
-      reportStakingTelemetry({
-        balances: { ...(getChartTelemetry().staking?.balances ?? {}), native: nativeSol },
-        nativePubkeys: parsed.map((p) => p.pubkey),
-        updatedAt: Date.now(),
-      });
     } catch {
       // non-fatal
     } finally {
@@ -259,12 +251,9 @@ export function StakingPageClient() {
   }, [connection]);
 
   // Fetch liquid positions for BOTH providers for the summary/growth cards.
-  // Every successful read also reports telemetry so the accuracy agent can
-  // cross-check what the chart draws against a fresh independent read.
   const loadLiquidPositions = useCallback(async (silent = false) => {
     if (!connected || !publicKey) {
       setLiquidPositions([]);
-      reportStakingTelemetry({ balances: {}, updatedAt: Date.now() });
       return;
     }
     if (!silent) setLiquidPositionLoading(true);
@@ -292,9 +281,6 @@ export function StakingPageClient() {
         })
       );
       setLiquidPositions(rows);
-      const balances = { ...(getChartTelemetry().staking?.balances ?? {}) };
-      for (const row of rows) balances[row.id] = row.solEquivalent;
-      reportStakingTelemetry({ balances, updatedAt: Date.now() });
     } catch {
       setLiquidPositions([]);
     } finally {
@@ -761,9 +747,6 @@ export function StakingPageClient() {
           the account is closed. Estimates only; a negative yield renders red below the baseline.
         </div>
       </GlassCard>
-
-      {/* Live provenance audit for the growth charts above */}
-      <ChartAuditCard wallet={publicKey?.toBase58() ?? null} network="mainnet-beta" />
 
       {/* Combined staking positions summary (Stage 7) */}
       {connected && publicKey && (

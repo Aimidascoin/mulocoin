@@ -20,7 +20,6 @@ import { formatNumber } from "@/lib/formatting";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/Badge";
 import { usePrices } from "@/context/prices/PriceProvider";
-import { reportCandleTelemetry } from "@/lib/chart-audit/telemetry";
 
 const INTERVALS = [
   { id: "1m", sec: 60 },
@@ -133,14 +132,6 @@ export function CandleChartCard() {
         if (candles.length > 0) {
           assignData(candles);
           setStatus("ready");
-          const last = candles[candles.length - 1];
-          reportCandleTelemetry({
-            interval: iv,
-            intervalSec: INTERVALS.find((x) => x.id === iv)?.sec ?? 60,
-            lastClose: last.close,
-            lastTime: last.time,
-            updatedAt: Date.now(),
-          });
         } else {
           assignData([]);
           setStatus(
