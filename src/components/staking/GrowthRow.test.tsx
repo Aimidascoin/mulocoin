@@ -56,7 +56,7 @@ describe("GrowthRow", () => {
       />
     );
 
-    expect(html).toContain("Deposit basis looks stale");
+    expect(html).toContain("Saved deposit amount doesn");
     expect(html).toContain("-0.09 SOL since deposit");
   });
 

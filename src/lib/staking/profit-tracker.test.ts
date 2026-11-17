@@ -3,6 +3,7 @@ import {
   clearLiquidRecord,
   loadLiquidRecord,
   loadLiquidRecords,
+  migrateLegacyLiquidRecords,
   resolveLiquidRecord,
   saveLiquidRecord,
 } from "./profit-tracker";
@@ -29,92 +30,135 @@ Object.defineProperty(globalThis, "window", {
   writable: true,
 });
 
-const MAP_KEY = "solminer:liquid:positions";
 const LEGACY_KEY = "solminer:liquid:position";
+const OLD_PROVIDER_KEY = "solminer:liquid:positions";
+const WALLET_KEY = "solminer:liquid:wallet-positions:v1";
+const MIGRATED_KEY = "solminer:liquid:migrated-wallets:v1";
+
+const WALLET_A = "SolflareWallet111111111111111111111111111111";
+const WALLET_B = "JupiterWallet222222222222222222222222222222";
 
 beforeEach(() => {
-  storage.removeItem(MAP_KEY);
-  storage.removeItem(LEGACY_KEY);
+  for (const key of [LEGACY_KEY, OLD_PROVIDER_KEY, WALLET_KEY, MIGRATED_KEY]) {
+    storage.removeItem(key);
+  }
 });
 
-describe("liquid cost basis", () => {
-  it("keeps mSOL and JitoSOL in separate slots", () => {
-    saveLiquidRecord({ provider: "marinade", initialSol: 2, initialUsd: 300, date: 1 });
-    saveLiquidRecord({ provider: "jito", initialSol: 0.09, initialUsd: 15, date: 2 });
+describe("wallet-scoped liquid cost basis", () => {
+  it("keeps mSOL and JitoSOL in separate slots for the same wallet", () => {
+    saveLiquidRecord({ provider: "marinade", initialSol: 2, initialUsd: 300, date: 1 }, WALLET_A);
+    saveLiquidRecord({ provider: "jito", initialSol: 0.09, initialUsd: 15, date: 2 }, WALLET_A);
 
-    expect(loadLiquidRecord("marinade")).toMatchObject({ initialSol: 2, provider: "marinade" });
-    expect(loadLiquidRecord("jito")).toMatchObject({ initialSol: 0.09, provider: "jito" });
-    expect(Object.keys(loadLiquidRecords()).sort()).toEqual(["jito", "marinade"]);
+    expect(loadLiquidRecord(WALLET_A, "marinade")).toMatchObject({ initialSol: 2, provider: "marinade" });
+    expect(loadLiquidRecord(WALLET_A, "jito")).toMatchObject({ initialSol: 0.09, provider: "jito" });
+    expect(Object.keys(loadLiquidRecords(WALLET_A)).sort()).toEqual(["jito", "marinade"]);
   });
 
-  it("never shows one provider's deposit under the other", () => {
-    saveLiquidRecord({ provider: "marinade", initialSol: 2, initialUsd: null, date: 1 });
+  it("never shows wallet A's deposit under wallet B — the two-wallet case", () => {
+    // Solflare deposited 0.18 into Jito; Jupiter deposited 0.09 into Marinade.
+    saveLiquidRecord({ provider: "jito", initialSol: 0.18, initialUsd: null, date: 1 }, WALLET_A);
+    saveLiquidRecord({ provider: "marinade", initialSol: 0.09, initialUsd: null, date: 2 }, WALLET_B);
 
-    expect(loadLiquidRecord("jito")).toBeNull();
-    expect(loadLiquidRecord("marinade")?.initialSol).toBe(2);
+    expect(loadLiquidRecord(WALLET_A, "jito")?.initialSol).toBe(0.18);
+    expect(loadLiquidRecord(WALLET_B, "jito")).toBeNull();
+    expect(loadLiquidRecord(WALLET_B, "marinade")?.initialSol).toBe(0.09);
+    expect(loadLiquidRecord(WALLET_A, "marinade")).toBeNull();
+    expect(loadLiquidRecords(WALLET_B)).toEqual({
+      marinade: { initialSol: 0.09, initialUsd: null, date: 2, provider: "marinade" },
+    });
   });
 
-  it("adopts an unattributed legacy record only when one provider is funded", () => {
-    saveLiquidRecord({ initialSol: 0.09, initialUsd: null, date: 5 });
-    const legacy = loadLiquidRecord();
-    const records = loadLiquidRecords();
+  it("ignores writes with no wallet or no provider", () => {
+    saveLiquidRecord({ provider: "jito", initialSol: 1, initialUsd: null, date: 1 }, null);
+    saveLiquidRecord({ initialSol: 1, initialUsd: null, date: 1 }, WALLET_A);
 
-    expect(legacy).toMatchObject({ initialSol: 0.09 });
-    expect(legacy?.provider).toBeUndefined();
-    expect(
-      resolveLiquidRecord("jito", records, { marinade: 0, jito: 0.09 }, legacy)?.initialSol
-    ).toBe(0.09);
-    // The same record must not also appear under the empty provider...
-    expect(resolveLiquidRecord("marinade", records, { marinade: 0, jito: 0.09 }, legacy)).toBeNull();
-    // ...nor anywhere once both providers hold something.
-    expect(
-      resolveLiquidRecord("jito", records, { marinade: 1, jito: 0.09 }, legacy)
-    ).toBeNull();
+    expect(loadLiquidRecords(WALLET_A)).toEqual({});
   });
 
-  it("does not hand an attributed legacy record to a different provider", () => {
-    saveLiquidRecord({ provider: "marinade", initialSol: 1, initialUsd: null, date: 1 });
-    const legacy = { initialSol: 1, initialUsd: null, date: 1, provider: "marinade" as const };
+  it("clears only the exited provider of one wallet", () => {
+    saveLiquidRecord({ provider: "marinade", initialSol: 2, initialUsd: null, date: 1 }, WALLET_A);
+    saveLiquidRecord({ provider: "jito", initialSol: 0.09, initialUsd: null, date: 2 }, WALLET_A);
+    saveLiquidRecord({ provider: "jito", initialSol: 0.5, initialUsd: null, date: 3 }, WALLET_B);
 
-    expect(resolveLiquidRecord("jito", {}, { marinade: 0, jito: 1 }, legacy)).toBeNull();
-    expect(resolveLiquidRecord("marinade", {}, { marinade: 1, jito: 0 }, legacy)?.initialSol).toBe(1);
+    clearLiquidRecord(WALLET_A, "jito");
+
+    expect(loadLiquidRecord(WALLET_A, "jito")).toBeNull();
+    expect(loadLiquidRecord(WALLET_A, "marinade")?.initialSol).toBe(2);
+    // The other wallet is untouched.
+    expect(loadLiquidRecord(WALLET_B, "jito")?.initialSol).toBe(0.5);
   });
 
-  it("prefers the per-provider slot over a legacy record", () => {
-    saveLiquidRecord({ initialSol: 0.09, initialUsd: null, date: 1 });
-    saveLiquidRecord({ provider: "jito", initialSol: 0.5, initialUsd: null, date: 2 });
+  it("resolves only the record stored for this wallet + provider", () => {
+    saveLiquidRecord({ provider: "jito", initialSol: 0.18, initialUsd: null, date: 1 }, WALLET_A);
 
-    const legacy = loadLiquidRecord();
-    expect(resolveLiquidRecord("jito", loadLiquidRecords(), { marinade: 0, jito: 0.5 }, legacy)?.initialSol).toBe(0.5);
-  });
-
-  it("clears only the provider that was fully exited", () => {
-    saveLiquidRecord({ provider: "marinade", initialSol: 2, initialUsd: null, date: 1 });
-    saveLiquidRecord({ provider: "jito", initialSol: 0.09, initialUsd: null, date: 2 });
-
-    clearLiquidRecord("jito");
-
-    expect(loadLiquidRecord("jito")).toBeNull();
-    expect(loadLiquidRecord("marinade")?.initialSol).toBe(2);
-  });
-
-  it("drops a legacy record attributed to the provider being cleared", () => {
-    storage.setItem(
-      LEGACY_KEY,
-      JSON.stringify({ initialSol: 0.09, initialUsd: null, date: 1, provider: "jito" })
-    );
-
-    clearLiquidRecord("jito");
-
-    expect(loadLiquidRecord()).toBeNull();
+    expect(resolveLiquidRecord("jito", loadLiquidRecords(WALLET_A))?.initialSol).toBe(0.18);
+    expect(resolveLiquidRecord("marinade", loadLiquidRecords(WALLET_A))).toBeNull();
   });
 
   it("treats corrupt storage as empty instead of throwing", () => {
-    storage.setItem(MAP_KEY, "{not json");
-    storage.setItem(LEGACY_KEY, "[]");
+    storage.setItem(WALLET_KEY, "{not json");
+    storage.setItem(MIGRATED_KEY, "[]");
 
-    expect(loadLiquidRecords()).toEqual({});
-    expect(loadLiquidRecord()).toBeNull();
-    expect(loadLiquidRecord("jito")).toBeNull();
+    expect(loadLiquidRecords(WALLET_A)).toEqual({});
+    expect(loadLiquidRecord(WALLET_A, "jito")).toBeNull();
+  });
+});
+
+describe("migration of old browser records", () => {
+  it("adopts an old per-provider record only into the wallet that holds that provider", () => {
+    storage.setItem(
+      OLD_PROVIDER_KEY,
+      JSON.stringify({
+        marinade: { initialSol: 0.09, initialUsd: null, date: 1 },
+        jito: { initialSol: 0.18, initialUsd: null, date: 2 },
+      })
+    );
+
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0.09, jito: 0 });
+    migrateLegacyLiquidRecords(WALLET_B, { marinade: 0, jito: 0.18 });
+
+    expect(loadLiquidRecord(WALLET_A, "marinade")?.initialSol).toBe(0.09);
+    expect(loadLiquidRecord(WALLET_A, "jito")).toBeNull();
+    expect(loadLiquidRecord(WALLET_B, "jito")?.initialSol).toBe(0.18);
+    expect(loadLiquidRecord(WALLET_B, "marinade")).toBeNull();
+  });
+
+  it("adopts an unattributed legacy record only when it is the sole funded provider", () => {
+    storage.setItem(LEGACY_KEY, JSON.stringify({ initialSol: 0.18, initialUsd: null, date: 1 }));
+
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0.09 });
+
+    expect(loadLiquidRecord(WALLET_A, "jito")?.initialSol).toBe(0.18);
+    expect(loadLiquidRecord(WALLET_A, "marinade")).toBeNull();
+
+    // A different wallet with both providers funded must not guess.
+    storage.removeItem(MIGRATED_KEY);
+    migrateLegacyLiquidRecords(WALLET_B, { marinade: 1, jito: 0.09 });
+    expect(loadLiquidRecords(WALLET_B)).toEqual({});
+  });
+
+  it("waits for balances instead of marking the wallet migrated too early", () => {
+    storage.setItem(
+      OLD_PROVIDER_KEY,
+      JSON.stringify({ jito: { initialSol: 0.18, initialUsd: null, date: 1 } })
+    );
+
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0 });
+    expect(loadLiquidRecord(WALLET_A, "jito")).toBeNull();
+
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0.09 });
+    expect(loadLiquidRecord(WALLET_A, "jito")?.initialSol).toBe(0.18);
+  });
+
+  it("does not re-adopt an old record after the user clears it", () => {
+    storage.setItem(
+      OLD_PROVIDER_KEY,
+      JSON.stringify({ jito: { initialSol: 0.18, initialUsd: null, date: 1 } })
+    );
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0.09 });
+    clearLiquidRecord(WALLET_A, "jito");
+
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0.09 });
+    expect(loadLiquidRecord(WALLET_A, "jito")).toBeNull();
   });
 });

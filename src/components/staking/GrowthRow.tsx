@@ -77,8 +77,8 @@ export function GrowthRow({
                 </div>
                 {basisLooksStale && (
                   <div className="text-amber-300/90">
-                    ⚠ Deposit basis looks stale — it is far from the live balance. Check for a
-                    partial withdrawal; the gain above may be understated.
+                    ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may
+                    belong to another wallet or be an old record — check before trusting the gain.
                   </div>
                 )}
               </>

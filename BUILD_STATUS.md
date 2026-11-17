@@ -42,6 +42,7 @@ still missing. It is updated after every stage.
 | 19 | Remove all simulation/demo data paths | DONE | Deleted `src/lib/demo.ts` and the `DEMO_MODE` switch; removed every demo branch from the data hooks, the market service, the trade panel and settings UI; narrowed the `source` unions so a `demo` provenance can no longer be represented; APIs now report `demoMode: false`. Every figure is a real mainnet read. |
 | 20 | Remove chart-accuracy agent | DONE | Removed the Chart Accuracy Agent card from `/`, `/trade` and `/staking` at the user's request. Deleted `ChartAuditCard`, `useChartAudit`, the `src/lib/chart-audit/` bridge/evaluator/alerts, `/api/chart-audit` and its tests, plus all telemetry reporting in the candle and staking charts. Charts still refresh from live mainnet sources every 3 seconds. |
 | 21 | Real growth readings, no projections | DONE | Replaced every APY-based profit figure with measured readings. `src/lib/staking/growth-history.ts` stores one daily SOL-balance snapshot per wallet/pathway in the browser; `realGrowth()` unlocks a day/week/month/year bar only when real history exists, otherwise shows "need Nd". Removed `projectGrowth`, `breakEvenDays`, `projectEarnings`/`earningsUsd` and their tests. Exit-fee coverage now reports a real shortfall; a stale saved deposit basis is flagged. |
+| 22 | Wallet-scoped deposit basis | DONE | Liquid cost basis now stored per wallet + provider in `solminer:liquid:wallet-positions:v1`; old browser records migrate once into the wallet that actually holds each token. Two wallets (e.g. Solflare jtoSOL + Jupiter mSOL) in the same browser no longer cross-contaminate "since deposit". Reworded the amber warning to name old records / different wallets instead of assuming a withdrawal. |
 
 ---
 
@@ -66,8 +67,10 @@ Status: DONE (lib, components, tests, docs). Non-custodial and read-only.
   deleted together with their tests. `earnings.ts` now only exposes `netApyPctForProvider`, shown
   explicitly as the current rate and not a gain. The card header reads "Real gain on deposits";
   exit-fee coverage reports the real shortfall instead of "covered after N days".
-- A saved deposit basis that differs from the live balance by more than 25% is flagged in amber as
-  likely a partial withdrawal, not a market loss — so a negative real gain is not mistaken for yield.
+- Deposit records are scoped by **wallet AND provider** (stage 22) so two wallets in one browser
+  never share a basis. A saved amount >25% away from the live balance is flagged in amber as a
+  possible old record or a deposit made with a different wallet — the wording never assumes a
+  withdrawal.
 - The SOLMINER AI validator panel no longer renders its "Estimated rewards for $X staked" weekly /
   monthly / annual projection card. (The advisory `estimateRewards` lib and `/api/ai/rewards` remain
   as a documented API, but no projected profit figure is shown in the UI.)
@@ -352,9 +355,9 @@ Delegation works, with one hard protocol constraint:
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_RhuptFb3CnPViSutf8f4Z1iNd9bx`
-  (`mulocoin-dashboard-q4r5ey01i-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
-  `mulocoin.online` / `www.mulocoin.online`, 2026-11-17). Verified live:
+- Latest production deployment: `dpl_26TSacoVq7MupGuPnF82Rx92FSYt`
+  (`mulocoin-dashboard-p4peuozil-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
+  `mulocoin.online` / `www.mulocoin.online`, 2026-11-18). Verified live:
   - `/staking` renders "Real growth by horizon"; no "Projected earnings", "Estimated rewards" or
     "Profit growth by horizon" text remains on `/` or `/staking`.
   - `/`, `/trade` and `/staking` no longer render the Chart Accuracy Agent card.

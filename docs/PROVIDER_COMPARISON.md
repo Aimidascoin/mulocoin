@@ -234,6 +234,10 @@ projection lib and day-count guidance were removed — see "Real growth readings
   Until then the bar reads `need Nd` with no value — a deposit made today shows no week / month /
   year number until that real time has passed. Real values are `live balance − baseline snapshot`,
   with the baseline date in each tooltip; a real decline renders red.
+- Cost basis is stored per **wallet and provider** (`solminer:liquid:wallet-positions:v1`), so two
+  wallets in one browser — e.g. jtoSOL on Solflare and mSOL on Jupiter — keep separate "since
+  deposit" readings. Old browser records migrate once, only into the wallet that holds each token.
+  The amber warning names an old record or a different wallet rather than assuming a withdrawal.
 - All APY forecast code is gone (`projectGrowth`, `breakEvenDays`, `projectEarnings`, `earningsUsd`
   and their tests). The APY is displayed as the current rate only. Exit-fee coverage reports the
   real shortfall, and a saved deposit more than 25% away from the live balance is flagged in amber

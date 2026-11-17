@@ -2,9 +2,13 @@
 // SOLMINER is non-custodial: we never hold user funds, so profit history is
 // kept locally in the browser (localStorage) keyed by position. This is an
 // estimate aid, not an accounting record.
+//
+// Liquid records are scoped by WALLET and PROVIDER. Two wallets in the same
+// browser must never share a cost basis, or one wallet's deposit gets compared
+// against another wallet's balance and looks like a phantom loss.
 
 export interface NativePositionRecord {
-  pubkey: string; // stake account pubkey
+  pubkey: string; // stake account pubkey (already unique per wallet)
   initialSol: number;
   initialUsd: number | null;
   date: number; // epoch ms
@@ -16,23 +20,30 @@ export interface LiquidPositionRecord {
   initialSol: number;
   initialUsd: number | null;
   date: number;
-  /** Which liquid provider the record belongs to (older records omit it). */
+  /** Which liquid provider the record belongs to. */
   provider?: LiquidProviderId;
 }
 
 const NATIVE_KEY = "solminer:native:positions";
-/** Legacy single slot; older builds could only track one liquid position. */
-const LIQUID_KEY = "solminer:liquid:position";
-/** Per-provider cost basis, so mSOL and JitoSOL are tracked separately. */
-const LIQUID_MAP_KEY = "solminer:liquid:positions";
+/** Old single slot, before providers were tracked separately. */
+const LIQUID_LEGACY_KEY = "solminer:liquid:position";
+/** Old per-provider map, before wallet scoping. Kept read-only for migration. */
+const LIQUID_PROVIDER_KEY = "solminer:liquid:positions";
+/** Current store: wallet address -> provider -> record. */
+const LIQUID_WALLET_KEY = "solminer:liquid:wallet-positions:v1";
+/** Wallets whose old records have already been considered for migration. */
+const LIQUID_MIGRATED_KEY = "solminer:liquid:migrated-wallets:v1";
+
+type LiquidByProvider = Partial<Record<LiquidProviderId, LiquidPositionRecord>>;
+type LiquidByWallet = Record<string, LiquidByProvider>;
 
 export function loadNativeRecords(): NativePositionRecord[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(NATIVE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as NativePositionRecord[]) : [];
   } catch {
     return [];
   }
@@ -65,105 +76,167 @@ function isLiquidRecord(value: unknown): value is LiquidPositionRecord {
   return typeof rec.initialSol === "number" && Number.isFinite(rec.initialSol);
 }
 
-function readLegacyLiquidRecord(): LiquidPositionRecord | null {
+function readJson(key: string): unknown {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(LIQUID_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return isLiquidRecord(parsed) ? parsed : null;
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-function readLiquidMap(): Partial<Record<LiquidProviderId, LiquidPositionRecord>> {
-  if (typeof window === "undefined") return {};
+function readWalletMap(): LiquidByWallet {
+  const parsed = readJson(LIQUID_WALLET_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  return parsed as LiquidByWallet;
+}
+
+function writeWalletMap(map: LiquidByWallet): void {
+  if (typeof window === "undefined") return;
   try {
-    const raw = window.localStorage.getItem(LIQUID_MAP_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const out: Partial<Record<LiquidProviderId, LiquidPositionRecord>> = {};
-    for (const id of ["marinade", "jito"] as const) {
-      const rec = parsed?.[id];
-      if (isLiquidRecord(rec)) out[id] = { ...rec, provider: id };
-    }
-    return out;
+    window.localStorage.setItem(LIQUID_WALLET_KEY, JSON.stringify(map));
   } catch {
-    return {};
+    // ignore
   }
 }
 
-/** Every attributed record, keyed by provider. */
-export function loadLiquidRecords(): Partial<Record<LiquidProviderId, LiquidPositionRecord>> {
-  return readLiquidMap();
-}
-
-/**
- * Cost basis for one provider. Records written before provider attribution
- * existed are only returned when they carry the same provider; use
- * `resolveLiquidRecord` when a single funded provider should adopt a legacy
- * record.
- */
-export function loadLiquidRecord(provider?: LiquidProviderId): LiquidPositionRecord | null {
-  if (provider) return readLiquidMap()[provider] ?? null;
-  return readLegacyLiquidRecord();
-}
-
-/**
- * Picks the record for a provider, adopting an unattributed legacy record only
- * when this provider is the sole one holding a balance. Returns null when the
- * attribution would be a guess.
- */
-export function resolveLiquidRecord(
-  provider: LiquidProviderId,
-  records: Partial<Record<LiquidProviderId, LiquidPositionRecord>>,
-  balances: Partial<Record<LiquidProviderId, number>>,
-  legacy: LiquidPositionRecord | null = readLegacyLiquidRecord(),
-): LiquidPositionRecord | null {
-  const owned = records[provider];
-  if (owned) return owned;
-  if (!legacy) return null;
-  if (legacy.provider) return legacy.provider === provider ? legacy : null;
-  const funded = (["marinade", "jito"] as const).filter((id) => (balances[id] ?? 0) > 0);
-  return funded.length === 1 && funded[0] === provider ? legacy : null;
-}
-
-/** Upsert the record for its provider (falls back to the legacy slot). */
-export function saveLiquidRecord(rec: LiquidPositionRecord): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (!rec.provider) {
-      window.localStorage.setItem(LIQUID_KEY, JSON.stringify(rec));
-      return;
-    }
-    const map = readLiquidMap();
-    map[rec.provider] = rec;
-    window.localStorage.setItem(LIQUID_MAP_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
+function readOldProviderMap(): LiquidByProvider {
+  const parsed = readJson(LIQUID_PROVIDER_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  const out: LiquidByProvider = {};
+  for (const id of ["marinade", "jito"] as const) {
+    const rec = (parsed as Record<string, unknown>)[id];
+    if (isLiquidRecord(rec)) out[id] = { ...rec, provider: id };
   }
+  return out;
 }
 
-export function clearLiquidRecord(provider?: LiquidProviderId): void {
+function readLegacySingle(): LiquidPositionRecord | null {
+  const parsed = readJson(LIQUID_LEGACY_KEY);
+  return isLiquidRecord(parsed) ? parsed : null;
+}
+
+function readMigratedWallets(): string[] {
+  const parsed = readJson(LIQUID_MIGRATED_KEY);
+  return Array.isArray(parsed) ? parsed.filter((w): w is string => typeof w === "string") : [];
+}
+
+function markMigrated(walletPubkey: string): void {
   if (typeof window === "undefined") return;
   try {
-    if (!provider) {
-      window.localStorage.removeItem(LIQUID_KEY);
-      window.localStorage.removeItem(LIQUID_MAP_KEY);
-      return;
-    }
-    const map = readLiquidMap();
-    delete map[provider];
-    window.localStorage.setItem(LIQUID_MAP_KEY, JSON.stringify(map));
-    // A legacy record attributed to this provider is also stale.
-    const legacy = readLegacyLiquidRecord();
-    if (legacy && (legacy.provider === provider || legacy.provider === undefined)) {
-      window.localStorage.removeItem(LIQUID_KEY);
+    const list = readMigratedWallets();
+    if (!list.includes(walletPubkey)) {
+      window.localStorage.setItem(
+        LIQUID_MIGRATED_KEY,
+        JSON.stringify([...list, walletPubkey])
+      );
     }
   } catch {
     // ignore
   }
+}
+
+/** Deposit records for one wallet, keyed by provider. */
+export function loadLiquidRecords(walletPubkey?: string | null): LiquidByProvider {
+  if (!walletPubkey) return {};
+  const recs = readWalletMap()[walletPubkey];
+  return recs ? { ...recs } : {};
+}
+
+/** Cost basis for one wallet + provider. Never falls back to another wallet. */
+export function loadLiquidRecord(
+  walletPubkey: string | null,
+  provider?: LiquidProviderId
+): LiquidPositionRecord | null {
+  if (!provider) return null;
+  return loadLiquidRecords(walletPubkey)[provider] ?? null;
+}
+
+export function saveLiquidRecord(
+  rec: LiquidPositionRecord,
+  walletPubkey: string | null
+): void {
+  if (!walletPubkey || !rec.provider) return;
+  try {
+    const map = readWalletMap();
+    const recs = map[walletPubkey] ?? {};
+    recs[rec.provider] = rec;
+    map[walletPubkey] = recs;
+    writeWalletMap(map);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearLiquidRecord(
+  walletPubkey: string | null,
+  provider?: LiquidProviderId
+): void {
+  if (!walletPubkey) return;
+  try {
+    const map = readWalletMap();
+    if (!provider) {
+      delete map[walletPubkey];
+    } else {
+      const recs = map[walletPubkey] ?? {};
+      delete recs[provider];
+      if (Object.keys(recs).length === 0) delete map[walletPubkey];
+      else map[walletPubkey] = recs;
+    }
+    writeWalletMap(map);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Move pre-wallet-scoping records into the connected wallet's store, once.
+ * A record is only adopted when this wallet actually holds that provider's
+ * token, so a deposit made with one wallet can never be charged to another.
+ * An unattributed legacy record is adopted only when it is this wallet's sole
+ * funded provider — the old "guess" rule, now confined to one wallet.
+ */
+export function migrateLegacyLiquidRecords(
+  walletPubkey: string | null,
+  balances: Partial<Record<LiquidProviderId, number>>
+): void {
+  if (!walletPubkey || readMigratedWallets().includes(walletPubkey)) return;
+  const funded = (["marinade", "jito"] as const).filter((id) => (balances[id] ?? 0) > 0);
+  // Balances arrive asynchronously; do not mark the wallet migrated until we
+  // can actually tell which providers it holds.
+  if (funded.length === 0) return;
+
+  try {
+    const map = readWalletMap();
+    const recs = map[walletPubkey] ?? {};
+    const old = readOldProviderMap();
+
+    for (const id of ["marinade", "jito"] as const) {
+      if (!recs[id] && old[id] && (balances[id] ?? 0) > 0) {
+        recs[id] = { ...old[id], provider: id };
+      }
+    }
+
+    const legacy = readLegacySingle();
+    if (legacy && !legacy.provider && funded.length === 1 && !recs[funded[0]]) {
+      recs[funded[0]] = { ...legacy, provider: funded[0] };
+    }
+
+    map[walletPubkey] = recs;
+    writeWalletMap(map);
+    markMigrated(walletPubkey);
+  } catch {
+    // ignore
+  }
+}
+
+/** The cost basis stored for this wallet + provider (no cross-wallet guessing). */
+export function resolveLiquidRecord(
+  provider: LiquidProviderId,
+  records: LiquidByProvider
+): LiquidPositionRecord | null {
+  return records[provider] ?? null;
 }
 
 export function profitPct(initial: number, current: number): number | null {

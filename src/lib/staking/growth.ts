@@ -85,9 +85,9 @@ export function exitCostSol(positionSol: number, feePct: number): number {
 
 /**
  * A saved deposit that differs from the live position by more than a quarter
- * cannot be explained by staking yield over a short window. Flag it so a real
- * loss reading is not mistaken for a market move — usually a partial exit left
- * the stored cost basis behind.
+ * cannot be explained by staking yield over a short window. Flag it so a wrong
+ * basis (an old record, or a deposit made with a different wallet) is not
+ * mistaken for a real loss.
  */
 export function basisLooksStale(investedSol: number, currentSol: number): boolean {
   if (!Number.isFinite(investedSol) || investedSol <= 0) return false;

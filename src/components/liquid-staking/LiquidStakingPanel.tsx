@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { WalletModal } from "@/components/wallet/WalletModal";
-import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, resolveLiquidRecord, profitPct, daysSince } from "@/lib/staking/profit-tracker";
+import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, profitPct, daysSince } from "@/lib/staking/profit-tracker";
 import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
 import { compareLiquidProviders } from "@/lib/liquid-staking/recommendation";
 import { basisLooksStale, costCoverage, exitCostSol } from "@/lib/staking/growth";
@@ -169,18 +169,24 @@ export function LiquidStakingPanel() {
     }
   }, [network, providerId]);
 
-  // Resolve the cost basis for the selected provider. A legacy single-slot
-  // record is adopted only when no other provider holds a balance.
+  // Cost basis is stored per wallet + provider. Migrate any old browser record
+  // into this wallet once its balances are known, then read only this wallet's.
+  const walletKey = publicKey?.toBase58() ?? null;
   useEffect(() => {
+    if (!walletKey) {
+      const t = setTimeout(() => setLiquidRecord(null), 0);
+      return () => clearTimeout(t);
+    }
     const t = setTimeout(() => {
       const balances = {
         marinade: allPositions.find((p) => p.id === "marinade")?.position?.solEquivalent ?? 0,
         jito: allPositions.find((p) => p.id === "jito")?.position?.solEquivalent ?? 0,
       };
-      setLiquidRecord(resolveLiquidRecord(providerId, loadLiquidRecords(), balances));
+      migrateLegacyLiquidRecords(walletKey, balances);
+      setLiquidRecord(resolveLiquidRecord(providerId, loadLiquidRecords(walletKey)));
     }, 0);
     return () => clearTimeout(t);
-  }, [providerId, allPositions]);
+  }, [walletKey, providerId, allPositions]);
 
   useEffect(() => {
     const t = setTimeout(() => void loadProvider(), 0);
@@ -356,21 +362,21 @@ export function LiquidStakingPanel() {
 
       // Keep the cost basis honest after a partial exit: the remaining tokens
       // carry the same share of the original deposit. A full exit clears it.
-      const record = liquidRecord ?? loadLiquidRecord(providerId);
+      const record = liquidRecord ?? loadLiquidRecord(walletKey, providerId);
       const balanceBefore = position?.tokenBalance ?? 0;
-      if (record && balanceBefore > 0) {
+      if (record && walletKey && balanceBefore > 0) {
         const remainingFraction = Math.max(0, (balanceBefore - amt) / balanceBefore);
         if (remainingFraction <= 1e-6) {
-          clearLiquidRecord(providerId);
+          clearLiquidRecord(walletKey, providerId);
         } else {
           saveLiquidRecord({
             ...record,
             provider: providerId,
             initialSol: record.initialSol * remainingFraction,
             initialUsd: record.initialUsd === null ? null : record.initialUsd * remainingFraction,
-          });
+          }, walletKey);
         }
-        setLiquidRecord(loadLiquidRecord(providerId));
+        setLiquidRecord(loadLiquidRecord(walletKey, providerId));
       }
 
       notify({ variant: "success", title: "Exited", message: `Exit submitted. Tx: ${sig.slice(0, 8)}…` });
@@ -384,7 +390,7 @@ export function LiquidStakingPanel() {
     } finally {
       setExitLoading(false);
     }
-  }, [connected, publicKey, exitAmount, exitMethod, network, providerId, connection, sendTransaction, notify, loadPosition, loadAllPositions, provider, position, liquidRecord]);
+  }, [connected, publicKey, walletKey, exitAmount, exitMethod, network, providerId, connection, sendTransaction, notify, loadPosition, loadAllPositions, provider, position, liquidRecord]);
 
   const handleDeposit = useCallback(async () => {
     if (!connected || !publicKey) {
@@ -438,14 +444,14 @@ export function LiquidStakingPanel() {
         title: "Deposited",
         message: `Received ~${formatNumber(verifyJson.data.tokenBalance, 6)} ${provider?.tokenSymbol ?? "mSOL"}. Tx: ${sig.slice(0, 8)}…`,
       });
-      const prev = liquidRecord ?? loadLiquidRecord(providerId);
+      const prev = liquidRecord ?? loadLiquidRecord(walletKey, providerId);
       saveLiquidRecord({
         provider: providerId,
         initialSol: (prev?.initialSol ?? 0) + amountSolNum,
         initialUsd: (prev?.initialUsd ?? 0) + (solPrice > 0 ? amountSolNum * solPrice : 0) || null,
         date: prev?.date ?? Date.now(),
-      });
-      setLiquidRecord(loadLiquidRecord(providerId));
+      }, walletKey);
+      setLiquidRecord(loadLiquidRecord(walletKey, providerId));
       setStatus(`Success. Signature: ${sig}`);
       await Promise.all([loadPosition(), loadAllPositions()]);
       announceLiquidUpdate();
@@ -456,7 +462,7 @@ export function LiquidStakingPanel() {
     } finally {
       setTxLoading(false);
     }
-  }, [connected, publicKey, amountSolNum, network, providerId, connection, sendTransaction, notify, provider, loadPosition, loadAllPositions, solPrice, liquidRecord]);
+  }, [connected, publicKey, walletKey, amountSolNum, network, providerId, connection, sendTransaction, notify, provider, loadPosition, loadAllPositions, solPrice, liquidRecord]);
 
   const solPriceUsd = solPrice > 0 ? solPrice : 0;
   const tokenSymbol = provider?.tokenSymbol ?? providerMeta(providerId).tokenSymbol;
@@ -783,8 +789,8 @@ export function LiquidStakingPanel() {
           </div>
           {staleBasis && (
             <div className="text-amber-300/90 text-[0.6rem]">
-              ⚠ Saved deposit basis is far from the live balance — likely a partial withdrawal.
-              Check the profit tracker below.
+              ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
+              to another wallet or be an old record — check the profit tracker below.
             </div>
           )}
           {exitFeeSol > 0 && (
@@ -866,8 +872,8 @@ export function LiquidStakingPanel() {
           <div className="flex justify-between"><span className="muted-text">Days staked</span><span className="text-foreground">{daysSince(liquidRecord.date).toFixed(1)}</span></div>
           {staleBasis && (
             <div className="text-amber-300/90 text-[0.6rem]">
-              ⚠ Saved deposit basis is far from the live balance — likely a partial withdrawal. This gain reading may
-              be understated.
+              ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
+              to another wallet or be an old record; this gain reading may be wrong.
             </div>
           )}
           <div className="text-[0.6rem] muted-text italic">Measured from the local record + live exchange rate. Not an accounting statement.</div>

@@ -20,8 +20,8 @@ import {
   saveNativeRecord,
   removeNativeRecord,
   loadNativeRecords,
-  loadLiquidRecord,
   loadLiquidRecords,
+  migrateLegacyLiquidRecords,
   resolveLiquidRecord,
   profitPct,
   daysSince,
@@ -129,12 +129,24 @@ export function StakingPageClient() {
     return () => clearTimeout(t);
   }, [positions]);
 
-  // Liquid cost basis is stored per provider in this browser. Reload it when
-  // the balances change or the panel reports a deposit/exit.
+  // Liquid cost basis is stored per wallet + provider. Migrate old browser
+  // records into this wallet once balances load, then read only this wallet's.
+  const walletKey = publicKey?.toBase58() ?? null;
   useEffect(() => {
-    const t = setTimeout(() => setLiquidRecords(loadLiquidRecords()), 0);
+    if (!walletKey) {
+      const t = setTimeout(() => setLiquidRecords({}), 0);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => {
+      const balances = {
+        marinade: liquidPositions.find((p) => p.id === "marinade")?.solEquivalent ?? 0,
+        jito: liquidPositions.find((p) => p.id === "jito")?.solEquivalent ?? 0,
+      };
+      migrateLegacyLiquidRecords(walletKey, balances);
+      setLiquidRecords(loadLiquidRecords(walletKey));
+    }, 0);
     return () => clearTimeout(t);
-  }, [liquidPositions, liquidRefreshKey]);
+  }, [walletKey, liquidPositions, liquidRefreshKey]);
 
   // The deposit/exit happens inside the liquid panel; without this the growth
   // card above it would keep charting the pre-deposit balance.
@@ -468,13 +480,7 @@ export function StakingPageClient() {
     };
   }, [positions, nativeRecords]);
 
-  const [legacyLiquidRecord, setLegacyLiquidRecord] = useState<LiquidPositionRecord | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => setLegacyLiquidRecord(loadLiquidRecord()), 0);
-    return () => clearTimeout(t);
-  }, [liquidRecords, liquidRefreshKey]);
-
-  const snapshotWalletKey = publicKey?.toBase58() ?? null;
+  const snapshotWalletKey = walletKey;
 
   // Record one REAL balance snapshot per calendar day per wallet/pathway. These
   // snapshots are the only source for the growth bars — no APY forecast is drawn.
@@ -517,7 +523,7 @@ export function StakingPageClient() {
     const liquidRow = (id: LiquidProviderId, label: string, note: string) => {
       const balanceSol = balances[id];
       const apyPct = netApyPctForProvider(id);
-      const record = resolveLiquidRecord(id, liquidRecords, balances, legacyLiquidRecord);
+      const record = resolveLiquidRecord(id, liquidRecords);
       const exitFeePct = fees.get(id)?.delayedWithdrawalFeePct ?? 0;
       const exitFeeSol = exitCostSol(balanceSol, exitFeePct);
       const investedSol = record?.initialSol ?? null;
@@ -566,7 +572,6 @@ export function StakingPageClient() {
     marinadeSol,
     jitoSol,
     liquidRecords,
-    legacyLiquidRecord,
   ]);
 
   // Portfolio totals use only measured values: live balances and the real gain
