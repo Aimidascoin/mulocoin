@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { GlassCard } from "@/components/ui/GlassCard";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Privacy Policy",
   description:
     "Privacy policy for the MuloCoin Dashboard — what data is collected and how it is handled.",
-};
+  path: "/privacy",
+
+});
 
 export default function PrivacyPage() {
   return (

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { TrustPack } from "@/types";
-import { DEMO_MODE } from "@/lib/constants";
 
 export interface TrustPackResult {
   status: "loading" | "ready" | "error" | "unavailable";
@@ -16,10 +15,6 @@ export function useTrustPack(refreshMs = 60_000) {
   const [state, setState] = useState<TrustPackResult>(INITIAL);
 
   const load = useCallback(async () => {
-    if (DEMO_MODE) {
-      setState({ status: "unavailable", data: null });
-      return;
-    }
     try {
       const res = await fetch("/api/mulocoin/trust", { cache: "no-store" });
       const json = (await res.json().catch(() => null)) as {

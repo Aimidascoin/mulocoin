@@ -11,7 +11,7 @@ Community-driven digital asset dashboard for **MuloCoin ($MULO)** on Solana Main
 - Price alerts, real-time wallet balances, and portfolio view
 - Analytics, community hub, creator dashboard (access-restricted), settings, and legal pages
 - Creator Admin (`/admin`) with nonce + ed25519 signature verification (SIWS-style) of the creator wallet
-- Demo mode (`NEXT_PUBLIC_DEMO_MODE=true`) labels all sample data as **SIMULATED**
+- Real data only — no simulations, demo data, or sample figures anywhere; every figure comes from Solana mainnet
 
 ## Getting Started
 
@@ -35,7 +35,6 @@ Copy `.env.example` to `.env.local`.
 | `PUMPAPI_PARTNER_FEE_FIXED` | Optional fixed SOL fee per prepared trade | Server-only |
 | `PUMPAPI_PRIORITY_FEE` | Priority fee (SOL) added to prepared transactions | Server-only |
 | `NEXT_PUBLIC_SOLANA_RPC_URL` | Optional custom RPC endpoint | Public |
-| `NEXT_PUBLIC_DEMO_MODE` | `true` shows clearly-labeled demo data | Public |
 | `NEXT_PUBLIC_CREATOR_WALLET_ADDRESS` | Creator-authorized wallet for Creator + Admin pages | Public |
 | `NEXT_PUBLIC_TWITTER_URL`, `NEXT_PUBLIC_TELEGRAM_URL` | Community links | Public |
 | `NEXT_PUBLIC_INFRASTRUCTURE_ATTRIBUTION` | Footer attribution string (default `Trading infrastructure provided by MuloCoin.`) | Public |
@@ -95,7 +94,8 @@ nonce TTL 5 min, single-use).
 
 On-chain values come only from verified sources (RPC, Jupiter, configured program IDs).
 Anything unavailable renders as **"Data unavailable"** / **"Awaiting on-chain data"** — no fabricated figures.
-In demo mode, sample data is always marked with a **SIMULATED** badge.
+There is no demo or simulation mode: every figure shown is a real Solana mainnet read, and an in-app
+chart-accuracy auditor checks feed provenance and freshness on every poll.
 
 ## Scripts
 
@@ -115,6 +115,27 @@ trading-integration gating, address validation, and formatting.
 and decimal→percent slippage conversion for the gateway.
 `src/lib/security/admin-auth.test.ts` covers nonce issuance, encoding, mismatch, nonce replay, and
 signature failures.
+
+## SOLMINER AI Validator Intelligence
+
+A server-side intelligence layer analyses live Solana mainnet validators, scores them with an
+independent versioned methodology (`SOLMINER-SCORE-1.0`), recommends a validator per user profile,
+and re-verifies vote-account eligibility on mainnet immediately before a stake is built.
+
+- User panel: `/staking` (`ValidatorIntelligencePanel`)
+- Admin panel: `/admin` (`IntelligenceAdminSection`, creator-wallet signature)
+- API: `/api/ai/*` — see `API_DOCUMENTATION.md`
+- Design: `ARCHITECTURE.md`, `SCORING_METHODOLOGY.md`, `DATA_SOURCES.md`, `SECURITY.md`
+- Status and known limitations: `BUILD_STATUS.md`
+
+The AI never signs, holds keys, or moves existing stakes; the wallet remains the only signer.
+It does not consume third-party scores.
+
+Native delegation note: Solana's protocol minimum delegation is **1 SOL** (SIMD-0490,
+`StakeError::InsufficientDelegation` below it). The staking console reads the live minimum from
+`getStakeMinimumDelegation()`, validates it before building a transaction, and additionally
+requires the stake-account rent reserve (~0.00167 SOL) plus fees. Delegation is verified by
+mainnet simulation; the real signature is always the user's.
 
 ## Project Structure
 

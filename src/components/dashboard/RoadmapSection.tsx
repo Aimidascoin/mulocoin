@@ -56,11 +56,6 @@ const ROADMAP: { status: Status; title: string; text: string }[] = [
   },
   {
     status: "completed",
-    title: "WhatsApp support",
-    text: "Direct access to the MuloCoin team via WhatsApp with one-tap quick questions — buy, verify, receipt help, launch alerts, impersonation reports.",
-  },
-  {
-    status: "completed",
     title: "Open Graph cards",
     text: "Dynamic OG/Twitter cards for every page, plus the trust receipt card — shared links render the brand, not a blank box.",
   },

@@ -26,7 +26,7 @@ export interface MarketData {
   status: DataStatus;
   priceUsd: number | null;
   priceSol: number | null;
-  source: "jupiter" | "pumpfun" | "demo" | "none";
+  source: "jupiter" | "pumpfun" | "none";
   updatedAt: number | null;
   marketCapUsd: number | null;
   circulatingSupply: number | null;
@@ -41,7 +41,7 @@ export interface BondingCurveState {
   currentSol: number | null;
   targetSol: number;
   progressPct: number | null;
-  source: "pumpfun" | "demo" | "none";
+  source: "pumpfun" | "none";
   error?: string;
 }
 
@@ -78,7 +78,7 @@ export interface CreatorVault {
   balanceSol: number | null;
   feeShare: number;
   authorized: boolean;
-  source?: "pumpfun" | "demo" | "none";
+  source?: "pumpfun" | "none";
   error?: string;
 }
 
@@ -87,7 +87,7 @@ export interface BuybackVault {
   balanceSol: number | null;
   thresholdSol: number;
   vaultStatus: "accumulating" | "threshold_reached" | "unavailable";
-  source?: "pumpfun" | "demo" | "none";
+  source?: "pumpfun" | "none";
   error?: string;
 }
 

@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Holder } from "@/types";
-import { DEMO_MODE } from "@/lib/constants";
-import { demoHolders } from "@/lib/demo";
 
 export interface HoldersResult {
   status: "loading" | "ready" | "error" | "unavailable";
@@ -26,10 +24,6 @@ export function useHolders(refreshMs = 60_000) {
   const [data, setData] = useState<HoldersResult>(INITIAL);
 
   const load = useCallback(async () => {
-    if (DEMO_MODE) {
-      setData(demoHolders());
-      return;
-    }
     try {
       const res = await fetch("/api/mulocoin/holders", { cache: "no-store" });
       const json = (await res.json().catch(() => null)) as {

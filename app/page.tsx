@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buildPageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Hero } from "@/components/dashboard/Hero";
 import { ClientVerifiedStatusStrip } from "@/components/site/ClientVerifiedStatusStrip";
 import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
@@ -18,28 +20,47 @@ import { BuybackVaultCard } from "@/components/dashboard/BuybackVaultCard";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { WhaleAlertsWidget } from "@/components/dashboard/WhaleAlertsWidget";
 import { PriceAlertCard } from "@/components/dashboard/PriceAlertCard";
+import { ChartAuditCard } from "@/components/dashboard/ChartAuditCard";
 import { CommunityWidget } from "@/components/dashboard/CommunityWidget";
 import { HoldersWidget } from "@/components/dashboard/HoldersWidget";
 import { MuvaLaunchCard } from "@/components/muva/MuvaLaunchCard";
 import { RoadmapSection } from "@/components/dashboard/RoadmapSection";
-import { PromoVideoSection } from "@/components/dashboard/PromoVideoSection";
 
-export const metadata: Metadata = {
-  title: "Gold in the Digital Age",
+export const metadata: Metadata = buildPageMetadata({
+  title: "MuloCoin (MULO) | Solana Digital Token – Official Website",
   description:
-    "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
-};
+    "MuloCoin ($MULO) is a community-driven digital token built on Solana. Explore live blockchain data, tokenomics, trading information, community updates and the official MULO token verification page.",
+  path: "/",
+  keywords: [
+    "MuloCoin",
+    "MULO token",
+    "MuloCoin Solana",
+    "MULO official website",
+    "MuloCoin tokenomics",
+    "MULO dashboard",
+    "MULO contract address",
+    "Solana digital token",
+  ],
+});
 
 export default function HomePage() {
   return (
     <div className="space-y-3">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "MuloCoin (MULO) | Solana Digital Token – Official Website",
+          url: "https://www.mulocoin.online/",
+          isPartOf: { "@type": "WebSite", name: "MuloCoin", url: "https://www.mulocoin.online/" },
+        }}
+        id="homepage-webpage-jsonld"
+      />
       <Hero />
       <ClientVerifiedStatusStrip />
       <WalletBalanceCard />
       <VerifyStrip />
       <WhyMuloSection />
-
-      <PromoVideoSection />
 
       <PumpfunStats />
 
@@ -69,6 +90,7 @@ export default function HomePage() {
         </div>
         <div className="lg:col-span-1 space-y-3">
           <PriceAlertCard />
+          <ChartAuditCard />
           <CommunityWidget />
         </div>
       </div>

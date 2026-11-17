@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import Link from "next/link";
 import { MULOCOIN, MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
 import { SOCIAL_LINKS } from "@/lib/constants";
@@ -10,11 +12,18 @@ import { formatNumber, formatCompact } from "@/lib/formatting";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Verify Official MuloCoin — The Only Real Contract & Channels",
+export const metadata: Metadata = buildPageMetadata({
+  title: "MuloCoin Official Verification | Verify the MULO Token",
   description:
-    "The singular official MuloCoin ($MULO) contract address and the only channels the team uses. Everything else claiming to be MuloCoin is an impersonator — verify before you trade.",
-};
+    "Official MuloCoin ($MULO) verification: contract address, channels and on-chain links. Verify the real MULO token on Solana before trading.",
+  path: "/verify",
+  keywords: [
+    "MuloCoin official verification",
+    "verify MULO token",
+    "MULO contract address",
+    "MuloCoin Solana",
+  ],
+});
 
 const VERIFY_LINKS = [
   {
@@ -38,7 +47,6 @@ const OFFICIAL_CHANNELS = [
   { label: "Website", value: "www.mulocoin.online", href: "/" },
   { label: "Twitter / X", value: "@MuloCoin", href: SOCIAL_LINKS.twitter },
   { label: "Telegram", value: "@MuloCoin", href: SOCIAL_LINKS.telegram },
-  { label: "WhatsApp", value: SOCIAL_LINKS.whatsapp, href: SOCIAL_LINKS.whatsapp },
   { label: "Discord", value: SOCIAL_LINKS.discord, href: SOCIAL_LINKS.discord },
 ];
 
@@ -145,6 +153,16 @@ export default async function VerifyPage() {
 
   return (
     <div className="space-y-12 md:space-y-16">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "MuloCoin Official Verification | Verify the MULO Token",
+          url: "https://www.mulocoin.online/verify",
+          isPartOf: { "@type": "WebSite", name: "MuloCoin", url: "https://www.mulocoin.online/" },
+        }}
+        id="verify-webpage-jsonld"
+      />
       {/* Hero */}
       <section className="text-center max-w-3xl mx-auto">
         <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
@@ -311,8 +329,8 @@ export default async function VerifyPage() {
         </p>
         <p className="text-sm muted-text leading-relaxed max-w-2xl mx-auto">
           Report impersonators and we&apos;ll mark them on our channels so the
-          community knows. The safest report route is our official WhatsApp or
-          Telegram.
+          community knows. The safest report route is our official Telegram or
+          Discord.
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <Link href="/contact" className="btn btn-gold px-7 py-3 text-xs font-black tracking-[0.25em]">

@@ -28,7 +28,7 @@ import {
 } from "@/lib/trading/execute";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { buildTradePreview } from "@/lib/trading";
-import { DEMO_MODE, MULO_MINT } from "@/lib/constants";
+import { MULO_MINT } from "@/lib/constants";
 
 type Side = "buy" | "sell";
 
@@ -175,15 +175,6 @@ export function TradePanel() {
 
   async function confirmTrade() {
     setPreviewOpen(false);
-    if (DEMO_MODE) {
-      notify({
-        title: "Live trading disabled in demo mode",
-        message:
-          "MuloCoin runs on mainnet. Live trades are disabled while the dashboard is in demo mode.",
-        variant: "warning",
-      });
-      return;
-    }
     if (!publicKey) {
       notify({
         title: "Trade failed",

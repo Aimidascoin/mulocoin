@@ -16,12 +16,11 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { DEMO_MODE } from "@/lib/constants";
-import { demoCandles } from "@/lib/demo";
 import { formatNumber } from "@/lib/formatting";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Badge } from "@/components/ui/Badge";
 import { usePrices } from "@/context/prices/PriceProvider";
+import { reportCandleTelemetry } from "@/lib/chart-audit/telemetry";
 
 const INTERVALS = [
   { id: "1m", sec: 60 },
@@ -93,15 +92,14 @@ export function CandleChartCard() {
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const dataRef = useRef<CandleTick[]>([]);
   const lastCloseRef = useRef<number | null>(null);
+  const fetchInFlightRef = useRef(false);
 
   const [intervalId, setIntervalId] = useState<IntervalId>("1m");
   const [status, setStatus] = useState<
     "loading" | "ready" | "unavailable" | "error"
-  >(DEMO_MODE ? "ready" : "loading");
-  const [loading, setLoading] = useState(!DEMO_MODE);
-  const [candleData, setCandleData] = useState<CandleTick[]>(() =>
-    DEMO_MODE ? (demoCandles(140, 60) as unknown as CandleTick[]) : []
-  );
+  >("loading");
+  const [loading, setLoading] = useState(true);
+  const [candleData, setCandleData] = useState<CandleTick[]>([]);
   const [hoverCandle, setHoverCandle] = useState<CandleTick | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [flash, setFlash] = useState<{
@@ -120,7 +118,9 @@ export function CandleChartCard() {
 
   const loadCandles = useCallback(
     async (iv: IntervalId) => {
-      if (DEMO_MODE) return;
+      // A slow RPC read must not be restarted by the next 3s tick.
+      if (fetchInFlightRef.current) return;
+      fetchInFlightRef.current = true;
       try {
         const res = await fetch(`/api/mulocoin/candles?interval=${iv}`, {
           cache: "no-store",
@@ -133,6 +133,14 @@ export function CandleChartCard() {
         if (candles.length > 0) {
           assignData(candles);
           setStatus("ready");
+          const last = candles[candles.length - 1];
+          reportCandleTelemetry({
+            interval: iv,
+            intervalSec: INTERVALS.find((x) => x.id === iv)?.sec ?? 60,
+            lastClose: last.close,
+            lastTime: last.time,
+            updatedAt: Date.now(),
+          });
         } else {
           assignData([]);
           setStatus(
@@ -145,6 +153,7 @@ export function CandleChartCard() {
         assignData([]);
         setStatus("error");
       } finally {
+        fetchInFlightRef.current = false;
         setLoading(false);
       }
     },
@@ -158,43 +167,12 @@ export function CandleChartCard() {
     return () => window.clearTimeout(t);
   }, [intervalId, loadCandles]);
 
+  // Live charts refresh every 3 seconds. There is no demo/simulation path —
+  // when the feed is empty the card shows an explicit empty state instead.
   useEffect(() => {
-    if (DEMO_MODE) return;
-    const t = setInterval(() => loadCandles(intervalId), 15000);
+    const t = setInterval(() => loadCandles(intervalId), 3000);
     return () => clearInterval(t);
   }, [intervalId, loadCandles]);
-
-  useEffect(() => {
-    if (!DEMO_MODE) return;
-    const t = setInterval(
-      () =>
-        setCandleData((prev) => {
-          if (prev.length === 0) return prev;
-          const last = prev[prev.length - 1];
-          const drift = (Math.random() - 0.5) * last.close * 0.006;
-          const open = last.close;
-          const close = Math.max(1e-9, open + drift);
-          const wiggle = 1 + Math.random() * 0.004;
-          const high = Math.max(last.high, open, close) * wiggle;
-          const low = Math.min(last.low, open, close) * (2 - wiggle);
-          const candle: CandleTick = {
-            ...last,
-            open,
-            close,
-            high,
-            low,
-            volume: last.volume + Math.random() * 0.0004,
-          };
-          return [...prev.slice(0, -1), candle];
-        }),
-      2600
-    );
-    const t2 = setInterval(() => setUpdatedAt(new Date()), 2600);
-    return () => {
-      clearInterval(t);
-      clearInterval(t2);
-    };
-  }, []);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -374,7 +352,7 @@ export function CandleChartCard() {
     pl.applyOptions({
       price: last,
       lineVisible: true,
-      title: !DEMO_MODE ? fmtNum(last) : undefined,
+      title: fmtNum(last),
     });
   }, [candleData]);
 
@@ -452,14 +430,23 @@ export function CandleChartCard() {
         ? "price-flash-down"
         : "price-flash-neutral";
 
+  const lastCandle = candleData[candleData.length - 1];
+  const candleStale =
+    Boolean(lastCandle) &&
+    updatedAt !== null &&
+    updatedAt.getTime() - lastCandle.time >
+      (INTERVALS.find((iv) => iv.id === intervalId)?.sec ?? 60) * 1000 * 2 + 60_000;
+
   const liveBadge =
-    status === "ready"
-      ? "Live"
-      : status === "loading"
+    status !== "ready"
+      ? status === "loading"
         ? "Loading"
         : status === "error"
           ? "Data unavailable"
-          : "Awaiting market data";
+          : "Awaiting market data"
+      : candleStale
+        ? "Stale"
+        : "Live";
 
   return (
     <GlassCard className="relative overflow-hidden">
@@ -475,11 +462,11 @@ export function CandleChartCard() {
               </span>
               <span className="text-xs muted-text">/ SOL</span>
               <Badge
-                variant={DEMO_MODE ? "amber" : status === "ready" ? "gold" : "gray"}
-                pulse={status === "ready"}
+                variant={status === "ready" ? (candleStale ? "amber" : "gold") : "gray"}
+                pulse={status === "ready" && !candleStale}
                 className="ml-1"
               >
-                {DEMO_MODE ? "Demo" : liveBadge}
+                {liveBadge}
               </Badge>
             </div>
             <div className="flex items-baseline gap-2 mt-1.5">
@@ -522,7 +509,7 @@ export function CandleChartCard() {
                 onClick={() => {
                   if (iv.id === intervalId) return;
                   setIntervalId(iv.id);
-                  if (!DEMO_MODE) setLoading(true);
+                  setLoading(true);
                 }}
                 className={`interval-btn ${
                   intervalId === iv.id ? "interval-btn-active" : ""
@@ -602,7 +589,7 @@ export function CandleChartCard() {
 
         <div ref={containerRef} className="w-full" />
 
-        {!DEMO_MODE && candleData.length === 0 && (
+        {candleData.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="text-center px-6 backdrop-blur-[2px]">
               <p className="text-sm font-bold uppercase tracking-widest muted-text">
@@ -613,15 +600,9 @@ export function CandleChartCard() {
                     : "Not enough historical market data"}
               </p>
               <p className="text-xs muted-text mt-2">
-                Candles will appear once a verified MULO market is detected.
+                Candles will appear once a verified MULO market is detected. No simulated data is ever shown.
               </p>
             </div>
-          </div>
-        )}
-
-        {DEMO_MODE && (
-          <div className="absolute bottom-2 right-3 z-10 text-[0.55rem] uppercase tracking-[0.14em] muted-text pointer-events-none">
-            simulated live feed
           </div>
         )}
       </div>

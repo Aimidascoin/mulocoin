@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BuybackVault } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { DEMO_MODE } from "@/lib/constants";
-import { demoBuybackVault } from "@/lib/demo";
 
 const NOT_AVAILABLE: BuybackVault = {
   status: "unavailable",
@@ -29,10 +27,6 @@ export function useBuybackVault(refreshMs = 30_000) {
   });
 
   const load = useCallback(async () => {
-    if (DEMO_MODE) {
-      setData({ ...demoBuybackVault(), source: "demo" });
-      return;
-    }
     try {
       const res = await fetch("/api/mulocoin/creator-vault", {
         cache: "no-store",

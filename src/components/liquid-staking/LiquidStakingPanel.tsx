@@ -1,0 +1,896 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useWallet, useConnection } from "@solana/wallet-adapter-react";
+import { useWalletConnection } from "@/hooks/useWalletConnection";
+import { usePrices } from "@/context/prices/PriceProvider";
+import { useToast } from "@/components/ui/toast";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { Button } from "@/components/ui/Button";
+import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
+import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
+import { WalletModal } from "@/components/wallet/WalletModal";
+import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, resolveLiquidRecord, profitPct, daysSince } from "@/lib/staking/profit-tracker";
+import { earningsUsd, netApyPctForProvider, projectEarnings } from "@/lib/liquid-staking/earnings";
+import { compareLiquidProviders } from "@/lib/liquid-staking/recommendation";
+import { breakEvenDays, exitCostSol, projectGrowth } from "@/lib/staking/growth";
+import { GrowthBars } from "@/components/staking/GrowthBars";
+import { Transaction } from "@solana/web3.js";
+
+type ProviderId = "marinade" | "jito";
+
+/**
+ * Tells the rest of the page (the growth card on /staking) that a deposit or
+ * exit just changed the on-chain balances, so it can refetch instead of
+ * showing a stale chart until the next reload.
+ */
+function announceLiquidUpdate(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("solminer:liquid-updated"));
+  }
+}
+
+interface ProviderInfo {
+  id: string;
+  name: string;
+  tokenSymbol: string;
+  tokenMint: string;
+  programId: string;
+  network: string;
+  status: string;
+  rewardFeePct: number;
+  withdrawalFeePct: number;
+  instantUnstakeFeeRangePct: [number, number];
+  decimals: number;
+  website: string;
+  docs: string;
+}
+
+interface QuoteData {
+  provider: string;
+  tokenSymbol: string;
+  inputSol: number;
+  estimatedTokenOutput: number;
+  mSolPerSol: number;
+  solPerMSol: number;
+  ataRentSol: number;
+  txFeeSol: number;
+  totalCostSol: number;
+  netInvestedSol: number;
+  minViableSol: number;
+  lastUpdated: number;
+}
+
+interface PositionData {
+  wallet: string;
+  provider: string;
+  tokenMint: string;
+  tokenBalance: number;
+  solPerToken: number;
+  solEquivalent: number;
+  usdEquivalent: number | null;
+  lastUpdated: number;
+}
+
+interface CompareProvider {
+  id: ProviderId;
+  name: string;
+  tokenSymbol: string;
+  score: number;
+  rateSolPerToken: number | null;
+  rewardFeePct: number;
+  withdrawalFeePct: number;
+  instantUnstakeFeeRangePct: [number, number];
+  liquidity: "good" | "deepest";
+  exitRoute: string;
+  status: string;
+  isRecommended: boolean;
+}
+
+interface CompareData {
+  network: string;
+  amountSol: number;
+  recommended: CompareProvider | null;
+  providers: CompareProvider[];
+  margin: number;
+  headline: string;
+  unavailable: Array<{ id: ProviderId; error: string }>;
+  lastUpdated: number;
+  dataSource: string;
+}
+
+interface PositionRow {
+  id: ProviderId;
+  name: string;
+  tokenSymbol: string;
+  position: PositionData | null;
+}
+
+const PROVIDER_IDS: ProviderId[] = ["marinade", "jito"];
+const SOL_PRESETS = [0.05, 0.1, 0.5, 1, 5];
+const USD_PRESETS = [3, 5, 10, 25, 50, 100];
+
+function providerMeta(id: ProviderId): { name: string; tokenSymbol: string } {
+  return id === "jito"
+    ? { name: "Jito", tokenSymbol: "JitoSOL" }
+    : { name: "Marinade", tokenSymbol: "mSOL" };
+}
+
+// Sub-cent SOL earnings would round away to "$0.00" with formatUsd.
+function formatEarningsUsd(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return "$0.00";
+  if (value < 0.0001) return "<$0.0001";
+  if (value < 1) return `$${value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
+  return `$${formatNumber(value, 2)}`;
+}
+
+function usdSuffix(value: number | null | undefined): string {
+  return value === null || value === undefined ? "" : ` (${formatEarningsUsd(value)})`;
+}
+
+export function LiquidStakingPanel() {
+  const { connected, publicKey, sendTransaction } = useWallet();
+  const { connection } = useConnection();
+  const { walletState } = useWalletConnection();
+  const { prices } = usePrices();
+  const { notify } = useToast();
+
+  const [network, setNetwork] = useState<"mainnet-beta" | "devnet">("mainnet-beta");
+  const [providerId, setProviderId] = useState<ProviderId>("marinade");
+  const [provider, setProvider] = useState<ProviderInfo | null>(null);
+  const [minDeposit, setMinDeposit] = useState<number>(0.01);
+  const [rate, setRate] = useState<{ mSolPerSol: number; solPerMSol: number; lastUpdated: number } | null>(null);
+  const [amountSolInput, setAmountSolInput] = useState<string>("1");
+  const [exitAmount, setExitAmount] = useState<string>("");
+  const [exitMethod, setExitMethod] = useState<"instant" | "delayed">("instant");
+  const [exitQuote, setExitQuote] = useState<{ estimatedSolOutput: number; feePct: number; feeSol: number; estimatedWaitEpochs: number } | null>(null);
+  const [exitLoading, setExitLoading] = useState(false);
+  const [exitStatus, setExitStatus] = useState<string>("");
+  const [quote, setQuote] = useState<QuoteData | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [txLoading, setTxLoading] = useState(false);
+  const [status, setStatus] = useState<string>("");
+  const [position, setPosition] = useState<PositionData | null>(null);
+  const [positionLoading, setPositionLoading] = useState(false);
+  const [allPositions, setAllPositions] = useState<PositionRow[]>([]);
+  const [compare, setCompare] = useState<CompareData | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [liquidRecord, setLiquidRecord] = useState<ReturnType<typeof loadLiquidRecord>>(null);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+
+  const solPrice = prices.solUsd && prices.solUsd > 0 ? prices.solUsd : 0;
+  const amountSolNum = Number(amountSolInput) || 0;
+
+  const loadProvider = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/liquid-staking/provider?network=${network}&provider=${providerId}`, { cache: "no-store" });
+      const json = await res.json();
+      if (json?.success) {
+        setProvider(json.data.provider);
+        setRate(json.data.exchangeRate);
+        if (typeof json.data.minDepositSol === "number") setMinDeposit(json.data.minDepositSol);
+      }
+    } catch {
+      // non-fatal
+    }
+  }, [network, providerId]);
+
+  // Resolve the cost basis for the selected provider. A legacy single-slot
+  // record is adopted only when no other provider holds a balance.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const balances = {
+        marinade: allPositions.find((p) => p.id === "marinade")?.position?.solEquivalent ?? 0,
+        jito: allPositions.find((p) => p.id === "jito")?.position?.solEquivalent ?? 0,
+      };
+      setLiquidRecord(resolveLiquidRecord(providerId, loadLiquidRecords(), balances));
+    }, 0);
+    return () => clearTimeout(t);
+  }, [providerId, allPositions]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadProvider(), 0);
+    return () => clearTimeout(t);
+  }, [loadProvider]);
+
+  // Live comparison of both providers on verified on-chain cost fields.
+  const loadCompare = useCallback(async () => {
+    setCompareLoading(true);
+    try {
+      const res = await fetch(
+        `/api/liquid-staking/compare?network=${network}&amountSol=${amountSolNum}`,
+        { cache: "no-store" }
+      );
+      const json = await res.json();
+      if (json?.success) setCompare(json.data);
+    } catch {
+      // non-fatal; the selected-provider card still works
+    } finally {
+      setCompareLoading(false);
+    }
+  }, [network, amountSolNum]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadCompare(), 400);
+    return () => clearTimeout(t);
+  }, [loadCompare]);
+
+  const loadPosition = useCallback(async () => {
+    if (!connected || !publicKey) {
+      setPosition(null);
+      return;
+    }
+    setPositionLoading(true);
+    try {
+      const res = await fetch(
+        `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=${network}&provider=${providerId}`,
+        { cache: "no-store" }
+      );
+      const json = await res.json();
+      if (json?.success) setPosition(json.data);
+    } catch {
+      // non-fatal
+    } finally {
+      setPositionLoading(false);
+    }
+  }, [connected, publicKey, network, providerId]);
+
+  useEffect(() => {
+    if (!connected || !publicKey) {
+      const t = setTimeout(() => setPosition(null), 0);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => void loadPosition(), 0);
+    return () => clearTimeout(t);
+  }, [connected, publicKey, loadPosition]);
+
+  // Positions for BOTH providers, so the summary never hides one side.
+  const loadAllPositions = useCallback(async () => {
+    if (!connected || !publicKey) {
+      setAllPositions([]);
+      return;
+    }
+    const rows = await Promise.all(
+      PROVIDER_IDS.map(async (id) => {
+        const meta = providerMeta(id);
+        try {
+          const res = await fetch(
+            `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=${network}&provider=${id}`,
+            { cache: "no-store" }
+          );
+          const json = await res.json();
+          return { id, ...meta, position: json?.success ? (json.data as PositionData) : null };
+        } catch {
+          return { id, ...meta, position: null };
+        }
+      })
+    );
+    setAllPositions(rows);
+  }, [connected, publicKey, network]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadAllPositions(), 0);
+    return () => clearTimeout(t);
+  }, [loadAllPositions]);
+
+  const fetchQuote = useCallback(async () => {
+    if (amountSolNum <= 0) {
+      setQuote(null);
+      return;
+    }
+    setQuoteLoading(true);
+    try {
+      const res = await fetch("/api/liquid-staking/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountSol: amountSolNum, network, provider: providerId }),
+      });
+      const json = await res.json();
+      if (json?.success) setQuote(json.data);
+      else setQuote(null);
+    } catch {
+      setQuote(null);
+    } finally {
+      setQuoteLoading(false);
+    }
+  }, [amountSolNum, network, providerId]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void fetchQuote(), 400);
+    return () => clearTimeout(t);
+  }, [fetchQuote]);
+
+  // Exit quote fetch
+  useEffect(() => {
+    const amt = Number(exitAmount) || 0;
+    if (amt <= 0 || !connected || !publicKey) {
+      const t = setTimeout(() => setExitQuote(null), 0);
+      return () => clearTimeout(t);
+    }
+    let cancelled = false;
+    fetch("/api/liquid-staking/exit/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ wallet: publicKey.toBase58(), tokenAmount: amt, method: exitMethod, network, provider: providerId }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        if (json?.success) setExitQuote(json.data);
+        else setExitQuote(null);
+      })
+      .catch(() => { if (!cancelled) setExitQuote(null); });
+    return () => { cancelled = true; };
+  }, [exitAmount, exitMethod, connected, publicKey, network, providerId]);
+
+  const handleExit = useCallback(async () => {
+    if (!connected || !publicKey) {
+      notify({ variant: "warning", title: "Connect wallet", message: "Connect a wallet first." });
+      return;
+    }
+    const amt = Number(exitAmount) || 0;
+    if (amt <= 0) {
+      notify({ variant: "warning", title: "Amount required", message: `Enter an amount of ${provider?.tokenSymbol ?? "mSOL"}.` });
+      return;
+    }
+    setExitLoading(true);
+    setExitStatus("Preparing exit transaction…");
+    try {
+      const prepRes = await fetch("/api/liquid-staking/exit/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wallet: publicKey.toBase58(), tokenAmount: amt, method: exitMethod, network, provider: providerId }),
+      });
+      const prepJson = await prepRes.json();
+      if (!prepRes.ok || !prepJson?.success) {
+        throw new Error(prepJson?.error ?? "Failed to prepare exit.");
+      }
+      const data = prepJson.data;
+
+      setExitStatus("Building transaction…");
+      const tx = Transaction.from(Buffer.from(data.transaction, "base64"));
+      tx.feePayer = publicKey;
+      if (!tx.recentBlockhash) {
+        const { blockhash } = await connection.getLatestBlockhash("confirmed");
+        tx.recentBlockhash = blockhash;
+      }
+
+      setExitStatus("Awaiting wallet signature…");
+      const sig = await sendTransaction(tx, connection);
+      setExitStatus("Confirming on-chain…");
+      await connection.confirmTransaction(sig, "confirmed");
+
+      // Keep the cost basis honest after a partial exit: the remaining tokens
+      // carry the same share of the original deposit. A full exit clears it.
+      const record = liquidRecord ?? loadLiquidRecord(providerId);
+      const balanceBefore = position?.tokenBalance ?? 0;
+      if (record && balanceBefore > 0) {
+        const remainingFraction = Math.max(0, (balanceBefore - amt) / balanceBefore);
+        if (remainingFraction <= 1e-6) {
+          clearLiquidRecord(providerId);
+        } else {
+          saveLiquidRecord({
+            ...record,
+            provider: providerId,
+            initialSol: record.initialSol * remainingFraction,
+            initialUsd: record.initialUsd === null ? null : record.initialUsd * remainingFraction,
+          });
+        }
+        setLiquidRecord(loadLiquidRecord(providerId));
+      }
+
+      notify({ variant: "success", title: "Exited", message: `Exit submitted. Tx: ${sig.slice(0, 8)}…` });
+      setExitStatus(`Success. Signature: ${sig}`);
+      await Promise.all([loadPosition(), loadAllPositions()]);
+      announceLiquidUpdate();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      notify({ variant: "error", title: "Exit failed", message: msg });
+      setExitStatus(`Failed: ${msg}`);
+    } finally {
+      setExitLoading(false);
+    }
+  }, [connected, publicKey, exitAmount, exitMethod, network, providerId, connection, sendTransaction, notify, loadPosition, loadAllPositions, provider, position, liquidRecord]);
+
+  const handleDeposit = useCallback(async () => {
+    if (!connected || !publicKey) {
+      notify({ variant: "warning", title: "Connect wallet", message: "Connect a wallet first." });
+      return;
+    }
+    if (amountSolNum <= 0) {
+      notify({ variant: "warning", title: "Amount required", message: "Enter an amount of SOL." });
+      return;
+    }
+    setTxLoading(true);
+    setStatus("Preparing deposit transaction…");
+    try {
+      const prepRes = await fetch("/api/liquid-staking/deposit/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountSol: amountSolNum, wallet: publicKey.toBase58(), network, provider: providerId }),
+      });
+      const prepJson = await prepRes.json();
+      if (!prepRes.ok || !prepJson?.success) {
+        throw new Error(prepJson?.error ?? "Failed to prepare deposit.");
+      }
+      const data = prepJson.data;
+
+      setStatus("Building transaction…");
+      const tx = Transaction.from(Buffer.from(data.transaction, "base64"));
+      tx.feePayer = publicKey;
+      if (!tx.recentBlockhash) {
+        const { blockhash } = await connection.getLatestBlockhash("confirmed");
+        tx.recentBlockhash = blockhash;
+      }
+
+      setStatus("Awaiting wallet signature…");
+      const sig = await sendTransaction(tx, connection);
+      setStatus("Confirming on-chain…");
+      await connection.confirmTransaction(sig, "confirmed");
+
+      setStatus("Verifying deposit…");
+      const verifyRes = await fetch("/api/liquid-staking/deposit/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signature: sig, wallet: publicKey.toBase58(), network, provider: providerId }),
+      });
+      const verifyJson = await verifyRes.json();
+      if (!verifyRes.ok || !verifyJson?.success) {
+        throw new Error(verifyJson?.error ?? "Deposit verification failed.");
+      }
+
+      notify({
+        variant: "success",
+        title: "Deposited",
+        message: `Received ~${formatNumber(verifyJson.data.tokenBalance, 6)} ${provider?.tokenSymbol ?? "mSOL"}. Tx: ${sig.slice(0, 8)}…`,
+      });
+      const prev = liquidRecord ?? loadLiquidRecord(providerId);
+      saveLiquidRecord({
+        provider: providerId,
+        initialSol: (prev?.initialSol ?? 0) + amountSolNum,
+        initialUsd: (prev?.initialUsd ?? 0) + (solPrice > 0 ? amountSolNum * solPrice : 0) || null,
+        date: prev?.date ?? Date.now(),
+      });
+      setLiquidRecord(loadLiquidRecord(providerId));
+      setStatus(`Success. Signature: ${sig}`);
+      await Promise.all([loadPosition(), loadAllPositions()]);
+      announceLiquidUpdate();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      notify({ variant: "error", title: "Deposit failed", message: msg });
+      setStatus(`Failed: ${msg}`);
+    } finally {
+      setTxLoading(false);
+    }
+  }, [connected, publicKey, amountSolNum, network, providerId, connection, sendTransaction, notify, provider, loadPosition, loadAllPositions, solPrice, liquidRecord]);
+
+  const solPriceUsd = solPrice > 0 ? solPrice : 0;
+  const tokenSymbol = provider?.tokenSymbol ?? providerMeta(providerId).tokenSymbol;
+
+  // Projected earnings for the selected provider: net APY is the same figure
+  // the recommendation engine uses (gross estimate minus the reward fee).
+  const netApyPct = useMemo(() => netApyPctForProvider(providerId), [providerId]);
+  const positionSol = position?.solEquivalent ?? 0;
+  const earnings = useMemo(
+    () => projectEarnings({ solEquivalent: positionSol, netApyPct }),
+    [positionSol, netApyPct]
+  );
+  const earningsUsdView = useMemo(() => earningsUsd(earnings, solPriceUsd), [earnings, solPriceUsd]);
+  const growthPoints = useMemo(
+    () => projectGrowth({ netApyPct, balanceSol: positionSol }),
+    [netApyPct, positionSol]
+  );
+
+  // What leaving actually costs, priced on this position rather than per SOL.
+  const providerFees = useMemo(
+    () => compareLiquidProviders().find((p) => p.id === providerId),
+    [providerId]
+  );
+  const delayedExitFeePct = provider?.withdrawalFeePct ?? providerFees?.delayedWithdrawalFeePct ?? 0;
+  const exitFeeSol = exitCostSol(positionSol, delayedExitFeePct);
+  const exitBreakEvenDays = breakEvenDays({
+    positionSol,
+    netApyPct,
+    costSol: exitFeeSol,
+  });
+
+  const hasAnyLiquidPosition = useMemo(
+    () => allPositions.some((p) => (p.position?.tokenBalance ?? 0) > 0),
+    [allPositions]
+  );
+
+  return (
+    <GlassCard className="space-y-4" id="liquid-staking">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <span className="text-[0.65rem] font-black tracking-[0.25em] text-gold">LIQUID STAKING</span>
+          <h2 className="text-lg font-bold text-foreground mt-1">Stake SOL, receive {tokenSymbol}</h2>
+          <p className="text-xs muted-text mt-1">
+            {provider?.name ?? providerMeta(providerId).name} — compare verified fees, exit routes and live rates, then deposit with your own wallet.
+            Non-custodial; SOLMINER never holds your SOL.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {!connected && (
+            <button
+              type="button"
+              onClick={() => setWalletModalOpen(true)}
+              className="rounded-lg border border-gold/40 bg-gold/10 px-2 py-1 text-xs font-semibold text-gold transition hover:bg-gold/20"
+            >
+              Connect wallet
+            </button>
+          )}
+          <select
+            value={providerId}
+            onChange={(e) => setProviderId(e.target.value as ProviderId)}
+            className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-foreground"
+          >
+            <option value="marinade">Marinade (mSOL)</option>
+            <option value="jito">Jito (JitoSOL)</option>
+          </select>
+          <select
+            value={network}
+            onChange={(e) => setNetwork(e.target.value as "mainnet-beta" | "devnet")}
+            className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-foreground"
+          >
+            <option value="mainnet-beta">Mainnet</option>
+            <option value="devnet">Devnet</option>
+          </select>
+        </div>
+      </div>
+
+      {network === "devnet" && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-300">
+          Devnet mode — testing only. Tokens have no real value.
+        </div>
+      )}
+
+      {/* Live provider comparison + scored recommendation */}
+      {compare && compare.providers.length > 0 && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="text-sm font-semibold text-foreground">Choose your provider</div>
+            <div className="text-[0.65rem] muted-text">
+              {compare.providers.length} provider{compare.providers.length === 1 ? "" : "s"} · live on-chain
+              {compareLoading ? " · refreshing…" : ""}
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[0.7rem]">
+              <thead>
+                <tr className="muted-text">
+                  <th className="py-1 pr-3 font-semibold">Provider</th>
+                  <th className="py-1 pr-3 font-semibold">Token</th>
+                  <th className="py-1 pr-3 font-semibold">Rate (SOL/token)</th>
+                  <th className="py-1 pr-3 font-semibold">Reward fee</th>
+                  <th className="py-1 pr-3 font-semibold">Exit fee</th>
+                  <th className="py-1 pr-3 font-semibold">Exit route</th>
+                  <th className="py-1 pr-3 font-semibold">Status</th>
+                  <th className="py-1 font-semibold"><span className="sr-only">Action</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {compare.providers.map((p) => {
+                  const selected = p.id === providerId;
+                  return (
+                    <tr key={p.id} className={selected ? "text-foreground" : "text-foreground/80"}>
+                      <td className="py-1 pr-3 font-semibold whitespace-nowrap">
+                        {p.isRecommended ? <span className="text-gold">★ </span> : null}
+                        {p.name}
+                        <span className="ml-1.5 rounded-full border border-white/10 px-1.5 py-0.5 text-[0.55rem] muted-text">
+                          {p.score}/100
+                        </span>
+                      </td>
+                      <td className="py-1 pr-3 font-mono">{p.tokenSymbol}</td>
+                      <td className="py-1 pr-3 whitespace-nowrap">
+                        {p.rateSolPerToken !== null ? (
+                          <span title="Read from the on-chain stake-pool account">
+                            {formatNumber(p.rateSolPerToken, 4)} <span className="text-emerald-400">✓</span>
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-1 pr-3">{p.rewardFeePct.toFixed(2)}%</td>
+                      <td className="py-1 pr-3">{p.withdrawalFeePct.toFixed(2)}%</td>
+                      <td className="py-1 pr-3 whitespace-nowrap">{p.exitRoute}</td>
+                      <td className="py-1 pr-3">
+                        <span className="text-emerald-400">{p.status}</span>
+                      </td>
+                      <td className="py-1">
+                        <button
+                          type="button"
+                          onClick={() => setProviderId(p.id)}
+                          className={`rounded-full border px-2 py-0.5 text-[0.6rem] font-semibold transition-colors ${
+                            selected
+                              ? "border-gold/50 text-gold bg-gold/10"
+                              : "border-white/10 text-foreground/80 hover:border-white/25"
+                          }`}
+                        >
+                          {selected ? "Selected" : "Select"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="text-[0.6rem] muted-text">
+            Rates are read from each provider&rsquo;s on-chain stake-pool account. The exit-fee column is the delayed-withdrawal fee;
+            instant exits use the pool&rsquo;s dynamic fee. Scores weight reward fee 45%, delayed exit 20%, instant exit 20%, liquidity 15%.
+          </div>
+          {compare.recommended && (
+            <div className="rounded-lg border border-gold/30 bg-gold/5 p-2 text-xs text-foreground/90">
+              {compare.headline}{" "}
+              <button
+                type="button"
+                onClick={() => setProviderId(compare.recommended!.id)}
+                className="font-semibold text-gold underline decoration-gold/40 underline-offset-2"
+              >
+                Use {compare.recommended.name}
+              </button>
+            </div>
+          )}
+          {compare.unavailable.length > 0 && (
+            <div className="text-[0.65rem] text-amber-300">
+              Unavailable right now: {compare.unavailable.map((u) => u.id).join(", ")}.
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="text-xs muted-text">
+        Exchange rate: 1 {tokenSymbol} = {formatNumber(rate?.solPerMSol ?? 0, 6)} SOL
+        {rate ? ` · updated ${new Date(rate.lastUpdated).toLocaleTimeString()}` : " (loading…)"}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <span className="text-xs muted-text">SOL</span>
+        <input
+          type="number"
+          min={minDeposit}
+          step="0.01"
+          value={amountSolInput}
+          onChange={(e) => setAmountSolInput(e.target.value)}
+          className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-foreground"
+        />
+      </div>
+
+      {/* SOL presets — the protocol minimum is a SOL amount, so these are exact */}
+      <div className="flex flex-wrap gap-1.5">
+        {SOL_PRESETS.map((sol) => (
+          <button
+            key={sol}
+            type="button"
+            onClick={() => setAmountSolInput(String(sol))}
+            className={`px-2.5 py-1 rounded-full text-[0.65rem] font-semibold border transition-colors ${
+              Math.abs(amountSolNum - sol) < 0.0001
+                ? "border-gold text-gold bg-gold/10"
+                : "border-white/10 text-foreground/80 hover:border-white/20"
+            }`}
+          >
+            {sol} SOL
+          </button>
+        ))}
+      </div>
+
+      {/* USD presets for people who think in dollars */}
+      {solPriceUsd > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {USD_PRESETS.map((usd) => {
+            const sol = usd / solPriceUsd;
+            return (
+              <button
+                key={usd}
+                type="button"
+                onClick={() => setAmountSolInput(sol.toFixed(4))}
+                className={`px-2.5 py-1 rounded-full text-[0.65rem] font-semibold border transition-colors ${
+                  Math.abs(amountSolNum - sol) < 0.001
+                    ? "border-gold text-gold bg-gold/10"
+                    : "border-white/10 text-foreground/80 hover:border-white/20"
+                }`}
+              >
+                ${usd}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="text-xs muted-text">
+        ≈ {formatNumber(amountSolNum, 6)} SOL
+        {solPriceUsd > 0 ? ` (${formatUsd(amountSolNum * solPriceUsd)})` : ""}
+        {" · "}minimum {formatNumber(minDeposit, 4)} SOL
+        {solPriceUsd > 0 ? ` (${formatUsd(minDeposit * solPriceUsd)})` : ""}
+      </div>
+
+      {quote && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-1 text-xs">
+          <div className="flex justify-between"><span className="muted-text">You receive</span><span className="font-semibold text-foreground">{formatNumber(quote.estimatedTokenOutput, 6)} {tokenSymbol}</span></div>
+          <div className="flex justify-between"><span className="muted-text">Receipt-account rent (if new)</span><span className="text-foreground">{formatNumber(quote.ataRentSol, 6)} SOL</span></div>
+          <div className="flex justify-between"><span className="muted-text">Network fee</span><span className="text-foreground">{formatNumber(quote.txFeeSol, 6)} SOL</span></div>
+          <div className="flex justify-between"><span className="muted-text">Net invested</span><span className="text-foreground">{formatNumber(quote.netInvestedSol, 6)} SOL</span></div>
+          <div className="flex justify-between"><span className="muted-text">Min viable</span><span className="text-foreground">{formatNumber(quote.minViableSol, 4)} SOL</span></div>
+          <div className="text-[0.6rem] muted-text italic">
+            Tokens are an estimate at the live protocol rate; the confirmed position records what the chain actually minted.
+          </div>
+        </div>
+      )}
+
+      {quoteLoading && <div className="text-xs muted-text">Loading quote…</div>}
+
+      <Button onClick={handleDeposit} disabled={txLoading || !connected || amountSolNum <= 0} variant="gold">
+        {txLoading ? "Processing…" : connected ? `Deposit → ${tokenSymbol}` : "Connect wallet to deposit"}
+      </Button>
+
+      {status && <div className="text-xs muted-text break-words">{status}</div>}
+
+      {connected && publicKey && (
+        <div className="text-xs muted-text">
+          Wallet: {shortenAddress(publicKey.toBase58())}
+          {walletState.solBalance !== null ? ` · ${formatSolShort(walletState.solBalance)} liquid` : ""}
+        </div>
+      )}
+
+      {position && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-1 text-xs">
+          <div className="text-sm font-semibold text-foreground mb-1">Your {tokenSymbol} position</div>
+          <div className="flex justify-between"><span className="muted-text">Balance</span><span className="font-semibold text-foreground">{formatNumber(position.tokenBalance, 6)} {tokenSymbol}</span></div>
+          <div className="flex justify-between"><span className="muted-text">SOL equivalent</span><span className="text-foreground">{formatNumber(position.solEquivalent, 6)} SOL{solPriceUsd > 0 ? ` (${formatUsd(position.solEquivalent * solPriceUsd)})` : ""}</span></div>
+          <div className="flex justify-between"><span className="muted-text">Exchange rate</span><span className="text-foreground">1 {tokenSymbol} = {formatNumber(position.solPerToken, 6)} SOL</span></div>
+        </div>
+      )}
+
+      {/* Earnings from the rising exchange rate — nothing to claim */}
+      {position && position.tokenBalance > 0 && earnings.eligible && (
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3 space-y-1 text-xs">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="text-sm font-semibold text-foreground">Projected earnings on your position</div>
+            <div className="text-[0.65rem] muted-text">{formatNumber(netApyPct, 2)}% net APY</div>
+          </div>
+          <GrowthBars points={growthPoints} height={64} />
+          <div className="flex justify-between">
+            <span className="muted-text">Per day</span>
+            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.dailySol)}{usdSuffix(earningsUsdView?.dailyUsd)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="muted-text">Per week</span>
+            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.weeklySol)}{usdSuffix(earningsUsdView?.weeklyUsd)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="muted-text">Per month</span>
+            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.monthlySol)}{usdSuffix(earningsUsdView?.monthlyUsd)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="muted-text">Per year</span>
+            <span className="font-semibold text-emerald-300">+{formatSolShort(earnings.yearlySol)}{usdSuffix(earningsUsdView?.yearlyUsd)}</span>
+          </div>
+          {exitBreakEvenDays !== null && exitBreakEvenDays > 0 && (
+            <div className="space-y-1 border-t border-white/10 pt-1 mt-1">
+              <div className="flex justify-between">
+                <span className="muted-text">Delayed exit fee ({formatNumber(delayedExitFeePct, 2)}%)</span>
+                <span className="text-foreground">{formatNumber(exitFeeSol, 9)} SOL</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="muted-text">Yield earns that back in</span>
+                <span className="font-semibold text-foreground">{formatNumber(exitBreakEvenDays, 1)} days</span>
+              </div>
+            </div>
+          )}
+          <div className="flex justify-between border-t border-white/10 pt-1 mt-1">
+            <span className="muted-text">Value in 30 days</span>
+            <span className="text-foreground">{formatNumber(earnings.valueAfterMonthSol, 6)} SOL{solPriceUsd > 0 ? ` (${formatUsd(earnings.valueAfterMonthSol * solPriceUsd)})` : ""}</span>
+          </div>
+          <div className="text-[0.6rem] muted-text italic">
+            Estimate, not a promise: {formatNumber(position.solEquivalent, 6)} SOL at {formatNumber(netApyPct, 2)}% net APY
+            ({provider?.name ?? providerMeta(providerId).name} takes {provider?.rewardFeePct ?? 0}% of rewards), split linearly and
+            ignoring compounding. The exit fee is charged on the position, and token-account rent is refundable when you
+            close the account. Rewards accrue through the rising exchange rate — there is nothing to claim and no action needed.
+          </div>
+        </div>
+      )}
+      {positionLoading && <div className="text-xs muted-text">Loading position…</div>}
+
+      {position && position.tokenBalance > 0 && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+          <div className="text-sm font-semibold text-foreground">Exit (unstake {tokenSymbol})</div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs muted-text">{tokenSymbol}</span>
+            <input
+              type="number"
+              min={0.000001}
+              step="0.1"
+              value={exitAmount}
+              onChange={(e) => setExitAmount(e.target.value)}
+              className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-foreground"
+            />
+            <select
+              value={exitMethod}
+              onChange={(e) => setExitMethod(e.target.value as "instant" | "delayed")}
+              className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-foreground"
+            >
+              <option value="instant">Instant</option>
+              <option value="delayed">Delayed</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setExitAmount(String(position.tokenBalance))}
+              className="rounded-lg border border-white/10 px-2 py-1 text-[0.65rem] font-semibold text-foreground/80 hover:border-white/25"
+            >
+              Max
+            </button>
+          </div>
+          {exitQuote && (
+            <div className="text-xs space-y-0.5">
+              <div className="flex justify-between"><span className="muted-text">Est. SOL received</span><span className="text-foreground">{formatNumber(exitQuote.estimatedSolOutput, 6)} SOL</span></div>
+              <div className="flex justify-between"><span className="muted-text">Fee</span><span className="text-foreground">{exitQuote.feePct}% ({formatNumber(exitQuote.feeSol, 6)} SOL)</span></div>
+              <div className="flex justify-between"><span className="muted-text">Wait</span><span className="text-foreground">{exitQuote.estimatedWaitEpochs === 0 ? "instant" : `~${exitQuote.estimatedWaitEpochs} epochs`}</span></div>
+            </div>
+          )}
+          <Button onClick={handleExit} disabled={exitLoading || !connected} variant="ghost">
+            {exitLoading ? "Processing…" : "Exit"}
+          </Button>
+          {exitStatus && <div className="text-xs muted-text break-words">{exitStatus}</div>}
+        </div>
+      )}
+
+      {liquidRecord && position && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-1 text-xs">
+          <div className="text-sm font-semibold text-foreground mb-1">Profit tracker ({tokenSymbol})</div>
+          <div className="flex justify-between"><span className="muted-text">Initial deposit</span><span className="text-foreground">{formatNumber(liquidRecord.initialSol, 6)} SOL{liquidRecord.initialUsd ? ` (${formatUsd(liquidRecord.initialUsd)})` : ""}</span></div>
+          <div className="flex justify-between"><span className="muted-text">Current value</span><span className="text-foreground">{formatNumber(position.solEquivalent, 6)} SOL{solPriceUsd > 0 ? ` (${formatUsd(position.solEquivalent * solPriceUsd)})` : ""}</span></div>
+          <div className="flex justify-between"><span className="muted-text">Gain</span><span className="text-foreground">{formatNumber(position.solEquivalent - liquidRecord.initialSol, 6)} SOL ({profitPct(liquidRecord.initialSol, position.solEquivalent)?.toFixed(2) ?? "—"}%)</span></div>
+          <div className="flex justify-between"><span className="muted-text">Days staked</span><span className="text-foreground">{daysSince(liquidRecord.date).toFixed(1)}</span></div>
+          <div className="text-[0.6rem] muted-text italic">Estimate based on local record + live exchange rate. Not an accounting statement.</div>
+        </div>
+      )}
+
+      {/* Cross-provider positions */}
+      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+        <div className="text-sm font-semibold text-foreground">Liquid positions</div>
+        {!connected || !publicKey ? (
+          <div className="text-xs muted-text">
+            Connect a wallet to read your mSOL and JitoSOL balances.
+          </div>
+        ) : allPositions.length === 0 || !hasAnyLiquidPosition ? (
+          <div className="text-xs muted-text">No liquid deposits recorded for this wallet.</div>
+        ) : (
+          <div className="space-y-1.5">
+            {allPositions.map((row) => {
+              const bal = row.position?.tokenBalance ?? 0;
+              const rowMonthly = projectEarnings({
+                solEquivalent: row.position?.solEquivalent ?? 0,
+                netApyPct: netApyPctForProvider(row.id),
+              }).monthlySol;
+              return (
+                <div key={row.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-foreground font-semibold">
+                    {row.name} ({row.tokenSymbol})
+                  </span>
+                  <span className="muted-text text-right">
+                    {bal > 0 && row.position
+                      ? `${formatNumber(bal, 6)} ${row.tokenSymbol} ≈ ${formatNumber(row.position.solEquivalent, 6)} SOL · +${formatSolShort(rowMonthly)}/mo`
+                      : "0"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="text-[0.6rem] muted-text italic">
+          Balances read from your on-chain token accounts for both providers.
+        </div>
+      </div>
+
+      <EpochProgressPie label="Epoch progress" />
+
+      <div className="text-[0.65rem] muted-text">
+        {provider?.name ?? providerMeta(providerId).name} charges {provider?.rewardFeePct ?? 0}% on rewards and {provider?.withdrawalFeePct ?? 0}% on delayed unstake.
+        Projected earnings use a static net-APY estimate, not a live APY feed, and the exchange rate is the only live variable.
+        Liquid staking carries additional protocol, smart-contract, liquidity and token-market risks. Not financial advice.
+      </div>
+      <WalletModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
+    </GlassCard>
+  );
+}

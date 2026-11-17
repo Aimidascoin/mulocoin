@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buildPageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
 
-export const metadata: Metadata = {
-  title: "MuloCoin Tokenomics",
+export const metadata: Metadata = buildPageMetadata({
+  title: "MuloCoin Tokenomics | MULO Supply and Token Information",
   description:
-    "Complete tokenomics and distribution breakdown for MuloCoin ($MULO) — a Solana community token with a fair bonding curve launch.",
-};
+    "MuloCoin ($MULO) tokenomics: supply, bonding curve, fees, treasury, buyback and token information on Solana. Live data is sourced from on-chain integrations.",
+  path: "/tokenomics",
+  keywords: [
+    "MuloCoin tokenomics",
+    "MULO supply",
+    "MULO token information",
+    "Solana tokenomics",
+  ],
+});
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -65,6 +74,16 @@ const KEY_FACTS = [
 export default function TokenomicsPage() {
   return (
     <div className="space-y-12 md:space-y-16">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "MuloCoin Tokenomics | MULO Supply and Token Information",
+          url: "https://www.mulocoin.online/tokenomics",
+          isPartOf: { "@type": "WebSite", name: "MuloCoin", url: "https://www.mulocoin.online/" },
+        }}
+        id="tokenomics-webpage-jsonld"
+      />
       {/* Hero */}
       <section className="text-center max-w-3xl mx-auto">
         <Eyebrow>Tokenomics</Eyebrow>

@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { TrustReceipt } from "@/components/trust-receipt/TrustReceipt";
 import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
 import { fetchVerifiedSnapshot } from "@/services/site/verified";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { WhatsAppIcon } from "@/components/ui/icons";
+import { SOCIAL_LINKS } from "@/lib/constants";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "MuloCoin Trust Receipt — Verified On-Chain",
   description:
     "A live trust receipt for MuloCoin ($MULO): RugCheck risk score, mint & freeze authority, holder concentration, bonding-curve liquidity and circulating supply — every check linked to its on-chain source.",
-};
+  path: "/trust-receipt",
+
+});
 
 export const dynamic = "force-dynamic";
 
@@ -41,22 +44,19 @@ export default async function TrustReceiptPage() {
           One check still shaking?
         </p>
         <h3 className="text-2xl md:text-3xl font-black uppercase tracking-wide text-white leading-tight">
-          Ask us directly on WhatsApp
+          Ask us directly
         </h3>
         <p className="mt-3 text-sm muted-text leading-relaxed max-w-2xl mx-auto">
           A real human on the MuloCoin team will walk you through any line of
           this receipt and link the on-chain source for it.
         </p>
         <a
-          href={`https://wa.me/27712836773?text=${encodeURIComponent(
-            "Hi MuloCoin team — I'm looking at the trust receipt for $MULO. Can you walk me through one of the checks?"
-          )}`}
+          href={SOCIAL_LINKS.telegram}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-6 inline-flex items-center gap-3 rounded-full bg-[#25D366] px-10 py-3.5 text-sm font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+          className="mt-6 inline-flex items-center gap-3 rounded-full bg-sky-500/15 px-10 py-3.5 text-sm font-black tracking-widest text-sky-300 transition-colors hover:bg-sky-500/25"
         >
-          <WhatsAppIcon className="h-5 w-5" />
-          ASK US ON WHATSAPP
+          ASK US ON TELEGRAM
         </a>
       </section>
     </div>

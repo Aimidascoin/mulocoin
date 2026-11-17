@@ -4,7 +4,6 @@ import {
 } from "@/lib/mulocoin";
 import {
   CREATOR_WALLET,
-  DEMO_MODE,
   MULO_MINT,
   NETWORK_DISPLAY,
   TARGET_NETWORK,
@@ -33,7 +32,7 @@ export async function GET() {
         buybackThresholdSol: MULOCOIN.buybackThresholdSol,
         defaultSlippage: MULOCOIN.defaultSlippage,
       },
-      demoMode: DEMO_MODE,
+      demoMode: false,
       providerConfigured: getPumpFunConfig().configured,
       partnerAddress: getPumpFunConfig().partnerAddress,
       partnerFeeRatio: getPumpFunConfig().partnerFeeRatio,

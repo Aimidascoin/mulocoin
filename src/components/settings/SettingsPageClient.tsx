@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import {
   NETWORK_DISPLAY,
-  DEMO_MODE,
   SOCIAL_LINKS,
   MULO_MINT,
 } from "@/lib/constants";
@@ -218,13 +217,7 @@ export function SettingsPageClient() {
           </ConfigRow>
 
           <ConfigRow label="Data Mode">
-            {DEMO_MODE ? (
-              <Badge variant="amber">
-                Preview Mode (NEXT_PUBLIC_DEMO_MODE=true — set false for production)
-              </Badge>
-            ) : (
-              <Badge variant="green">Production</Badge>
-            )}
+            <Badge variant="green">Live · mainnet only</Badge>
           </ConfigRow>
 
           <ConfigRow label="Community Links">

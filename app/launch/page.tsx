@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { LaunchPageClient } from "@/components/launch/LaunchPageClient";
 import { DBC_PROGRAM_ID } from "@/lib/constants";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Launch — Game 2 | MuloCoin",
   description:
     "MuloCoin Game 2: launch a community token on Meteora's Dynamic Bonding Curve (DBC) with anti-sniper fees and automatic migration to DAMM v2.",
-};
+  path: "/launch",
+
+});
 
 export default function LaunchPage() {
   return (

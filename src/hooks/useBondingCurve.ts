@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BondingCurveState } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { DEMO_MODE } from "@/lib/constants";
-import { demoBondingCurve } from "@/lib/demo";
 import { TRADE_EVENT } from "@/hooks/useRecentTrades";
 
 const NOT_AVAILABLE: BondingCurveState = {
@@ -25,10 +23,6 @@ export function useBondingCurve() {
   });
 
   const load = useCallback(async () => {
-    if (DEMO_MODE) {
-      setData(demoBondingCurve());
-      return;
-    }
     try {
       const res = await fetch("/api/mulocoin/bonding-curve", {
         cache: "no-store",

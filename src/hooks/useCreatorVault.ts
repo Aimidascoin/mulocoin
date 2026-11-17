@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CreatorVault } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { DEMO_MODE } from "@/lib/constants";
-import { demoCreatorVault } from "@/lib/demo";
 
 const NOT_AVAILABLE: CreatorVault = {
   status: "unavailable",
@@ -23,10 +21,6 @@ export function useCreatorVault(refreshMs = 30_000) {
   });
 
   const load = useCallback(async () => {
-    if (DEMO_MODE) {
-      setData({ ...demoCreatorVault(), source: "demo" });
-      return;
-    }
     try {
       const res = await fetch("/api/mulocoin/creator-vault", {
         cache: "no-store",

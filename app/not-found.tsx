@@ -44,7 +44,7 @@ export default function NotFound() {
       </div>
 
       <p className="text-[0.65rem] muted-text">
-        Suspected impersonation? Tell us on WhatsApp via the bubble — we
+        Suspected impersonation? Tell us via the contact page — we
         publish reports so the community knows.
       </p>
     </div>

@@ -20,7 +20,9 @@ export async function GET(request: Request) {
   const interval = url.searchParams.get("interval") ?? "1m";
   const intervalId = VALID_INTERVALS.has(interval) ? interval : "1m";
   const intervalSec = candleIntervalSeconds(intervalId);
-  const headers = cdnCacheHeaders(15);
+  // 3-second chart refresh: keep the CDN cache shorter than the poll so a
+  // fresh candle is actually visible on each tick.
+  const headers = cdnCacheHeaders(3, { maxAge: 0, stale: 3 });
 
   // On-chain wins. GMGN is a fallback for history the curve's signature list
   // no longer covers, not an override: it carries no buy/sell counts, and it

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import {
   DownloadAppButton,
@@ -7,11 +8,13 @@ import {
 import { AndroidIcon, ShieldIcon } from "@/components/ui/icons";
 import { ANDROID_APP_VERSION, ANDROID_APK_PATH } from "@/lib/appDownload";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Download the MuloCoin App",
   description:
     "Get the official MuloCoin Android app. Live $MULO price, curve progress, holders and trades — the same verified on-chain data as the website, in your pocket.",
-};
+  path: "/download",
+
+});
 
 const STEPS = [
   {

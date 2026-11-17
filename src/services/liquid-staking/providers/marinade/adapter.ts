@@ -1,0 +1,263 @@
+import { Connection, PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
+import BN from "bn.js";
+import { Marinade, MarinadeConfig } from "@marinade.finance/marinade-ts-sdk";
+import type { ProviderAdapter, LiquidStakingProviderInfo, LiquidDepositPrepareResult, LiquidExitPrepareResult } from "@/lib/liquid-staking/types";
+
+const MARINADE_PROGRAM_ID = "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD";
+const MSOL_MINT = "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So";
+const MSOL_DECIMALS = 9;
+
+function connectionFor(network: "mainnet-beta" | "devnet"): Connection {
+  if (network === "devnet") {
+    return new Connection("https://api.devnet.solana.com", "confirmed");
+  }
+  // mainnet: prefer Helius, then configured RPC, then public
+  const heliusKey = process.env.HELIUS_API_KEY?.trim();
+  if (heliusKey) {
+    return new Connection(`https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(heliusKey)}`, "confirmed");
+  }
+  const url =
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim() ||
+    process.env.SOLANA_RPC_URL?.trim() ||
+    "https://api.mainnet-beta.solana.com";
+  return new Connection(url, "confirmed");
+}
+
+export class MarinadeAdapter implements ProviderAdapter {
+  id = "marinade" as const;
+
+  private marinade(network: "mainnet-beta" | "devnet", publicKey?: PublicKey) {
+    const connection = connectionFor(network);
+    const config = new MarinadeConfig({ connection, publicKey });
+    return new Marinade(config);
+  }
+
+  async getInfo(network: "mainnet-beta" | "devnet"): Promise<LiquidStakingProviderInfo> {
+    return {
+      id: "marinade",
+      name: "Marinade Finance",
+      tokenSymbol: "mSOL",
+      tokenMint: MSOL_MINT,
+      programId: MARINADE_PROGRAM_ID,
+      network,
+      status: "operational",
+      rewardFeePct: 0,
+      withdrawalFeePct: 0.2,
+      instantUnstakeFeeRangePct: [0.03, 1.5],
+      decimals: MSOL_DECIMALS,
+      website: "https://marinade.finance",
+      docs: "https://docs.marinade.finance",
+    };
+  }
+
+  async getExchangeRate(network: "mainnet-beta" | "devnet") {
+    const marinade = this.marinade(network);
+    const state = await marinade.getMarinadeState();
+    // mSolPrice is SOL per 1 mSOL (appreciates over time)
+    const solPerMSol = Number(state.mSolPrice);
+    const mSolPerSol = solPerMSol > 0 ? 1 / solPerMSol : 1;
+    return { mSolPerSol, solPerMSol, lastUpdated: Date.now() };
+  }
+
+  async getMinimumDepositSol(_network: "mainnet-beta" | "devnet"): Promise<number> {
+    // No hard on-chain minimum; effective minimum driven by ATA rent + tx fee.
+    // Return a conservative floor that covers ATA rent (~0.00204 SOL) + fees.
+    return 0.01;
+  }
+
+  async prepareDeposit(params: {
+    network: "mainnet-beta" | "devnet";
+    wallet: string;
+    amountLamports: number;
+  }): Promise<LiquidDepositPrepareResult> {
+    if (!Number.isFinite(params.amountLamports) || params.amountLamports <= 0) {
+      throw new Error("Amount must be greater than zero.");
+    }
+    const walletPk = new PublicKey(params.wallet);
+    const connection = connectionFor(params.network);
+    const marinade = this.marinade(params.network, walletPk);
+    const { associatedMSolTokenAccountAddress, transaction } = await marinade.deposit(
+      new BN(params.amountLamports)
+    );
+
+    // Ensure the transaction is signable: fee payer + recent blockhash.
+    (transaction as { feePayer?: PublicKey }).feePayer = walletPk;
+    if (!(transaction as { recentBlockhash?: string }).recentBlockhash) {
+      const { blockhash } = await connection.getLatestBlockhash("confirmed");
+      (transaction as { recentBlockhash?: string }).recentBlockhash = blockhash;
+    }
+
+    // Serialize the transaction to base64 for the client to sign.
+    let serialized: string;
+    if (typeof (transaction as { serialize?: (opts?: unknown) => Buffer }).serialize === "function") {
+      const buf = (transaction as { serialize: (opts?: unknown) => Buffer }).serialize({
+        requireAllSignatures: false,
+        verifySignatures: false,
+      });
+      serialized = Buffer.from(buf).toString("base64");
+    } else {
+      throw new Error("Unsupported transaction type returned by Marinade SDK");
+    }
+
+    const { mSolPerSol } = await this.getExchangeRate(params.network);
+    const estimatedTokenOutput = (params.amountLamports / LAMPORTS_PER_SOL) * mSolPerSol;
+
+    return {
+      provider: "marinade",
+      transaction: serialized,
+      signers: [],
+      estimatedTokenOutput,
+      exchangeRate: mSolPerSol,
+      lastUpdated: Date.now(),
+    };
+  }
+
+  async verifyDeposit(params: {
+    network: "mainnet-beta" | "devnet";
+    signature: string;
+    wallet: string;
+  }): Promise<{ verified: boolean; tokenBalance: number; exchangeRate: number }> {
+    const connection = connectionFor(params.network);
+    // Confirm the transaction
+    const status = await connection.getSignatureStatus(params.signature);
+    const confirmed =
+      status.value?.confirmationStatus === "confirmed" ||
+      status.value?.confirmationStatus === "finalized";
+    if (!confirmed || status.value?.err) {
+      return { verified: false, tokenBalance: 0, exchangeRate: 0 };
+    }
+
+    const walletPk = new PublicKey(params.wallet);
+    const ata = await findMSolAta(connection, walletPk);
+    const balance = ata ? await getTokenBalance(connection, ata) : 0;
+    const { solPerMSol, mSolPerSol } = await this.getExchangeRate(params.network).then((r) => ({
+      solPerMSol: r.solPerMSol,
+      mSolPerSol: r.mSolPerSol,
+    }));
+    void solPerMSol;
+    return { verified: true, tokenBalance: balance, exchangeRate: mSolPerSol };
+  }
+
+  async getPosition(params: {
+    network: "mainnet-beta" | "devnet";
+    wallet: string;
+  }) {
+    const connection = connectionFor(params.network);
+    const walletPk = new PublicKey(params.wallet);
+    const ata = await findMSolAta(connection, walletPk);
+    const balance = ata ? await getTokenBalance(connection, ata) : 0;
+    const { mSolPerSol, solPerMSol } = await this.getExchangeRate(params.network);
+    const solEquivalent = balance * solPerMSol;
+    return {
+      wallet: params.wallet,
+      provider: "marinade" as const,
+      tokenMint: MSOL_MINT,
+      tokenBalance: balance,
+      tokenBalanceLamports: Math.round(balance * 10 ** MSOL_DECIMALS),
+      solPerToken: solPerMSol,
+      solEquivalent,
+      usdEquivalent: null,
+      initialDepositSol: null,
+      stakingGainSol: null,
+      lastUpdated: Date.now(),
+    };
+  }
+
+  async prepareExit(params: {
+    network: "mainnet-beta" | "devnet";
+    wallet: string;
+    tokenAmount: number;
+    method: "instant" | "delayed";
+  }): Promise<LiquidExitPrepareResult> {
+    if (!Number.isFinite(params.tokenAmount) || params.tokenAmount <= 0) {
+      throw new Error("Token amount must be greater than zero.");
+    }
+    const walletPk = new PublicKey(params.wallet);
+    const connection = connectionFor(params.network);
+    const marinade = this.marinade(params.network, walletPk);
+    const amountLamports = Math.round(params.tokenAmount * 10 ** MSOL_DECIMALS);
+
+    let tx: { serialize: (opts?: unknown) => Buffer };
+    const extraSigners: string[] = [];
+    let ticketKeypair: { secretKey: Uint8Array; publicKey: PublicKey } | null = null;
+
+    if (params.method === "instant") {
+      const res = await marinade.liquidUnstake(new (await import("bn.js")).default(amountLamports));
+      tx = res.transaction as unknown as { serialize: (opts?: unknown) => Buffer };
+    } else {
+      const res = await marinade.orderUnstake(new (await import("bn.js")).default(amountLamports));
+      tx = res.transaction as unknown as { serialize: (opts?: unknown) => Buffer };
+      ticketKeypair = res.ticketAccountKeypair as { secretKey: Uint8Array; publicKey: PublicKey };
+      if (ticketKeypair) extraSigners.push(ticketKeypair.publicKey.toBase58());
+    }
+
+    (tx as { feePayer?: PublicKey }).feePayer = walletPk;
+    if (!(tx as { recentBlockhash?: string }).recentBlockhash) {
+      const { blockhash } = await connection.getLatestBlockhash("confirmed");
+      (tx as { recentBlockhash?: string }).recentBlockhash = blockhash;
+    }
+
+    // If there's a ticket keypair, partially sign with it now (its secret is
+    // available) so the client only needs the user's wallet signature.
+    if (ticketKeypair) {
+      (tx as { partialSign?: (...s: unknown[]) => void }).partialSign?.(ticketKeypair as unknown);
+    }
+
+    const serialized = Buffer.from(
+      (tx as { serialize: (opts?: unknown) => Buffer }).serialize({ requireAllSignatures: false, verifySignatures: false })
+    ).toString("base64");
+
+    const { solPerMSol } = await this.getExchangeRate(params.network);
+    const estimatedSolOutput = params.tokenAmount * solPerMSol;
+
+    return {
+      provider: "marinade",
+      method: params.method,
+      transaction: serialized,
+      signers: extraSigners,
+      estimatedSolOutput,
+      lastUpdated: Date.now(),
+    };
+  }
+
+  async getExitQuote(params: {
+    network: "mainnet-beta" | "devnet";
+    wallet: string;
+    tokenAmount: number;
+    method: "instant" | "delayed";
+  }) {
+    const { solPerMSol } = await this.getExchangeRate(params.network);
+    const estimatedSolOutput = params.tokenAmount * solPerMSol;
+    const feePct = params.method === "instant" ? 0.3 : 0.2;
+    const feeSol = estimatedSolOutput * (feePct / 100);
+    return {
+      provider: "marinade" as const,
+      method: params.method,
+      inputTokenAmount: params.tokenAmount,
+      estimatedSolOutput: estimatedSolOutput - feeSol,
+      feePct,
+      feeSol,
+      slippagePct: params.method === "instant" ? 0.5 : 0,
+      estimatedWaitEpochs: params.method === "instant" ? 0 : 2,
+      lastUpdated: Date.now(),
+    };
+  }
+}
+
+// --- helpers ---
+
+async function findMSolAta(connection: Connection, wallet: PublicKey): Promise<PublicKey | null> {
+  const { getAssociatedTokenAddress } = await import("@solana/spl-token");
+  const mint = new PublicKey(MSOL_MINT);
+  return getAssociatedTokenAddress(mint, wallet);
+}
+
+async function getTokenBalance(connection: Connection, ata: PublicKey): Promise<number> {
+  try {
+    const { getAccount } = await import("@solana/spl-token");
+    const acc = await getAccount(connection, ata);
+    return Number(acc.amount) / 10 ** MSOL_DECIMALS;
+  } catch {
+    return 0;
+  }
+}

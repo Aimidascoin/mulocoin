@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buildPageMetadata } from "@/lib/seo";
 import { MULOCOIN } from "@/lib/mulocoin";
 
-export const metadata: Metadata = {
-  title: "Frequently Asked Questions — MuloCoin ($MULO)",
+export const metadata: Metadata = buildPageMetadata({
+  title: "MuloCoin FAQ | Frequently Asked Questions",
   description:
-    "Honest answers about MuloCoin: how to buy, the trading fee and where it goes, the bonding curve, mint & freeze authority, liquidity lock, supply, and wallet safety.",
-};
+    "Frequently asked questions about MuloCoin ($MULO): buying, trading, tokenomics, verification, wallet safety and on-chain data on Solana.",
+  path: "/faq",
+  keywords: [
+    "MuloCoin FAQ",
+    "MULO frequently asked questions",
+    "MuloCoin Solana",
+  ],
+});
 
 const FAQ_GROUPS: {
   title: string;
@@ -129,7 +136,7 @@ const FAQ_GROUPS: {
       },
       {
         q: "Does anyone ever ask for my seed phrase?",
-        a: "Never. Not on our site, not on WhatsApp, not on Telegram. Anyone asking for your seed phrase is a scammer pretending to be us. Report and block them.",
+        a: "Never. Not on our site, not on Telegram, not on Discord. Anyone asking for your seed phrase is a scammer pretending to be us. Report and block them.",
         href: "/contact",
         hrefLabel: "Report to us →",
       },

@@ -36,10 +36,7 @@ export function PromoVideoSection() {
   return (
     <section className="rounded-2xl border border-white/5 bg-[#08080a] overflow-hidden">
       <div className="px-5 pt-5 md:px-8 md:pt-6">
-        <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
-          Promo
-        </p>
-        <h2 className="mt-1.5 text-lg md:text-xl font-black uppercase tracking-wide gold-gradient-text leading-tight">
+        <h2 className="text-lg md:text-xl font-black uppercase tracking-wide gold-gradient-text leading-tight">
           {VIDEO_TITLE}
         </h2>
       </div>
@@ -57,7 +54,7 @@ export function PromoVideoSection() {
             playsInline
             preload={inView ? "metadata" : "none"}
             poster={VIDEO_POSTER}
-            aria-label="MuloCoin promotional video — Gold in the Digital Age"
+            aria-label="MuloCoin video — Gold in the Digital Age"
             onContextMenu={(event) => event.preventDefault()}
           >
             <source src={VIDEO_SRC} type="video/mp4" />

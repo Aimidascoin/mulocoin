@@ -10,10 +10,10 @@ import { useMarketData } from "@/hooks/useMarketData";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { useHolders } from "@/hooks/useHolders";
 import { useTrustPack } from "@/hooks/useTrustPack";
-import { ShieldIcon, ExternalIcon, WhatsAppIcon } from "@/components/ui/icons";
+import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
 import { DownloadAppButton } from "@/components/dashboard/DownloadAppButton";
+import { PromoVideoSection } from "@/components/dashboard/PromoVideoSection";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { SOCIAL_LINKS } from "@/lib/constants";
 import {
   formatSolShort,
   formatNumber,
@@ -73,6 +73,9 @@ export function Hero() {
             number below is live and on-chain: price, curve progress, holders and
             trades.
           </p>
+          <div className="mt-6">
+            <PromoVideoSection />
+          </div>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link href="/trade">
               <Button variant="gold" size="lg">
@@ -90,17 +93,6 @@ export function Hero() {
               </Button>
             </Link>
             <DownloadAppButton size="lg" />
-            {SOCIAL_LINKS.whatsapp && (
-              <a
-                href={SOCIAL_LINKS.whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-gold-strong transition-colors"
-              >
-                <WhatsAppIcon className="h-3.5 w-3.5" />
-                Have a question? Ask us on WhatsApp
-              </a>
-            )}
           </div>
         </div>
 
@@ -199,17 +191,6 @@ export function Hero() {
                 : "Freeze authority — verifying"}
             <ExternalIcon className="h-3 w-3" />
           </a>
-          {SOCIAL_LINKS.whatsapp && (
-            <a
-              href={SOCIAL_LINKS.whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-emerald-400 hover:text-gold-strong"
-            >
-              <WhatsAppIcon className="h-3.5 w-3.5" />
-              Chat on WhatsApp
-            </a>
-          )}
         </div>
       </div>
     </section>

@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { GlassCard } from "@/components/ui/GlassCard";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Terms of Use",
   description:
     "Terms of use for the MuloCoin Dashboard — informational platform terms and conditions.",
-};
+  path: "/terms",
+
+});
 
 export default function TermsPage() {
   return (

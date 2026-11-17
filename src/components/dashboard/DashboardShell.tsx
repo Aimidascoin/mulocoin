@@ -7,7 +7,6 @@ import { Header } from "@/components/dashboard/Header";
 import { LiveOnChainStrip } from "@/components/dashboard/LiveOnChainStrip";
 import { MobileNav } from "@/components/dashboard/MobileNav";
 import { Footer } from "@/components/dashboard/Footer";
-import { WhatsAppChatButton } from "@/components/ui/WhatsAppChatButton";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -23,7 +22,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <LiveOnChainStrip />
         <Footer />
         <MobileNav pathname={pathname} />
-        <WhatsAppChatButton />
       </div>
     </div>
   );

@@ -4,8 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { AntiRugScore } from "@/types";
 import { computeAntiRugScore } from "@/lib/anti-rug";
 import { CREATOR_WALLET } from "@/lib/constants";
-import { demoAntiRug } from "@/lib/demo";
-import { DEMO_MODE } from "@/lib/constants";
 import { useTokenMetadata } from "@/hooks/useTokenMetadata";
 import { useHolders } from "@/hooks/useHolders";
 import { useTradingIntegration } from "@/hooks/useTradingIntegration";
@@ -20,11 +18,6 @@ export function useAntiRug() {
   >("loading");
 
   const compute = useCallback(() => {
-    if (DEMO_MODE) {
-      setScore(demoAntiRug());
-      setStatus("ready");
-      return;
-    }
     const mintAuthority = metadata.mintAuthority ?? null;
     const freezeAuthority = metadata.freezeAuthority ?? null;
     const topHolderSupplyPct =

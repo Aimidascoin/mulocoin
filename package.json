@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@marinade.finance/marinade-ts-sdk": "^6.1.0",
     "@meteora-ag/dynamic-bonding-curve-sdk": "^1.5.12",
     "@resvg/resvg-js": "^2.6.2",
+    "@solana/spl-stake-pool": "^1.1.8",
     "@solana/spl-token": "^0.4.15",
     "@solana/wallet-adapter-base": "^0.9.27",
     "@solana/wallet-adapter-phantom": "^0.9.29",

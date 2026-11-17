@@ -1,16 +1,25 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { buildPageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import Link from "next/link";
 import { Reveal } from "@/components/about/Reveal";
 import { GoldParticles } from "@/components/about/GoldParticles";
 import { PromoVideoSection } from "@/components/dashboard/PromoVideoSection";
 import { MULOCOIN } from "@/lib/mulocoin";
 
-export const metadata: Metadata = {
-  title: "About MuloCoin",
+export const metadata: Metadata = buildPageMetadata({
+  title: "About MuloCoin | Our Vision and Digital Community",
   description:
-    "MuloCoin is a digital token inspired by the symbolism and prestige of gold, built for the Web3 era on Solana — fast, digital, and community-driven.",
-};
+    "About MuloCoin ($MULO): our vision, community and digital gold positioning on Solana. Learn how MuloCoin is built, verified on-chain and community-driven.",
+  path: "/about",
+  keywords: [
+    "About MuloCoin",
+    "MuloCoin vision",
+    "MULO community",
+    "MuloCoin Solana",
+  ],
+});
 
 const GOLD_VALUES = [
   "Rarity",
@@ -68,6 +77,16 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 export default function AboutPage() {
   return (
     <div className="space-y-14 md:space-y-20">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "About MuloCoin | Our Vision and Digital Community",
+          url: "https://www.mulocoin.online/about",
+          isPartOf: { "@type": "WebSite", name: "MuloCoin", url: "https://www.mulocoin.online/" },
+        }}
+        id="about-webpage-jsonld"
+      />
       <Reveal>
         <section className="relative -mx-4 md:-mx-8 overflow-hidden">
           <div className="relative">

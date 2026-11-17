@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { TokenMetadata } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { DEMO_MODE } from "@/lib/constants";
 
 const LOADING: TokenMetadata = {
   status: "loading",
@@ -14,21 +13,10 @@ const LOADING: TokenMetadata = {
   supply: MULOCOIN.totalSupply,
 };
 
-const DEMO_METADATA: TokenMetadata = {
-  ...LOADING,
-  status: "ready",
-  description:
-    "MuloCoin — the community-driven digital asset on Solana Mainnet Beta.",
-};
-
 export function useTokenMetadata() {
   const [data, setData] = useState<TokenMetadata>(LOADING);
 
   const load = useCallback(async () => {
-    if (DEMO_MODE) {
-      setData({ ...DEMO_METADATA, mint: MULOCOIN.mint });
-      return;
-    }
     try {
       const res = await fetch("/api/mulocoin", { cache: "no-store" });
       const json = (await res.json().catch(() => null)) as {

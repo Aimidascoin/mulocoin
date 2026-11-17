@@ -170,11 +170,23 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     }
   }, [open]);
 
+  const notifiedConnectRef = useRef<boolean>(false);
   useEffect(() => {
     if (open && connected && publicKey && !connecting) {
+      if (!notifiedConnectRef.current) {
+        notifiedConnectRef.current = true;
+        notify({
+          title: "Wallet connected",
+          variant: "success",
+          message: "Your address and balances are now active.",
+        });
+      }
       onClose();
     }
-  }, [open, connected, publicKey, connecting, onClose]);
+    if (!connected) {
+      notifiedConnectRef.current = false;
+    }
+  }, [open, connected, publicKey, connecting, notify, onClose]);
 
   /**
    * Wait (with a timeout) until the wallet's connect event has actually landed,
@@ -185,14 +197,20 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
       const started = Date.now();
       const tick = () => {
         if (connectedRef.current) return resolve();
+        // Fallback: check the wallet adapter directly in case the React
+        // state hasn't propagated yet.
+        if (wallet?.adapter?.connected && wallet?.adapter?.publicKey) {
+          connectedRef.current = true;
+          return resolve();
+        }
         if (Date.now() - started >= timeoutMs) {
           return reject(
             new Error(
-              "The wallet did not complete the connection. Approve the request in your wallet, then try again."
+              "Connection timed out. Unlock your wallet, approve the request, then try again."
             )
           );
         }
-        window.setTimeout(tick, 200);
+        window.setTimeout(tick, 100);
       };
       tick();
     });
@@ -249,7 +267,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
         let attempts = 0;
         while (selectedWalletRef.current !== target && attempts < 100) {
           select(target as WalletName);
-          await new Promise((resolve) => setTimeout(resolve, 50));
+          await new Promise((resolve) => setTimeout(resolve, 10));
           attempts += 1;
         }
         if (selectedWalletRef.current !== target) {
@@ -257,12 +275,8 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
         }
       }
       await connectRef.current();
-      await waitForRealConnection(15_000);
-      notify({
-        title: "Wallet connected",
-        variant: "success",
-        message: "Your address and balances are now active.",
-      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await waitForRealConnection(25_000);
       void reportWalletDiagnostics({
         ...base,
         stage: "connect-success",

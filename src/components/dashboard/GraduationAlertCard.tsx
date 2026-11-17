@@ -1,19 +1,15 @@
 "use client";
 
 import { MULOCOIN } from "@/lib/mulocoin";
-import { SOCIAL_LINKS } from "@/lib/constants";
 import Link from "next/link";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { formatNumber, formatSolShort } from "@/lib/formatting";
-import { WhatsAppIcon } from "@/components/ui/icons";
 
 function shareOnX(text: string) {
   const url = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
   window.open(url, "_blank", "noopener,noreferrer,width=600,height=400");
 }
 
-const NOTIFY_TEXT =
-  "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to a public pool.";
 
 export function GraduationAlertCard() {
   const { data: curve } = useBondingCurve();
@@ -22,9 +18,6 @@ export function GraduationAlertCard() {
   const current = curve.currentSol ?? null;
   const target = curve.targetSol;
   const graduated = ready && pct >= 100;
-  const href = `${SOCIAL_LINKS.whatsapp || "https://wa.me/27712836773"}?text=${encodeURIComponent(
-    NOTIFY_TEXT
-  )}`;
 
   return (
     <section className="rounded-2xl border border-emerald-500/20 bg-[#08080a] p-6 md:p-8">
@@ -79,15 +72,6 @@ export function GraduationAlertCard() {
             >
               SHARE ON X
             </button>
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
-            >
-              <WhatsAppIcon className="h-4 w-4" />
-              WHATSAPP ALERT
-            </a>
           </div>
         )}
       </div>

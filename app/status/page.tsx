@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { SOCIAL_LINKS } from "@/lib/constants";
 import { formatNumber, shortenAddress } from "@/lib/formatting";
-import { WhatsAppIcon } from "@/components/ui/icons";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Data Status — Every Number on This Dashboard, Explained",
   description:
     "Live data-pipeline health for MuloCoin: where every number comes from (Solana RPC, pump.fun curve, RugCheck, GMGN), latency, and verification links.",
-};
+  path: "/status",
+
+});
 
 export const dynamic = "force-dynamic";
 
@@ -410,22 +413,19 @@ export default async function StatusPage() {
           See a red status?
         </p>
         <h3 className="text-2xl md:text-3xl font-black uppercase tracking-wide text-white leading-tight">
-          Ask us directly on WhatsApp
+          Ask us directly
         </h3>
         <p className="mt-3 text-sm muted-text leading-relaxed max-w-2xl mx-auto">
           Spotted a discrepancy between two sources? A real human on the MuloCoin
           team will investigate and link the on-chain proof.
         </p>
         <a
-          href={`https://wa.me/27712836773?text=${encodeURIComponent(
-            "Hi MuloCoin team — the /status page shows something I want to double-check. Can you point me to the on-chain proof?"
-          )}`}
+          href={SOCIAL_LINKS.telegram}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-6 inline-flex items-center gap-3 rounded-full bg-[#25D366] px-10 py-3.5 text-sm font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
+          className="mt-6 inline-flex items-center gap-3 rounded-full bg-sky-500/15 px-10 py-3.5 text-sm font-black tracking-widest text-sky-300 transition-colors hover:bg-sky-500/25"
         >
-          <WhatsAppIcon className="h-5 w-5" />
-          ASK US ON WHATSAPP
+          ASK US ON TELEGRAM
         </a>
       </section>
     </div>

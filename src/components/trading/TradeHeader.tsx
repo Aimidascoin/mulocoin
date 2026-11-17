@@ -42,14 +42,12 @@ export function TradeHeader() {
           )}
         </div>
       </div>
-      <Badge variant={market.source === "jupiter" || market.source === "pumpfun" ? "green" : market.source === "demo" ? "amber" : "gray"}>
+      <Badge variant={market.source === "jupiter" || market.source === "pumpfun" ? "green" : "gray"}>
         {market.source === "jupiter"
           ? "Jupiter Price Live"
           : market.source === "pumpfun"
             ? "Live Bonding Curve"
-            : market.source === "demo"
-              ? "Market Data"
-              : "Awaiting Market Data"}
+            : "Awaiting Market Data"}
       </Badge>
     </div>
   );

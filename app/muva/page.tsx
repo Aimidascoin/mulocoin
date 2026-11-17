@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { MuvaPageClient } from "@/components/muva/MuvaPageClient";
 import { DBC_PROGRAM_ID } from "@/lib/constants";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "MUVA — Mulo Vault | MuloCoin",
   description:
     "Mulo Vault (MUVA) is MuloCoin's treasury and ecosystem token. Buy and sell MUVA on the live Meteora DBC bonding curve with automatic DAMM migration.",
-};
+  path: "/muva",
+
+});
 
 export default function MuvaPage() {
   return (

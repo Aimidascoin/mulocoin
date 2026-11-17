@@ -1,6 +1,4 @@
 import type { MarketData } from "@/types";
-import { DEMO_MODE } from "@/lib/constants";
-import { demoMarketData } from "@/lib/demo";
 
 const UNAVAILABLE: MarketData = {
   status: "unavailable",
@@ -38,7 +36,6 @@ interface PublicMarketResponse {
 }
 
 export async function fetchMarketData(): Promise<MarketData> {
-  if (DEMO_MODE) return demoMarketData();
   try {
     const res = await fetch("/api/market", { cache: "no-store" });
     const json = (await res.json().catch(() => null)) as {

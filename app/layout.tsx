@@ -5,6 +5,8 @@ import { ToastProvider } from "@/components/ui/toast";
 import { WalletProviders } from "@/components/providers/WalletProviders";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { SOCIAL_LINKS } from "@/lib/constants";
+import { SITE_URL, isValidUrl } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,74 +18,77 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online";
+const HOME_DESCRIPTION =
+  "MuloCoin ($MULO) is a community-driven digital token built on Solana. Explore live blockchain data, tokenomics, trading information, community updates and the official MULO token verification page.";
 
 const ORGANIZATION_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: "MuloCoin",
-  url: SITE_URL,
+  url: `${SITE_URL}/`,
   logo: `${SITE_URL}/branding/mulocoin-og.png`,
-  description:
-    "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve.",
+  description: HOME_DESCRIPTION,
   sameAs: [
     SOCIAL_LINKS.twitter,
     SOCIAL_LINKS.telegram,
     SOCIAL_LINKS.discord,
-    SOCIAL_LINKS.whatsapp,
-  ].filter(Boolean),
+  ].filter(isValidUrl),
+};
+
+const WEBSITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "MuloCoin",
+  url: `${SITE_URL}/`,
+  description: HOME_DESCRIPTION,
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   verification: {
-    google: "U7jTPoFzAyBEK2ujS7HAs9XUnPg2FltbjPBKwIeV6pE",
+    google:
+      process.env.GOOGLE_SITE_VERIFICATION?.trim() ||
+      "U7jTPoFzAyBEK2ujS7HAs9XUnPg2FltbjPBKwIeV6pE",
   },
   title: {
-    default: "MuloCoin — Gold in the Digital Age",
-    template: "%s | MuloCoin",
+    default: "MuloCoin (MULO) | Solana Digital Token – Official Website",
+    template: "%s",
   },
-  description:
-    "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
+  description: HOME_DESCRIPTION,
   keywords: [
     "MuloCoin",
-    "MULO",
-    "Solana",
-    "crypto dashboard",
-    "trading",
-    "bonding curve",
-    "DeFi",
-    "GMGN",
-    "smart money",
-    "community token",
-    "digital gold",
+    "MULO token",
+    "MuloCoin Solana",
+    "MULO official website",
+    "MuloCoin tokenomics",
+    "MULO dashboard",
+    "MULO contract address",
+    "Solana digital token",
   ],
   alternates: {
-    canonical: SITE_URL,
+    canonical: `${SITE_URL}/`,
   },
   openGraph: {
-    title: "MuloCoin — Gold in the Digital Age",
-    description:
-      "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
+    title: "MuloCoin (MULO) | Solana Digital Token – Official Website",
+    description: HOME_DESCRIPTION,
     type: "website",
     siteName: "MuloCoin",
-    url: SITE_URL,
+    url: `${SITE_URL}/`,
+    locale: "en_US",
     images: [
       {
-        url: `${SITE_URL}/branding/mulocoin-og.png`,
+        url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "MuloCoin — Official brand card",
+        alt: "MuloCoin (MULO) – Official website",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "MuloCoin — Gold in the Digital Age",
-    description:
-      "MuloCoin ($MULO) is a community-owned digital asset launched fair on Solana's bonding curve. Track live price, curve progress, holders, trades and smart-money signals on the MuloCoin dashboard.",
-    images: [`${SITE_URL}/branding/mulocoin-og.png`],
+    title: "MuloCoin (MULO) | Solana Digital Token – Official Website",
+    description: HOME_DESCRIPTION,
+    images: ["/og-image.png"],
   },
 };
 
@@ -94,10 +99,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
-        />
+        <JsonLd data={ORGANIZATION_JSON_LD} id="organization-jsonld" />
+        <JsonLd data={WEBSITE_JSON_LD} id="website-jsonld" />
         <ToastProvider>
           <WalletProviders>
             <DashboardShell>{children}</DashboardShell>

@@ -9,6 +9,7 @@ import {
   RocketIcon,
   SettingsIcon,
   ShieldIcon,
+  StakeIcon,
   TokenomicsIcon,
   UsersIcon,
   VaultIcon,
@@ -25,6 +26,7 @@ export interface NavItem {
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/trade", label: "Trade", icon: ChartIcon },
+  { href: "/staking", label: "Staking", icon: StakeIcon, badge: "New" },
   { href: "/muva#muva-trade", label: "MUVA", icon: VaultIcon, badge: "Live" },
   { href: "/rewards", label: "Rewards", icon: TokenomicsIcon, badge: "New" },
   { href: "/analytics", label: "Analytics", icon: AnalyticsIcon },

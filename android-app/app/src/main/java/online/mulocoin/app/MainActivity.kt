@@ -40,7 +40,7 @@ import online.mulocoin.app.R.id
  *
  * Navigation rules:
  *  - mulocoin.online pages stay inside the WebView (with working back-stack).
- *  - Any external domain (Solscan, X/Twitter, WhatsApp, Phantom, explorers, etc.)
+ *  - Any external domain (Solscan, X/Twitter, Phantom, explorers, etc.)
  *    is handed off to the system browser so sessions never leak.
  *  - Down/offline displays the branded error screen with a retry action — never invented data.
  */
@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity(), DownloadListener {
         // Block internal/unknown schemes; never load files or data into the WebView.
         when (scheme) {
             null, "file", "data", "blob" -> return true
-            "intent", "text", "mailto", "tel", "sms", "whatsapp", "tg", "solana", "phantom" -> {
+            "intent", "text", "mailto", "tel", "sms", "tg", "solana", "phantom" -> {
                 launchExternal(uri)
                 return true
             }

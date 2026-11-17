@@ -1,39 +1,16 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { SOCIAL_LINKS } from "@/lib/constants";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { WhatsAppIcon } from "@/components/ui/icons";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact MuloCoin — Real Humans, No Bots",
   description:
-    "Talk to a real person on the MuloCoin ($MULO) team: WhatsApp quick questions, Telegram community, Discord — plus the fastest way to verify anything on-chain yourself.",
-};
+    "Talk to a real person on the MuloCoin ($MULO) team: Telegram community, Discord — plus the fastest way to verify anything on-chain yourself.",
+  path: "/contact",
 
-const WHATSAPP = "https://wa.me/27712836773";
-
-const WHATSAPP_PRESETS = [
-  {
-    label: "How do I buy $MULO?",
-    text: "Hi MuloCoin team — how do I buy $MULO? I'd like a quick walkthrough.",
-  },
-  {
-    label: "Is this really not a rug?",
-    text: "Hi MuloCoin team — I'm verifying $MULO for a rug. Can you point me to the on-chain proof?",
-  },
-  {
-    label: "Help me read my trust receipt",
-    text: "Hi MuloCoin team — I need help reading one of the checks on my trust receipt.",
-  },
-  {
-    label: "Something else",
-    text: "Hi MuloCoin team — I have a question about $MULO.",
-  },
-  {
-    label: "Notify me when $MULO graduates",
-    text: "Hi MuloCoin team — add me to launch alerts so I get notified when $MULO graduates and the curve migrates to a public pool.",
-  },
-];
+});
 
 const FAQS = [
   {
@@ -103,48 +80,7 @@ export default function ContactPage() {
       </section>
 
       {/* Channels */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* WhatsApp */}
-        <div className="glass-card p-6 flex flex-col">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
-              <WhatsAppIcon className="h-6 w-6" />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-foreground">WhatsApp</h3>
-              <p className="text-[0.68rem] muted-text">
-                Fastest — typically replies in minutes
-              </p>
-            </div>
-          </div>
-          <p className="mt-3 text-[0.8rem] text-foreground/75 leading-relaxed">
-            One tap opens a chat pre-filled with your question. Pick one or
-            type anything.
-          </p>
-          <div className="mt-4 space-y-1.5">
-            {WHATSAPP_PRESETS.map((preset) => (
-              <a
-                key={preset.label}
-                href={`${WHATSAPP}?text=${encodeURIComponent(preset.text)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block rounded-xl border border-white/5 bg-white/[0.03] px-3.5 py-2.5 text-[0.78rem] text-foreground/85 transition-colors hover:border-emerald-500/30 hover:text-white"
-              >
-                {preset.label}
-              </a>
-            ))}
-          </div>
-          <a
-            href={WHATSAPP}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-5 inline-flex items-center justify-center gap-2.5 rounded-full bg-[#25D366] px-6 py-3 text-xs font-black tracking-widest text-white shadow-lg shadow-emerald-900/40 transition-colors hover:bg-[#1ebe5b]"
-          >
-            <WhatsAppIcon className="h-4 w-4" />
-            OPEN WHATSAPP CHAT
-          </a>
-        </div>
-
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Telegram */}
         <div className="glass-card p-6 flex flex-col">
           <div className="flex items-center gap-3">
@@ -244,7 +180,7 @@ export default function ContactPage() {
           </li>
           <li>
             We do not take custody of your tokens and will never ask for your
-            seed phrase anywhere, including WhatsApp or Telegram.
+            seed phrase anywhere, including Telegram or Discord.
           </li>
           <li>
             Nothing we say is financial advice. Everything we claim should be

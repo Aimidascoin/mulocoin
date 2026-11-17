@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { WhaleAlert } from "@/types";
-import { DEMO_MODE, WHALE_THRESHOLD_MULO } from "@/lib/constants";
-import { demoWhaleAlerts } from "@/lib/demo";
+import { WHALE_THRESHOLD_MULO } from "@/lib/constants";
 import { useHolders } from "@/hooks/useHolders";
 
 export function useWhaleAlerts(refreshMs = 60_000) {
@@ -13,17 +12,9 @@ export function useWhaleAlerts(refreshMs = 60_000) {
   const [status, setStatus] = useState<
     "loading" | "ready" | "error" | "unavailable"
   >("loading");
-  const [source, setSource] = useState<"demo" | "onchain">("onchain");
 
   useEffect(() => {
     const id = setTimeout(() => {
-      if (DEMO_MODE) {
-        setAlerts(demoWhaleAlerts());
-        setStatus("ready");
-        setSource("demo");
-        return;
-      }
-      setSource("onchain");
       if (holdersData.status === "loading") return;
 
       if (holdersData.status !== "ready" || holdersData.holders.length === 0) {
@@ -60,6 +51,6 @@ export function useWhaleAlerts(refreshMs = 60_000) {
     alerts,
     status: status as "ready" | "unavailable",
     thresholdMulo: WHALE_THRESHOLD_MULO,
-    source,
+    source: "onchain" as const,
   };
 }

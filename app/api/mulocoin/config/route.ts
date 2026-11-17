@@ -10,7 +10,7 @@ import {
 import { PUMPAPI_BASE_URL } from "@/lib/trading/pumpfun/gateway";
 import { getPumpFunConfig } from "@/lib/pumpfun-config";
 import { MULOCOIN } from "@/lib/mulocoin";
-import { DEMO_MODE, TARGET_NETWORK } from "@/lib/constants";
+import { TARGET_NETWORK } from "@/lib/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,9 +89,9 @@ export async function GET() {
     data: {
       checkedAt: new Date().toISOString(),
       mint: MULOCOIN.mint,
-      demoMode: DEMO_MODE,
+      demoMode: false,
       summary: {
-        status: !DEMO_MODE && enabled ? "synchronized" : "degraded",
+        status: enabled ? "synchronized" : "degraded",
         tradingEnabled: enabled,
         synchronizationMatch: enabled && config.configured,
         reason: !enabled

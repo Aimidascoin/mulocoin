@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { GlassCard } from "@/components/ui/GlassCard";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Risk Disclosure",
   description:
     "Important risk disclosures for MuloCoin ($MULO) — trading risks, volatility, and smart-contract considerations.",
-};
+  path: "/risk-disclosure",
+
+});
 
 export default function RiskDisclosurePage() {
   return (

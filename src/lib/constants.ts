@@ -10,8 +10,6 @@ export const MAINNET_GENESIS_HASH =
   "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 export const EXPLORER_BASE_URL = "https://explorer.solana.com";
 
-export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
-
 export const RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
   "https://api.mainnet-beta.solana.com";
@@ -27,8 +25,6 @@ export const SOCIAL_LINKS = {
   twitter: process.env.NEXT_PUBLIC_TWITTER_URL || "https://x.com/MuloCoin",
   telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL || "https://t.me/MuloCoin",
   discord: process.env.NEXT_PUBLIC_DISCORD_URL || "https://discord.gg/gcMQwPkwR==",
-  whatsapp:
-    process.env.NEXT_PUBLIC_WHATSAPP_URL || "https://wa.me/27712836773",
 };
 
 export const INFRASTRUCTURE_ATTRIBUTION = (
