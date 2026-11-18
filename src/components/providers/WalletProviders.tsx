@@ -10,6 +10,7 @@ import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import { useStandardWalletAdapters } from "@solana/wallet-standard-wallet-adapter-react";
 import { RPC_URL } from "@/lib/constants";
+import { getErrorName, getFriendlyError } from "@/lib/wallet/wallet-service";
 import { WalletConnectionProvider } from "@/context/wallet/WalletConnectionProvider";
 import { PriceProvider } from "@/context/prices/PriceProvider";
 
@@ -50,8 +51,23 @@ export function WalletProviders({ children }: { children: ReactNode }) {
       <WalletProvider
         wallets={wallets}
         autoConnect
-        onError={(error) => {
+        onError={(error, adapter) => {
           console.error("Wallet adapter error:", error);
+          void fetch("/api/trade/diagnostics", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              stage: "adapter-error",
+              adapter: adapter?.name ?? null,
+              errorName: getErrorName(error),
+              error: getFriendlyError(error),
+              raw: error instanceof Error ? error.message : String(error),
+              url: typeof window !== "undefined" ? window.location.href : null,
+            }),
+            keepalive: true,
+          }).catch(() => {
+            // reporting must never break the wallet adapter
+          });
         }}
       >
         <WalletStateReporter />

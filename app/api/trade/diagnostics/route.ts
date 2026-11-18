@@ -6,6 +6,7 @@ const MAX_LENGTH = 400;
 const ALLOWED_KEYS = new Set([
   "stage",
   "error",
+  "errorName",
   "connected",
   "hasPublicKey",
   "adapter",

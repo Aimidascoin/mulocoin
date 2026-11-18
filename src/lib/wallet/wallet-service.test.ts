@@ -4,6 +4,7 @@ import {
   buildExplorerUrl,
   createHandoffGuard,
   detectWallets,
+  getErrorName,
   getFriendlyError,
   getMobileWalletOpenLinks,
 } from "@/lib/wallet/wallet-service";
@@ -202,6 +203,27 @@ describe("getFriendlyError", () => {
     expect(getFriendlyError(wrapper)).toBe("Wallet connection was cancelled.");
   });
 
+  it("maps a wallet connection failure to actionable copy", () => {
+    expect(getFriendlyError(new Error("Wallet connection failed"))).toBe(
+      "Your wallet could not complete the connection request. Approve it in your wallet and try again."
+    );
+  });
+
+  it("maps an overlapping wallet request to actionable copy", () => {
+    expect(getFriendlyError(new Error("Connection request already in progress"))).toBe(
+      "A connection request is already open. Approve or reject it in your wallet, then try again."
+    );
+  });
+
+  it("maps typed WalletConnectionError even when it carries no message", () => {
+    const err = new Error();
+    err.name = "WalletConnectionError";
+    expect(getFriendlyError(err)).toBe(
+      "Your wallet could not complete the connection request. Approve it in your wallet and try again."
+    );
+    expect(getErrorName(err)).toBe("WalletConnectionError");
+  });
+
   it("keeps a safe generic message when there is nothing to explain", () => {
     expect(getFriendlyError(new Error())).toBe(
       "Unable to connect to your wallet. Please try again."
@@ -209,5 +231,6 @@ describe("getFriendlyError", () => {
     expect(getFriendlyError(undefined)).toBe(
       "Unable to connect to your wallet. Please try again."
     );
+    expect(getErrorName(undefined)).toBeNull();
   });
 });

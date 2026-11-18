@@ -198,6 +198,14 @@ const FRIENDLY_ERROR_MATCHERS: Array<[RegExp, string]> = [
     /User rejected the request|User rejected|Request was rejected|rejected by the|denied the request|denied by the/i,
     "Wallet connection was cancelled.",
   ],
+  [
+    /already in progress|pending (?:connect|connection) request|connection request already/i,
+    "A connection request is already open. Approve or reject it in your wallet, then try again.",
+  ],
+  [
+    /wallet connection failed|failed to connect|could not connect|connection failed/i,
+    "Your wallet could not complete the connection request. Approve it in your wallet and try again.",
+  ],
   [/not detected|not found|not installed|not ready|wallet not |isn't installed|not available|no wallet/i,
     "This wallet is not available on this device.",
   ],
@@ -232,47 +240,75 @@ const ERROR_NAME_MESSAGES: Record<string, string> = {
   WalletDisconnectedError: "Your wallet disconnected before the connect finished. Try again.",
   WalletPublicKeyError: "Your wallet didn't share its address. Unlock it and try again.",
   WalletKeypairError: "Your wallet couldn't complete the request. Try again.",
+  WalletConnectionError:
+    "Your wallet could not complete the connection request. Approve it in your wallet and try again.",
 };
 
-function deepErrorMessage(raw: unknown): string {
+const GENERIC_ERROR_NAMES = new Set([
+  "Error",
+  "TypeError",
+  "RangeError",
+  "ReferenceError",
+  "EvalError",
+  "SyntaxError",
+  "URIError",
+  "AggregateError",
+]);
+
+function errorChain(raw: unknown): WalletErrorLike[] {
   const seen = new Set<object>();
-  const genericNames = new Set([
-    "Error",
-    "TypeError",
-    "RangeError",
-    "ReferenceError",
-    "EvalError",
-    "SyntaxError",
-    "URIError",
-    "AggregateError",
-  ]);
+  const chain: WalletErrorLike[] = [];
   let current: unknown = raw;
   while (typeof current === "object" && current !== null && !seen.has(current)) {
     seen.add(current);
     const candidate = current as WalletErrorLike;
+    chain.push(candidate);
+    current = candidate.error;
+  }
+  return chain;
+}
+
+function deepErrorMessage(raw: unknown): string {
+  for (const candidate of errorChain(raw)) {
     if (candidate.message && String(candidate.message).trim()) {
       return String(candidate.message).trim();
     }
     if (
       candidate.name &&
-      !genericNames.has(candidate.name) &&
+      !GENERIC_ERROR_NAMES.has(candidate.name) &&
       String(candidate.name).trim()
     ) {
       return String(candidate.name).trim();
     }
-    current = candidate.error;
   }
-  const fallback = typeof raw === "string" ? raw : "";
-  return fallback.trim();
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+/** Typed adapter error name, including errors wrapped by the provider. */
+export function getErrorName(raw: unknown): string | null {
+  for (const candidate of errorChain(raw)) {
+    if (
+      candidate.name &&
+      !GENERIC_ERROR_NAMES.has(candidate.name) &&
+      String(candidate.name).trim()
+    ) {
+      return String(candidate.name).trim();
+    }
+  }
+  return null;
 }
 
 export function getFriendlyError(raw: unknown): string {
   const message = deepErrorMessage(raw);
+  const name = getErrorName(raw);
 
   for (const [pattern, friendly] of FRIENDLY_ERROR_MATCHERS) {
     if (pattern.test(message)) return friendly;
   }
 
+  if (name && ERROR_NAME_MESSAGES[name]) {
+    return ERROR_NAME_MESSAGES[name];
+  }
   if (message && ERROR_NAME_MESSAGES[message]) {
     return ERROR_NAME_MESSAGES[message];
   }

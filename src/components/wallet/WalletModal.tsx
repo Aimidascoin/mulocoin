@@ -7,6 +7,7 @@ import type { WalletName } from "@solana/wallet-adapter-base";
 import {
   createHandoffGuard,
   detectWallets,
+  getErrorName,
   getFriendlyError,
   getMobileWalletOpenLinks,
   type MobileWalletLinks,
@@ -24,6 +25,34 @@ const WALLETS: Array<{ name: string; url: string }> = [
 interface WalletModalProps {
   open: boolean;
   onClose: () => void;
+}
+
+/** One connect request at a time, shared by every mounted WalletModal. */
+let inFlightConnect: Promise<void> | null = null;
+
+/** Poll React/adapter state without inventing a wallet session. */
+function waitFor(predicate: () => boolean, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (predicate()) return resolve(true);
+      if (Date.now() - started >= timeoutMs) return resolve(false);
+      window.setTimeout(tick, 50);
+    };
+    tick();
+  });
+}
+
+/** Coalesce double-clicks and every modal instance into one wallet request. */
+async function withSingleConnect(task: () => Promise<void>): Promise<void> {
+  if (inFlightConnect) return inFlightConnect;
+  const run = task();
+  inFlightConnect = run;
+  try {
+    await run;
+  } finally {
+    if (inFlightConnect === run) inFlightConnect = null;
+  }
 }
 
 /**
@@ -108,8 +137,15 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     connectedRef.current = Boolean(connected && publicKey);
   }, [connected, publicKey]);
 
+  const connectingRef = useRef<boolean>(false);
+  useEffect(() => {
+    connectingRef.current = connecting;
+  }, [connecting]);
+
+  const walletRef = useRef<typeof wallet>(null);
   const selectedWalletRef = useRef<string | null>(null);
   useEffect(() => {
+    walletRef.current = wallet;
     selectedWalletRef.current = wallet?.adapter.name ?? null;
   }, [wallet]);
 
@@ -197,9 +233,10 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
       const started = Date.now();
       const tick = () => {
         if (connectedRef.current) return resolve();
-        // Fallback: check the wallet adapter directly in case the React
-        // state hasn't propagated yet.
-        if (wallet?.adapter?.connected && wallet?.adapter?.publicKey) {
+        // Fallback: check the live selected adapter instead of the closure
+        // captured when this connect attempt started.
+        const currentWallet = walletRef.current;
+        if (currentWallet?.adapter?.connected && currentWallet.adapter.publicKey) {
           connectedRef.current = true;
           return resolve();
         }
@@ -248,58 +285,93 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   if (!open) return null;
 
   async function handleConnect(option: WalletOption | null, name?: string) {
-    setError(null);
-    setPendingName(name ?? (option ? option.name : "wallet"));
-    const base = {
-      name: option?.name ?? name ?? null,
-      adapter: option?.name ?? name ?? null,
-      platform,
-      isMobile,
-      connected,
-      hasPublicKey: Boolean(publicKey),
-      detected: Boolean(option?.available),
-      readyState: option?.readyState ?? null,
-      url: typeof window !== "undefined" ? window.location.href : null,
-    };
-    try {
-      if (option && !connectedRef.current) {
-        const target = option?.name ?? name;
-        let attempts = 0;
-        while (selectedWalletRef.current !== target && attempts < 100) {
-          select(target as WalletName);
-          await new Promise((resolve) => setTimeout(resolve, 10));
-          attempts += 1;
+    const target = option?.name ?? name ?? "wallet";
+    await withSingleConnect(async () => {
+      setError(null);
+      setPendingName(name ?? option?.name ?? "wallet");
+      const base = {
+        name: target,
+        adapter: target,
+        platform,
+        isMobile,
+        connected,
+        hasPublicKey: Boolean(publicKey),
+        detected: Boolean(option?.available),
+        readyState: option?.readyState ?? null,
+        url: typeof window !== "undefined" ? window.location.href : null,
+      };
+      void reportWalletDiagnostics({ ...base, stage: "connect-start", error: null });
+
+      try {
+        // autoConnect can still own the adapter when the modal is opened.
+        // Let it settle before starting a second wallet request.
+        await waitFor(() => !connectingRef.current, 5_000);
+
+        if (option && !connectedRef.current && selectedWalletRef.current !== target) {
+          // A selection can be cleared when the previous adapter disconnects.
+          // Re-select at most twice; the old 100x/10ms loop could fire several
+          // requests at one wallet and return before React committed the choice.
+          let selected = false;
+          for (let attempt = 0; attempt < 2 && !selected; attempt += 1) {
+            select(target as WalletName);
+            selected = await waitFor(
+              () => selectedWalletRef.current === target,
+              3_000
+            );
+          }
+          if (!selected) {
+            throw new Error("This wallet could not be selected. Please try again.");
+          }
         }
-        if (selectedWalletRef.current !== target) {
-          throw new Error("This wallet could not be selected. Please try again.");
+
+        await connectRef.current();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await waitForRealConnection(25_000);
+        void reportWalletDiagnostics({
+          ...base,
+          stage: "connect-success",
+          error: null,
+        });
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : String(err);
+        const errorName = getErrorName(err);
+
+        // Never report failure if the wallet did establish a real session.
+        const currentWallet = walletRef.current;
+        const reallyConnected =
+          connectedRef.current ||
+          Boolean(
+            currentWallet?.adapter?.connected && currentWallet.adapter.publicKey
+          );
+        if (reallyConnected) {
+          connectedRef.current = true;
+          void reportWalletDiagnostics({
+            ...base,
+            stage: "connect-recovered",
+            error: raw,
+            errorName,
+          });
+          return;
         }
+
+        const friendly = getFriendlyError(err);
+        setError(friendly);
+        notify({
+          title: "Connection failed",
+          message: friendly,
+          variant: "error",
+        });
+        void reportWalletDiagnostics({
+          ...base,
+          stage: "connect-error",
+          error: friendly,
+          raw,
+          errorName,
+        });
+      } finally {
+        setPendingName(null);
       }
-      await connectRef.current();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      await waitForRealConnection(25_000);
-      void reportWalletDiagnostics({
-        ...base,
-        stage: "connect-success",
-        error: null,
-      });
-    } catch (err) {
-      const raw = err instanceof Error ? err.message : String(err);
-      const friendly = getFriendlyError(err);
-      setError(friendly);
-      notify({
-        title: "Connection failed",
-        message: friendly,
-        variant: "error",
-      });
-      void reportWalletDiagnostics({
-        ...base,
-        stage: "connect-error",
-        error: friendly,
-        raw,
-      });
-    } finally {
-      setPendingName(null);
-    }
+    });
   }
 
   /**
