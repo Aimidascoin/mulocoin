@@ -47,6 +47,7 @@ still missing. It is updated after every stage.
 | 24 | Remove duplicate RPC 429 retries | DONE | `@solana/web3.js` was retrying every HTTP 429 five times with exponential backoff (~7.5s) on top of the app's own endpoint rotation, causing 45–100s responses and a flood of "Retrying after ..." logs. All `Connection` instances now set `disableRetryOnRateLimit: true`; `resilientFetch` / `withRpcRotation` remain the only retry owners. 1 new regression test. |
 | 25 | Wallet connection failure after ~2s | DONE | Hardened `WalletModal`: removed the 100x/10ms `select()` loop in favour of at most two committed selections, waits for any in-flight adapter `autoConnect` before a manual connect, and coalesces every modal/double-click into one connect request. A real adapter session now wins over a late error event. `getFriendlyError()` explains wallet connection failures and overlapping requests; typed `WalletConnectionError` is covered. Adapter errors and `connect-start` / `connect-recovered` are recorded in `/api/trade/diagnostics`. 3 new tests. |
 | 26 | Remove competing background wallet prompt | DONE | Deep diagnostics review showed no `connect-error` / `adapter-error` after stage 25 — only `state-disconnected`. The remaining ~2s failure path was `autoConnect`, which can open a wallet prompt on page load that rejects before the user clicks Connect. `WalletProvider` now uses `autoConnect={false}`; wallet connections happen only from an explicit user action. Added `modal-open`, `select-attempt` and `connect-invoked` diagnostics with stored wallet name, detected wallets, selected wallet and connecting state. |
+| 27 | False "Deposit failed" + cross-provider position | DONE | On-chain audit of `CjuMwb…QKn` proved both 0.09 SOL deposits settled (17 Nov → JitoSOL `0.068595283`, 18 Nov → mSOL `0.063429815`), but a confirmation timeout or a 503 from the verify/position APIs was shown as "Deposit failed" and left the previous provider's balance on screen. `confirmSentTransaction()` now falls back to signature status before calling a timeout a failure; deposit basis is recorded as soon as the signature is final; verification became best-effort with an honest warning; position reads are request-scoped and provider/wallet validated, and cleared on selection change. Both adapters verify with `searchTransactionHistory: true`. The profit tracker now offers "Forget saved record" when a basis is flagged stale, so a wrong local note can be cleared without touching on-chain tokens. 4 new tests. |
 
 ---
 
@@ -412,7 +413,13 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_9D2iWsp28TGkkU4bmYKTngSLpw9z`
+- Latest production deployment: `dpl_GFbxzoFBJRNfUnuDTqy881VrBrXe`
+  (`mulocoin-dashboard-wymwmplvi-herberts-projects-c74116c1.vercel.app`, READY, aliased to
+  `mulocoin.online` / `www.mulocoin.online`, 2026-11-18). Stage 27 fix. Verified live after deploy:
+  - `/api/liquid-staking/position` for `CjuMwbNp1fR2MKLiSFA1PqJJfYN6My3BkDHaj8zQLQKn` returns HTTP 200
+    for both providers: mSOL `0.063429815` (≈0.090000 SOL) and JitoSOL `0.068595283` (≈0.090013 SOL).
+  - Gates: `tsc` clean, ESLint 0 errors / 9 pre-existing warnings, 391 passed / 12 skipped, `npm run build` clean.
+- Previous production deployment: `dpl_9D2iWsp28TGkkU4bmYKTngSLpw9z`
   (`mulocoin-dashboard-kdp8yyber-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
   `mulocoin.online` / `www.mulocoin.online`, 2026-11-18). Verified live:
   - `/trade` HTTP 200 (0.9s), wallet snapshot HTTP 200 (0.6s), 1m candles HTTP 200 (2.2s).

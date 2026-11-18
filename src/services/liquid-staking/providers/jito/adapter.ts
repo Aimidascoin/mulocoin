@@ -135,7 +135,11 @@ export class JitoAdapter implements ProviderAdapter {
     wallet: string;
   }): Promise<{ verified: boolean; tokenBalance: number; exchangeRate: number }> {
     const connection = connectionFor(params.network);
-    const status = await connection.getSignatureStatus(params.signature);
+    // searchTransactionHistory keeps older, already-settled deposits verifiable
+    // once the signature is no longer in the recent-status cache.
+    const status = await connection.getSignatureStatus(params.signature, {
+      searchTransactionHistory: true,
+    });
     const confirmed =
       status.value?.confirmationStatus === "confirmed" ||
       status.value?.confirmationStatus === "finalized";

@@ -126,7 +126,12 @@ export class MarinadeAdapter implements ProviderAdapter {
   }): Promise<{ verified: boolean; tokenBalance: number; exchangeRate: number }> {
     const connection = connectionFor(params.network);
     // Confirm the transaction
-    const status = await connection.getSignatureStatus(params.signature);
+    // searchTransactionHistory matters for deposits verified after the tx has
+    // dropped out of the recent-status cache — otherwise a settled deposit is
+    // wrongly reported as "not confirmed".
+    const status = await connection.getSignatureStatus(params.signature, {
+      searchTransactionHistory: true,
+    });
     const confirmed =
       status.value?.confirmationStatus === "confirmed" ||
       status.value?.confirmationStatus === "finalized";

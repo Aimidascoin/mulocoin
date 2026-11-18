@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { usePrices } from "@/context/prices/PriceProvider";
@@ -21,6 +21,7 @@ import {
   type GrowthSnapshot,
 } from "@/lib/staking/growth-history";
 import { GrowthBars } from "@/components/staking/GrowthBars";
+import { confirmSentTransaction } from "@/lib/wallet/transaction-confirmation";
 import { Transaction } from "@solana/web3.js";
 
 type ProviderId = "marinade" | "jito";
@@ -215,31 +216,49 @@ export function LiquidStakingPanel() {
     return () => clearTimeout(t);
   }, [loadCompare]);
 
+  // A failed or late position request must never leave another provider's (or
+  // another wallet's) balance on screen. Every request carries an id; only the
+  // newest one may write to the visible position.
+  const positionRequestRef = useRef(0);
+
   const loadPosition = useCallback(async () => {
-    if (!connected || !publicKey) {
+    const wallet = connected && publicKey ? publicKey.toBase58() : null;
+    const requestId = ++positionRequestRef.current;
+    if (!wallet) {
       setPosition(null);
       return;
     }
     setPositionLoading(true);
     try {
       const res = await fetch(
-        `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=${network}&provider=${providerId}`,
+        `/api/liquid-staking/position?wallet=${wallet}&network=${network}&provider=${providerId}`,
         { cache: "no-store" }
       );
       const json = await res.json();
-      if (json?.success) setPosition(json.data);
+      if (requestId !== positionRequestRef.current) return;
+      const data = json?.success ? (json.data as PositionData) : null;
+      if (data && data.wallet === wallet && data.provider === providerId) {
+        setPosition(data);
+      } else {
+        setPosition(null);
+      }
     } catch {
-      // non-fatal
+      if (requestId === positionRequestRef.current) setPosition(null);
     } finally {
-      setPositionLoading(false);
+      if (requestId === positionRequestRef.current) setPositionLoading(false);
     }
   }, [connected, publicKey, network, providerId]);
 
+  // Clear immediately on selection/wallet change so the old provider's numbers
+  // cannot linger while the new request is in flight.
   useEffect(() => {
-    if (!connected || !publicKey) {
-      const t = setTimeout(() => setPosition(null), 0);
-      return () => clearTimeout(t);
-    }
+    positionRequestRef.current += 1;
+    const t = setTimeout(() => setPosition(null), 0);
+    return () => clearTimeout(t);
+  }, [providerId, network, publicKey]);
+
+  useEffect(() => {
+    if (!connected || !publicKey) return;
     const t = setTimeout(() => void loadPosition(), 0);
     return () => clearTimeout(t);
   }, [connected, publicKey, loadPosition]);
@@ -358,7 +377,13 @@ export function LiquidStakingPanel() {
       setExitStatus("Awaiting wallet signature…");
       const sig = await sendTransaction(tx, connection);
       setExitStatus("Confirming on-chain…");
-      await connection.confirmTransaction(sig, "confirmed");
+      const confirmation = await confirmSentTransaction(connection, sig);
+      if (confirmation.err) throw new Error(`Transaction rejected on-chain: ${confirmation.err}`);
+      if (!confirmation.confirmed) {
+        throw new Error(
+          `Exit was sent but is not confirmed yet. Check signature ${sig.slice(0, 8)}… in your wallet before retrying — do not submit a second exit.`
+        );
+      }
 
       // Keep the cost basis honest after a partial exit: the remaining tokens
       // carry the same share of the original deposit. A full exit clears it.
@@ -401,6 +426,7 @@ export function LiquidStakingPanel() {
       notify({ variant: "warning", title: "Amount required", message: "Enter an amount of SOL." });
       return;
     }
+    let txSent = false;
     setTxLoading(true);
     setStatus("Preparing deposit transaction…");
     try {
@@ -425,25 +451,21 @@ export function LiquidStakingPanel() {
 
       setStatus("Awaiting wallet signature…");
       const sig = await sendTransaction(tx, connection);
+      txSent = true;
       setStatus("Confirming on-chain…");
-      await connection.confirmTransaction(sig, "confirmed");
-
-      setStatus("Verifying deposit…");
-      const verifyRes = await fetch("/api/liquid-staking/deposit/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ signature: sig, wallet: publicKey.toBase58(), network, provider: providerId }),
-      });
-      const verifyJson = await verifyRes.json();
-      if (!verifyRes.ok || !verifyJson?.success) {
-        throw new Error(verifyJson?.error ?? "Deposit verification failed.");
+      const confirmation = await confirmSentTransaction(connection, sig);
+      if (confirmation.err) {
+        throw new Error(`Transaction rejected on-chain: ${confirmation.err}`);
+      }
+      if (!confirmation.confirmed) {
+        throw new Error(
+          `Deposit was sent but is not confirmed yet. Check signature ${sig.slice(0, 8)}… in your wallet before retrying — do not send a second deposit.`
+        );
       }
 
-      notify({
-        variant: "success",
-        title: "Deposited",
-        message: `Received ~${formatNumber(verifyJson.data.tokenBalance, 6)} ${provider?.tokenSymbol ?? "mSOL"}. Tx: ${sig.slice(0, 8)}…`,
-      });
+      // Signature is final: record the basis before any optional balance check.
+      // A verify hiccup must never lose the deposit record or make a settled
+      // deposit look like a failure.
       const prev = liquidRecord ?? loadLiquidRecord(walletKey, providerId);
       saveLiquidRecord({
         provider: providerId,
@@ -452,12 +474,42 @@ export function LiquidStakingPanel() {
         date: prev?.date ?? Date.now(),
       }, walletKey);
       setLiquidRecord(loadLiquidRecord(walletKey, providerId));
+
+      setStatus("Checking balance…");
+      let receivedTokens: number | null = null;
+      try {
+        const verifyRes = await fetch("/api/liquid-staking/deposit/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ signature: sig, wallet: publicKey.toBase58(), network, provider: providerId }),
+        });
+        const verifyJson = await verifyRes.json();
+        if (verifyRes.ok && verifyJson?.success) {
+          const balance = Number(verifyJson?.data?.tokenBalance);
+          if (Number.isFinite(balance) && balance > 0) receivedTokens = balance;
+        }
+      } catch {
+        // Best effort — the position reload below reads the same on-chain state.
+      }
+
+      notify({
+        variant: receivedTokens === null ? "warning" : "success",
+        title: receivedTokens === null ? "Deposit confirmed" : "Deposited",
+        message:
+          receivedTokens === null
+            ? `On-chain deposit confirmed (${sig.slice(0, 8)}…). Balance check is temporarily unavailable; it will refresh automatically.`
+            : `Received ~${formatNumber(receivedTokens, 6)} ${provider?.tokenSymbol ?? "mSOL"}. Tx: ${sig.slice(0, 8)}…`,
+      });
       setStatus(`Success. Signature: ${sig}`);
       await Promise.all([loadPosition(), loadAllPositions()]);
       announceLiquidUpdate();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      notify({ variant: "error", title: "Deposit failed", message: msg });
+      notify({
+        variant: "error",
+        title: txSent ? "Deposit sent — check status" : "Deposit failed",
+        message: msg,
+      });
       setStatus(`Failed: ${msg}`);
     } finally {
       setTxLoading(false);
@@ -871,9 +923,28 @@ export function LiquidStakingPanel() {
           <div className="flex justify-between"><span className="muted-text">Gain</span><span className="text-foreground">{formatNumber(position.solEquivalent - liquidRecord.initialSol, 6)} SOL ({profitPct(liquidRecord.initialSol, position.solEquivalent)?.toFixed(2) ?? "—"}%)</span></div>
           <div className="flex justify-between"><span className="muted-text">Days staked</span><span className="text-foreground">{daysSince(liquidRecord.date).toFixed(1)}</span></div>
           {staleBasis && (
-            <div className="text-amber-300/90 text-[0.6rem]">
-              ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
-              to another wallet or be an old record; this gain reading may be wrong.
+            <div className="text-amber-300/90 text-[0.6rem] space-y-1">
+              <div>
+                ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
+                to another wallet or be an old record; this gain reading may be wrong.
+              </div>
+              <button
+                type="button"
+                title="Clears only this browser's saved deposit amount. Your tokens on the blockchain are untouched."
+                onClick={() => {
+                  if (!walletKey) return;
+                  clearLiquidRecord(walletKey, providerId);
+                  setLiquidRecord(null);
+                  notify({
+                    variant: "info",
+                    title: "Saved record cleared",
+                    message: "Only this browser's deposit note was removed. Your staked tokens are unchanged.",
+                  });
+                }}
+                className="rounded-lg border border-amber-300/30 px-2 py-1 font-semibold hover:border-amber-300/60"
+              >
+                Forget saved record
+              </button>
             </div>
           )}
           <div className="text-[0.6rem] muted-text italic">Measured from the local record + live exchange rate. Not an accounting statement.</div>
