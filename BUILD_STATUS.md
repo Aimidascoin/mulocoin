@@ -46,6 +46,7 @@ still missing. It is updated after every stage.
 | 23 | Stable connected-wallet balances | DONE | Fixed "Loading balance..." that hung or flashed every 15/30s and balances that vanished after a few seconds. `src/context/wallet/balance-state.ts` is a pure, tested reducer: loading only before the first reading for a wallet, stale-while-revalidate on transient failure, error only with no prior data. `WalletConnectionProvider` no longer depends on `prices` (15s poll only), aborts requests after 15s, and derives USD values from live prices. `WalletButton` always shows a known balance. `server-balances.ts` parallelises independent RPC reads and bounds them with timeouts. 7 new tests. |
 | 24 | Remove duplicate RPC 429 retries | DONE | `@solana/web3.js` was retrying every HTTP 429 five times with exponential backoff (~7.5s) on top of the app's own endpoint rotation, causing 45–100s responses and a flood of "Retrying after ..." logs. All `Connection` instances now set `disableRetryOnRateLimit: true`; `resilientFetch` / `withRpcRotation` remain the only retry owners. 1 new regression test. |
 | 25 | Wallet connection failure after ~2s | DONE | Hardened `WalletModal`: removed the 100x/10ms `select()` loop in favour of at most two committed selections, waits for any in-flight adapter `autoConnect` before a manual connect, and coalesces every modal/double-click into one connect request. A real adapter session now wins over a late error event. `getFriendlyError()` explains wallet connection failures and overlapping requests; typed `WalletConnectionError` is covered. Adapter errors and `connect-start` / `connect-recovered` are recorded in `/api/trade/diagnostics`. 3 new tests. |
+| 26 | Remove competing background wallet prompt | DONE | Deep diagnostics review showed no `connect-error` / `adapter-error` after stage 25 — only `state-disconnected`. The remaining ~2s failure path was `autoConnect`, which can open a wallet prompt on page load that rejects before the user clicks Connect. `WalletProvider` now uses `autoConnect={false}`; wallet connections happen only from an explicit user action. Added `modal-open`, `select-attempt` and `connect-invoked` diagnostics with stored wallet name, detected wallets, selected wallet and connecting state. |
 
 ---
 
@@ -411,14 +412,16 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_DDayPmPYvujAXyT1bJtrUV4ieiPs`
-  (`mulocoin-dashboard-4fqhqihpn-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
+- Latest production deployment: `dpl_9D2iWsp28TGkkU4bmYKTngSLpw9z`
+  (`mulocoin-dashboard-kdp8yyber-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
   `mulocoin.online` / `www.mulocoin.online`, 2026-11-18). Verified live:
-  - `/trade` HTTP 200 (1.3s), wallet snapshot HTTP 200 (0.8s), 1m candles HTTP 200 (2.1s).
-  - Wallet connection flow now emits `connect-start`, `connect-success` / `connect-recovered` or
-    `connect-error` diagnostics with typed error names; adapter callback errors emit
-    `adapter-error`.
-  - Previous deployments: `dpl_83LdkR9cLnqrES6t5AkteH7uWsTg` (duplicate 429 retry fix),
+  - `/trade` HTTP 200 (0.9s), wallet snapshot HTTP 200 (0.6s), 1m candles HTTP 200 (2.2s).
+  - Wallet connections are explicit only (`autoConnect={false}`). Diagnostics now include
+    `modal-open`, `select-attempt`, `connect-start`, `connect-invoked`, `connect-success` /
+    `connect-recovered` / `connect-error` and `adapter-error`, with typed error names and
+    stored/detected/selected wallet state.
+  - Previous deployments: `dpl_DDayPmPYvujAXyT1bJtrUV4ieiPs` (single in-flight connect),
+    `dpl_83LdkR9cLnqrES6t5AkteH7uWsTg` (duplicate 429 retry fix),
     `dpl_5eZMFhLaUuyK8yyv9wvBokMeRoPv` (stable wallet balances).
   - `/api/wallet/7GtSarEHjTJ6RC7L2bYfkNr5SXMBy98Kp7fr971apEPG` returns HTTP 200 with real
     mainnet balances (`solBalance: 0.451727255`, `muloBalance: 4587720.877661`,

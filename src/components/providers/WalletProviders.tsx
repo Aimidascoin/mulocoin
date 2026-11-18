@@ -50,7 +50,10 @@ export function WalletProviders({ children }: { children: ReactNode }) {
     <ConnectionProvider endpoint={endpoint}>
       <WalletProvider
         wallets={wallets}
-        autoConnect
+        // No background wallet request. autoConnect can open a wallet prompt on
+        // page load that rejects after ~2s before the user clicks Connect,
+        // which surfaces as "wallet connection failed" in the wallet UI.
+        autoConnect={false}
         onError={(error, adapter) => {
           console.error("Wallet adapter error:", error);
           void fetch("/api/trade/diagnostics", {

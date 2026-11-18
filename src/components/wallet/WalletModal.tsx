@@ -175,6 +175,35 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     [wallets, signMessage, signTransaction, isMobile]
   );
 
+  // Snapshot the pre-connect state once when the modal opens. A failure before
+  // handleConnect() runs is otherwise invisible in diagnostics.
+  const modalSnapshotRef = useRef<Record<string, unknown>>({});
+  useEffect(() => {
+    let storedWallet: string | null = null;
+    try {
+      storedWallet = window.localStorage.getItem("walletName");
+    } catch {
+      storedWallet = null;
+    }
+    modalSnapshotRef.current = {
+      connecting,
+      connected,
+      hasPublicKey: Boolean(publicKey),
+      selectedWallet: wallet?.adapter.name ?? null,
+      storedWallet,
+      detectedWallets: options.map((option) => option.name).join(","),
+    };
+  }, [connecting, connected, publicKey, wallet, options]);
+
+  useEffect(() => {
+    if (!open) return;
+    void reportWalletDiagnostics({
+      ...modalSnapshotRef.current,
+      stage: "modal-open",
+      error: null,
+    });
+  }, [open]);
+
   // The hardcoded rows keep a stable order and offer install links for the
   // flagship wallets; anything else detected on the device (wallet-standard
   // wallets like Jupiter's extension or in-app browser) is appended so no
@@ -313,6 +342,13 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           // requests at one wallet and return before React committed the choice.
           let selected = false;
           for (let attempt = 0; attempt < 2 && !selected; attempt += 1) {
+            void reportWalletDiagnostics({
+              ...base,
+              stage: "select-attempt",
+              error: null,
+              attempt: attempt + 1,
+              selectedWallet: selectedWalletRef.current,
+            });
             select(target as WalletName);
             selected = await waitFor(
               () => selectedWalletRef.current === target,
@@ -324,6 +360,13 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           }
         }
 
+        void reportWalletDiagnostics({
+          ...base,
+          stage: "connect-invoked",
+          error: null,
+          selectedWallet: selectedWalletRef.current,
+          connecting: connectingRef.current,
+        });
         await connectRef.current();
         await new Promise((resolve) => setTimeout(resolve, 50));
         await waitForRealConnection(25_000);
