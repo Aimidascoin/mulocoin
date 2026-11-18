@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
+  getServerConnection,
   resilientFetch,
   rpcResultUnusable,
   resetPreferredRpcUrl,
@@ -116,5 +117,29 @@ describe("resilientFetch", () => {
       id: 1,
       result: [{ signature: "ok" }],
     });
+  });
+});
+
+describe("getServerConnection", () => {
+  it("does not stack web3.js 429 retries on top of endpoint rotation", async () => {
+    const retryLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    let calls = 0;
+    globalThis.fetch = vi.fn(async () => {
+      calls++;
+      return rpcResponse({}, 429);
+    }) as unknown as typeof fetch;
+
+    const connection = getServerConnection();
+    await expect(connection.getGenesisHash()).rejects.toThrow(/429/);
+
+    // resilientFetch rotates endpoints; web3.js's built-in 5x exponential
+    // backoff would additionally log "Retrying after ..." and multiply the
+    // latency by ~7.5s per RPC call.
+    expect(calls).toBeGreaterThan(0);
+    expect(
+      retryLog.mock.calls.some(([message]) =>
+        String(message).includes("Retrying after")
+      )
+    ).toBe(false);
   });
 });

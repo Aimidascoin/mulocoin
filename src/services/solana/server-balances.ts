@@ -56,7 +56,14 @@ async function withRpcRotation<T>(fn: (c: Connection) => Promise<T>): Promise<T>
   for (const url of urls) {
     try {
       return await withTimeout(
-        fn(new Connection(url, "confirmed")),
+        fn(
+          new Connection(url, {
+            commitment: "confirmed",
+            // withRpcRotation rotates endpoints on 429; web3.js's built-in
+            // 5x backoff would add ~7.5s per call on top of that.
+            disableRetryOnRateLimit: true,
+          })
+        ),
         RPC_CALL_TIMEOUT_MS,
         "RPC request"
       );

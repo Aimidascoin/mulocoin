@@ -113,6 +113,10 @@ export function getServerConnection(): Connection {
     connection = new Connection(getServerRpcUrls()[0], {
       commitment: "confirmed",
       fetch: resilientFetch,
+      // web3.js otherwise retries a 429 five times with exponential backoff on
+      // top of resilientFetch's own rotation, turning one rate limit into a
+      // 45-100s request. Rotation is handled here, so fail fast instead.
+      disableRetryOnRateLimit: true,
     });
   }
   return connection;

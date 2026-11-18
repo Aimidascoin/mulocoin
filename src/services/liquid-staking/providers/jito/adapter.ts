@@ -16,6 +16,13 @@ const JITO_DECIMALS = 9;
 const JITO_DEVNET_POOL = "JitoY5pcAxWX6iyP2QdFwTznGb8A99PRCUCVVxB46WZ";
 const JITO_DEVNET_MINT = "J1tos8mqbhdGcF3pgj4PCKyVjzWSURcpLZU7pPGHxSYi";
 
+// web3.js otherwise retries a 429 five times with exponential backoff (~7.5s)
+// before giving up. Fail fast to the caller instead of hanging the request.
+const CONNECTION_CONFIG = {
+  commitment: "confirmed",
+  disableRetryOnRateLimit: true,
+} as const;
+
 function poolAddress(network: "mainnet-beta" | "devnet"): PublicKey {
   return new PublicKey(network === "devnet" ? JITO_DEVNET_POOL : JITO_STAKE_POOL);
 }
@@ -26,14 +33,14 @@ function mintAddress(network: "mainnet-beta" | "devnet"): string {
 
 function connectionFor(network: "mainnet-beta" | "devnet"): Connection {
   if (network === "devnet") {
-    return new Connection("https://api.devnet.solana.com", "confirmed");
+    return new Connection("https://api.devnet.solana.com", CONNECTION_CONFIG);
   }
   const heliusKey = process.env.HELIUS_API_KEY?.trim();
   if (heliusKey) {
-    return new Connection(`https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(heliusKey)}`, "confirmed");
+    return new Connection(`https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(heliusKey)}`, CONNECTION_CONFIG);
   }
   const url = process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim() || process.env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com";
-  return new Connection(url, "confirmed");
+  return new Connection(url, CONNECTION_CONFIG);
 }
 
 function serializeTx(tx: Transaction): string {

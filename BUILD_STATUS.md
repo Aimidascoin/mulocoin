@@ -44,6 +44,7 @@ still missing. It is updated after every stage.
 | 21 | Real growth readings, no projections | DONE | Replaced every APY-based profit figure with measured readings. `src/lib/staking/growth-history.ts` stores one daily SOL-balance snapshot per wallet/pathway in the browser; `realGrowth()` unlocks a day/week/month/year bar only when real history exists, otherwise shows "need Nd". Removed `projectGrowth`, `breakEvenDays`, `projectEarnings`/`earningsUsd` and their tests. Exit-fee coverage now reports a real shortfall; a stale saved deposit basis is flagged. |
 | 22 | Wallet-scoped deposit basis | DONE | Liquid cost basis now stored per wallet + provider in `solminer:liquid:wallet-positions:v1`; old browser records migrate once into the wallet that actually holds each token. Two wallets (e.g. Solflare jtoSOL + Jupiter mSOL) in the same browser no longer cross-contaminate "since deposit". Reworded the amber warning to name old records / different wallets instead of assuming a withdrawal. |
 | 23 | Stable connected-wallet balances | DONE | Fixed "Loading balance..." that hung or flashed every 15/30s and balances that vanished after a few seconds. `src/context/wallet/balance-state.ts` is a pure, tested reducer: loading only before the first reading for a wallet, stale-while-revalidate on transient failure, error only with no prior data. `WalletConnectionProvider` no longer depends on `prices` (15s poll only), aborts requests after 15s, and derives USD values from live prices. `WalletButton` always shows a known balance. `server-balances.ts` parallelises independent RPC reads and bounds them with timeouts. 7 new tests. |
+| 24 | Remove duplicate RPC 429 retries | DONE | `@solana/web3.js` was retrying every HTTP 429 five times with exponential backoff (~7.5s) on top of the app's own endpoint rotation, causing 45–100s responses and a flood of "Retrying after ..." logs. All `Connection` instances now set `disableRetryOnRateLimit: true`; `resilientFetch` / `withRpcRotation` remain the only retry owners. 1 new regression test. |
 
 ---
 
@@ -387,12 +388,33 @@ Status: DONE (lib, provider, UI, server, tests). Read-only, non-custodial.
   and `--`, regardless of status; the inline header and USD rows follow the
   same rule. No fabricated fallback values — a missing reading is still `--`.
 
+## RPC rate-limit retry storm — 2026-11-18
+
+Status: DONE (server services, adapter connections, test). Read-only, non-custodial.
+
+- A local dev log showed `/api/mulocoin/candles`, `/snapshot`, `/pumpstats`,
+  `/trades` and `/trust` taking 45–100s, with hundreds of
+  `Server responded with 429 ... Retrying after 500ms delay...` lines.
+- The source is `@solana/web3.js`'s built-in transport: it retries an HTTP 429
+  five times with 500ms→4s backoff. `getServerConnection()` already wraps every
+  call in `resilientFetch` (which rotates all configured endpoints), so a rate
+  limit was being retried twice — up to 72 upstream attempts for one call.
+- Every `Connection` in the app now sets `disableRetryOnRateLimit: true`, so the
+  app's bounded `resilientFetch` / `withRpcRotation` loops are the only retry
+  owners. A rate-limited call fails fast instead of hanging the request.
+- The earlier `ReferenceError: ChartAuditCard is not defined` in that log was a
+  stale hot-reload frame from the card's removal; the current
+  `src/components/trading/TradePageClient.tsx` has no such reference and `/trade`
+  serves 200.
+
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_5eZMFhLaUuyK8yyv9wvBokMeRoPv`
-  (`mulocoin-dashboard-pwypzei7u-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
+- Latest production deployment: `dpl_83LdkR9cLnqrES6t5AkteH7uWsTg`
+  (`mulocoin-dashboard-n53y5tizw-herberts-projects-c74116c1.vercel.app`, Ready, aliased to
   `mulocoin.online` / `www.mulocoin.online`, 2026-11-18). Verified live:
+  - `/trade` HTTP 200 (1.3s), wallet snapshot HTTP 200 (0.8s), 1m candles HTTP 200 (2.1s).
+  - Previous deployment: `dpl_5eZMFhLaUuyK8yyv9wvBokMeRoPv` (stable wallet balances).
   - `/api/wallet/7GtSarEHjTJ6RC7L2bYfkNr5SXMBy98Kp7fr971apEPG` returns HTTP 200 with real
     mainnet balances (`solBalance: 0.451727255`, `muloBalance: 4587720.877661`,
     `muvaBalance: 74139728.848345`) in ~0.6–1.1s on warm calls.
