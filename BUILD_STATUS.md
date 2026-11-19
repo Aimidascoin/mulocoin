@@ -1,6 +1,6 @@
 # SOLMINER — Build Status
 
-Last updated: 2026-11-18
+Last updated: 2026-11-19
 
 **Project:** SOLMINER — Non-Custodial Solana Staking Discovery Platform.
 **Current initiative:** Dual-pathway staking (native validator staking + liquid staking) per `docs/STAGE0_AUDIT.md`.
@@ -50,8 +50,47 @@ still missing. It is updated after every stage.
 | 27 | False "Deposit failed" + cross-provider position | DONE | On-chain audit of `CjuMwb…QKn` proved both 0.09 SOL deposits settled (17 Nov → JitoSOL `0.068595283`, 18 Nov → mSOL `0.063429815`), but a confirmation timeout or a 503 from the verify/position APIs was shown as "Deposit failed" and left the previous provider's balance on screen. `confirmSentTransaction()` now falls back to signature status before calling a timeout a failure; deposit basis is recorded as soon as the signature is final; verification became best-effort with an honest warning; position reads are request-scoped and provider/wallet validated, and cleared on selection change. Both adapters verify with `searchTransactionHistory: true`. The profit tracker now offers "Forget saved record" when a basis is flagged stale, so a wrong local note can be cleared without touching on-chain tokens. 4 new tests. |
 | 28 | On-chain deposits in the UI + accurate wallet saldo | DONE | A cleared or never-written browser basis left `/staking` saying "No local deposit record" even though the deposit was settled on-chain. `src/services/liquid-staking/deposit-history.ts` + `GET /api/liquid-staking/deposits` now reconstruct real deposits from the wallet's own signed mainnet transactions: the tx must succeed, touch a verified provider program **and** mint, give the wallet a positive token delta, and yield a positive SOL debit after removing the network fee and any new ATA rent. A shared `useLiquidDeposits()` hook feeds both components: the growth card now shows each deposit's date, SOL in, tokens out and a signature link, and a missing basis is restored idempotently from verified deposits (never overwrites a local note, never resurrects a deliberately cleared one, refuses a balance mismatch rather than inventing a loss). The liquid panel has a "Recent on-chain deposits" list. Wallet saldo now includes liquid staking: `/api/wallet/[address]` reports `marinadeStakedSol`, `jitoStakedSol`, `liquidStakedSol` and `totalSol` from the adapters' live positions; a failed read is `null` (unknown), never `0`. `WalletButton` shows total SOL with a spendable/staked breakdown and includes staked SOL in portfolio USD. Verification against `CjuMwb…QKn` surfaced two real RPC bugs, both fixed: (1) `solana-rpc.publicnode.com` answers `getSignaturesForAddress` with a TRUNCATED non-empty list (1 of 25), which `resilientFetch` accepted — it now keeps the fullest signature list across endpoints for paginated history reads, benefiting trades/candles too; (2) a v0 transaction with unresolved address-table lookups made `message.getAccountKeys()` throw and abort the whole history loop — the parser now uses static keys, resolves loaded addresses best-effort, and never throws. Both deposits (Marinade 0.09 → 0.063429815 mSOL, Jito 0.09 → 0.068595283 JitoSOL) now show; wallet saldo reads `totalSol ≈ 0.18863` (0.00859 spendable + 0.18004 staked). 15 new tests. |
 | 29 | Wallets take long to connect | DONE | The connect handler added human-scale latency on top of the wallet's own approval step: a 5s wait for any in-flight `connecting`, up to 3s of 50ms polling to confirm `select()`, a fixed 50ms sleep, and a 100ms success poll. `src/components/wallet/WalletModal.tsx` now selects the wallet, waits only for React to commit that choice (layout-effect refs + 10ms poll, one render not seconds), fires the real connect immediately, and verifies success from the adapter's authoritative `connected && publicKey` state. No settle wait, no selection poll loop, no sleep. Double-click coalescing and the "never claim connected without a public key" rule are preserved; `autoConnect={false}` stays (no background prompt). Added `src/lib/wallet/connect-helpers.ts` (`hasRealConnection`, `waitFor`) with 6 unit tests. Full gates: tsc clean, lint 0 errors/9 pre-existing warnings, 412 passed/12 skipped, build clean. Deployed to `www.mulocoin.online`. |
+| 30 | Simple real % growth for all stakings | DONE | The growth card now answers only "is my investment growing, and by what % over day / week / month / year". Earnings, invested basis, stale-basis and exit-fee detail were removed from the card (`percentOnly` mode in `GrowthRow`). Liquid mSOL/JitoSOL bars use **real** historical SOL-denominated rates: `GET /api/liquid-staking/rate-history` reads CoinGecko `market_chart?vs_currency=sol` (`msol`, `jito-staked-sol`) over `days=2` (hourly, precise day baseline) and `days=365` (week/month/year), and computes every % inside that ONE consistent series so a market premium can never flip a bar's sign. Rates are cached 30 min client + server with stale-on-failure; `useLstRateHistory()` fetches both providers; `rateGrowthPoints()` maps real changes to bars. Native staking keeps personal daily-snapshot bars (`need Nd`) since it has no traded rate. Bars are green for real growth, red for real decline, with no projections or APY gains. 5 new tests. Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 417 passed/12 skipped, build clean. Deployed `dpl_XW1MiQmTkKhru1dmWmr3wuBPiJhz`, READY, aliased to `www.mulocoin.online`; live `/staking` and both rate-history endpoints verified 200. |
 
 ---
+
+## Simple real % growth for all stakings — 2026-11-19 (stage 30)
+
+Status: DONE. Non-custodial and read-only — the wallet still signs every transaction.
+
+The user asked for one thing: what % did my staking grow over day / week / month / year,
+for every pathway (native, mSOL, JitoSOL), updating automatically — without the earnings,
+deposit-basis, stale-record and exit-fee detail that was cluttering the card. That detail is
+gone from the growth card: `GrowthRow` gained a `percentOnly` mode that keeps the four bars
+and the live balance label and hides everything else. All three rows use it.
+
+- **Liquid staking (mSOL, JitoSOL):** there was no historical rate source in the repo, so
+  every bar was locked. `GET /api/liquid-staking/rate-history?provider=marinade|jito` now
+  reads CoinGecko `market_chart?vs_currency=sol` — the token's SOL price, i.e. its real
+  staking exchange rate — using `msol` and `jito-staked-sol` (note: `marinade-staked-sol`
+  404s). It pulls `days=2` (hourly) for a precise 1-day baseline and current rate, and
+  `days=365` (daily) for the week/month/year baselines. **Every percentage is measured
+  within the same series** (baseline vs. current), so a market premium/discount between
+  CoinGecko and the on-chain rate can no longer flip a bar's sign. This is a measured
+  change, not a projection and not APY arithmetic.
+- **Caching / freshness:** 30-minute server cache (`next: { revalidate: 1800 }` plus an
+  in-memory map) and a 30-minute client module cache in `useLstRateHistory()`. A transient
+  CoinGecko failure serves the last good cache instead of blanking the bars; only a cold
+  failure returns 503, and a missing horizon stays `pending` rather than inventing growth.
+  `useLstRateHistory()` loads on mount and refreshes every 30 minutes, so a page left open
+  keeps picking up real rate movement automatically; a transient failure keeps the last
+  good percentages instead of blanking the bars.
+- **Native staking:** no traded rate exists, so these bars still come from the user's own
+  daily SOL-balance snapshots (`growth-history.ts` / `realGrowth()`) and stay locked with
+  `need Nd` until real history exists.
+- `src/lib/staking/rate-growth.ts` + `rate-growth.test.ts` (5 tests) convert the measured
+  changes into `GrowthPoint[]` — green for real growth, red for real decline — with the SOL
+  label derived from the same percentage.
+
+Verification: production `/staking` returned HTTP 200; both live rate-history endpoints
+returned 200 with real baselines and measured % (including genuine negatives, e.g. Day
+`-0.63%` mSOL / `-0.36%` JitoSOL at deploy time — shown in red, not silently clamped).
+Deployment `dpl_XW1MiQmTkKhru1dmWmr3wuBPiJhz`, READY, aliased to `www.mulocoin.online`.
 
 ## Real growth readings replace projections — 2026-11-17
 

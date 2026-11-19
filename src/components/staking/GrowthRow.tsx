@@ -30,6 +30,8 @@ export interface GrowthRowProps {
   depositsLoading?: boolean;
   /** Empty-state wording, e.g. "No Jito position yet". */
   emptyLabel: string;
+  /** Show only the percentage bars and the live balance — no earnings detail. */
+  percentOnly?: boolean;
 }
 
 /**
@@ -53,6 +55,7 @@ export function GrowthRow({
   deposits = [],
   depositsLoading = false,
   emptyLabel,
+  percentOnly = false,
 }: GrowthRowProps) {
   const coverage = costCoverage(realGainSol, exitFeeSol);
 
@@ -72,8 +75,11 @@ export function GrowthRow({
         <>
           <GrowthBars points={points} />
           <div className="space-y-0.5 text-[0.6rem] muted-text">
-            <div>Live balance {formatSolShort(balanceSol)} · measured changes only</div>
-            {investedSol !== null && realGainSol !== null ? (
+            <div>
+              Live balance {formatSolShort(balanceSol)}
+              {percentOnly ? " · real rate change" : " · measured changes only"}
+            </div>
+            {!percentOnly && investedSol !== null && realGainSol !== null ? (
               <>
                 <div>
                   Invested {formatSolShort(investedSol)}
@@ -90,7 +96,7 @@ export function GrowthRow({
                   </div>
                 )}
               </>
-            ) : (
+            ) : percentOnly ? null : (
               <div>
                 {depositsLoading
                   ? "Checking on-chain deposit history…"
@@ -99,7 +105,7 @@ export function GrowthRow({
                     : "No deposit found on-chain or in this browser — showing snapshot changes only."}
               </div>
             )}
-            {deposits.length > 0 && (
+            {!percentOnly && deposits.length > 0 && (
               <div className="space-y-0.5 pt-0.5">
                 <div className="font-semibold text-foreground/80">On-chain deposits</div>
                 {deposits.map((deposit) => (
@@ -117,7 +123,7 @@ export function GrowthRow({
                 ))}
               </div>
             )}
-            {exitFeeSol !== null && exitFeeSol > 0 ? (
+            {!percentOnly && exitFeeSol !== null && exitFeeSol > 0 ? (
               <div>
                 Exit fee {formatNumber(exitFeePct, 2)}% = {formatSolShort(exitFeeSol)} ·{" "}
                 {coverage === null ? (

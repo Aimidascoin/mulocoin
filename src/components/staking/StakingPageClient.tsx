@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { useLiquidDeposits } from "@/hooks/useLiquidDeposits";
+import { useLstRateHistory } from "@/hooks/useLstRateHistory";
 import { usePrices } from "@/context/prices/PriceProvider";
 import { useToast } from "@/components/ui/toast";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -37,6 +38,7 @@ import { compareLiquidProviders, recommendStaking } from "@/lib/liquid-staking/r
 import type { RecommendationResult, StakingPreference } from "@/lib/liquid-staking/recommendation";
 import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
 import { basisLooksStale, exitCostSol } from "@/lib/staking/growth";
+import { rateGrowthPoints } from "@/lib/staking/rate-growth";
 import {
   recordGrowthSnapshot,
   readGrowthSnapshots,
@@ -131,8 +133,11 @@ export function StakingPageClient() {
   const {
     byProvider: depositsByProvider,
     loading: depositsLoading,
-    refresh: refreshDeposits,
   } = useLiquidDeposits();
+
+  // Real historical SOL rates, so the liquid-staking bars can show the actual
+  // % change over each horizon from day one instead of waiting for snapshots.
+  const { baselines: rateBaselines } = useLstRateHistory();
 
   useEffect(() => {
     const t = setTimeout(() => setNativeRecords(loadNativeRecords()), 0);
@@ -544,6 +549,12 @@ export function StakingPageClient() {
       const exitFeePct = fees.get(id)?.delayedWithdrawalFeePct ?? 0;
       const exitFeeSol = exitCostSol(balanceSol, exitFeePct);
       const investedSol = record?.initialSol ?? null;
+      const baselines = rateBaselines[id];
+      // Real historical rate change is available from day one; fall back to
+      // personal snapshots only if the rate history is unavailable.
+      const points = baselines
+        ? rateGrowthPoints({ baselines, balanceSol })
+        : realPoints(id, balanceSol);
       return {
         id,
         label,
@@ -556,7 +567,7 @@ export function StakingPageClient() {
         basisLooksStale: investedSol !== null && basisLooksStale(investedSol, balanceSol),
         exitFeePct,
         exitFeeSol,
-        points: realPoints(id, balanceSol),
+        points,
         deposits: depositsByProvider[id],
         depositsLoading,
       };
@@ -592,24 +603,11 @@ export function StakingPageClient() {
     nativeCostBasis,
     marinadeSol,
     jitoSol,
+    rateBaselines,
     liquidRecords,
     depositsByProvider,
     depositsLoading,
   ]);
-
-  // Portfolio totals use only measured values: live balances and the real gain
-  // against saved deposit records. No yearly forecast is shown.
-  const growthSummary = useMemo(() => {
-    const funded = growthRows.filter((r) => r.balanceSol > 0);
-    const gains = funded
-      .map((r) => r.realGainSol)
-      .filter((g): g is number => g !== null);
-    return {
-      totalSol: funded.reduce((s, r) => s + r.balanceSol, 0),
-      realGainSol: gains.length ? gains.reduce((s, g) => s + g, 0) : null,
-      anyStaleBasis: funded.some((r) => r.basisLooksStale),
-    };
-  }, [growthRows]);
 
   const handleUseValidator = useCallback((validator: SelectedValidator) => {
     setValidators((prev) => {
@@ -743,10 +741,10 @@ export function StakingPageClient() {
       <GlassCard className="space-y-3" id="staking-growth">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <div className="text-sm font-semibold text-foreground">Real growth by horizon</div>
+            <div className="text-sm font-semibold text-foreground">Growth % by horizon</div>
             <div className="text-xs muted-text">
-              Measured changes from daily snapshots stored in this browser — never a projection.
-              A horizon stays locked (&ldquo;need Nd&rdquo;) until that much real history exists.
+              Real change in each token&rsquo;s SOL rate over the last day / week / month / year.
+              Refreshes automatically from market data. Green = growing, red = declining.
             </div>
           </div>
           <div className="flex items-center gap-3 text-[0.6rem] muted-text">
@@ -758,41 +756,6 @@ export function StakingPageClient() {
             </span>
           </div>
         </div>
-
-        {growthSummary.totalSol > 0 && (
-          <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-2 py-2 text-center">
-            <div>
-              <div className="text-[0.55rem] muted-text">Position value</div>
-              <div className="text-sm font-semibold text-foreground tabular-nums">
-                {formatSolShort(growthSummary.totalSol)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[0.55rem] muted-text">Real gain on deposits</div>
-              <div
-                className={`text-sm font-semibold tabular-nums ${
-                  (growthSummary.realGainSol ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"
-                }`}
-              >
-                {growthSummary.realGainSol === null
-                  ? "no deposit record"
-                  : `${growthSummary.realGainSol >= 0 ? "+" : ""}${formatSolShort(
-                      growthSummary.realGainSol
-                    )}`}
-              </div>
-            </div>
-            <div>
-              <div className="text-[0.55rem] muted-text">Deposit basis</div>
-              <div
-                className={`text-sm font-semibold tabular-nums ${
-                  growthSummary.anyStaleBasis ? "text-amber-300" : "text-foreground"
-                }`}
-              >
-                {growthSummary.anyStaleBasis ? "check — looks stale" : "looks consistent"}
-              </div>
-            </div>
-          </div>
-        )}
 
         <div className="grid gap-3 sm:grid-cols-3">
           {growthRows.map((row) => (
@@ -811,6 +774,7 @@ export function StakingPageClient() {
               points={row.points}
               deposits={row.deposits}
               depositsLoading={row.depositsLoading}
+              percentOnly
               emptyLabel={`No ${
                 row.id === "native" ? "native stake" : `${row.label.split(" ")[0]} position`
               } yet`}
@@ -818,23 +782,9 @@ export function StakingPageClient() {
           ))}
         </div>
 
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={refreshDeposits}
-            className="text-[0.6rem] font-semibold uppercase tracking-widest text-gold-strong hover:text-foreground"
-          >
-            Refresh on-chain deposits
-          </button>
-        </div>
-
         <div className="text-[0.6rem] muted-text italic">
-          Bars are measured from one real balance snapshot per day kept in this browser (per wallet and pathway).
-          Nothing is projected: a bar stays locked until the whole day / week / month / year has actually elapsed and
-          a snapshot exists for it. Green is a real increase, red a real decrease. The APY shown is the current rate,
-          not a gain. &ldquo;Covered by real gain&rdquo; means the measured gain already exceeds the exit fee, not that
-          exiting is free. A stale deposit basis is flagged where the saved amount is far from the live balance —
-          usually a partial withdrawal, not a market loss. Token-account rent is refundable when the account is closed.
+          Liquid-staking % is measured from one consistent CoinGecko SOL rate series (past vs. current) — no projections.
+          Native staking has no traded rate, so its bars unlock from your own daily balance snapshots. APY is the current rate.
         </div>
       </GlassCard>
 
