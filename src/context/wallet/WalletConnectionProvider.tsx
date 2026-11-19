@@ -30,6 +30,10 @@ interface WalletSnapshot {
   success: boolean;
   data?: {
     solBalance: number | null;
+    liquidStakedSol?: number | null;
+    totalSol?: number | null;
+    marinadeStakedSol?: number | null;
+    jitoStakedSol?: number | null;
     muloBalance: number | null;
     muvaBalance: number | null;
     network: "mainnet-beta" | "wrong-network" | "unknown";
@@ -60,6 +64,10 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
   // Balances belong to one wallet. A previous wallet's reading is never shown.
   const data = isCurrentWallet(balanceState, pk) ? balanceState.data : null;
   const solBalance = data?.solBalance ?? null;
+  const liquidStakedSol = data?.liquidStakedSol ?? null;
+  const totalSol = data?.totalSol ?? null;
+  const marinadeStakedSol = data?.marinadeStakedSol ?? null;
+  const jitoStakedSol = data?.jitoStakedSol ?? null;
   const muloBalance = data?.muloBalance ?? null;
   const muvaBalance = data?.muvaBalance ?? null;
   const network = data?.network ?? "unknown";
@@ -72,14 +80,20 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
     () => usdFromSol(solBalance, prices.solUsd),
     [solBalance, prices.solUsd]
   );
+  const liquidStakedValueUsd = useMemo(
+    () => usdFromSol(liquidStakedSol, prices.solUsd),
+    [liquidStakedSol, prices.solUsd]
+  );
   const muloValueUsd = useMemo(
     () => usdFromMulo(muloBalance, prices.muloUsd),
     [muloBalance, prices.muloUsd]
   );
   const portfolioValueUsd = useMemo(() => {
-    const values = [solValueUsd, muloValueUsd].filter((v): v is number => v !== null);
+    const values = [solValueUsd, liquidStakedValueUsd, muloValueUsd].filter(
+      (v): v is number => v !== null
+    );
     return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) : null;
-  }, [solValueUsd, muloValueUsd]);
+  }, [solValueUsd, liquidStakedValueUsd, muloValueUsd]);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +134,10 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
           if (json?.success && json.data) {
             const snapshot: WalletBalanceSnapshot = {
               solBalance: json.data.solBalance ?? null,
+              liquidStakedSol: json.data.liquidStakedSol ?? null,
+              totalSol: json.data.totalSol ?? null,
+              marinadeStakedSol: json.data.marinadeStakedSol ?? null,
+              jitoStakedSol: json.data.jitoStakedSol ?? null,
               muloBalance: json.data.muloBalance ?? null,
               muvaBalance: json.data.muvaBalance ?? null,
               network:
@@ -164,9 +182,14 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
       publicKey: pk,
       walletName: wallet?.adapter.name ?? null,
       solBalance,
+      liquidStakedSol,
+      totalSol,
+      marinadeStakedSol,
+      jitoStakedSol,
       muloBalance,
       muvaBalance,
       solValueUsd,
+      liquidStakedValueUsd,
       muloValueUsd,
       portfolioValueUsd,
       network,
@@ -182,9 +205,14 @@ export function WalletConnectionProvider({ children }: { children: ReactNode }) 
       pk,
       wallet,
       solBalance,
+      liquidStakedSol,
+      totalSol,
+      marinadeStakedSol,
+      jitoStakedSol,
       muloBalance,
       muvaBalance,
       solValueUsd,
+      liquidStakedValueUsd,
       muloValueUsd,
       portfolioValueUsd,
       network,

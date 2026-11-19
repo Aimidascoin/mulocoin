@@ -2,6 +2,12 @@ import type { DataStatus, WalletState } from "@/types";
 
 export interface WalletBalanceSnapshot {
   solBalance: number | null;
+  /** SOL equivalent of the wallet's liquid-staked positions (mSOL + JitoSOL). */
+  liquidStakedSol?: number | null;
+  /** Native + liquid-staked SOL; null when a component could not be read. */
+  totalSol?: number | null;
+  marinadeStakedSol?: number | null;
+  jitoStakedSol?: number | null;
   muloBalance: number | null;
   muvaBalance: number | null;
   network: WalletState["network"];

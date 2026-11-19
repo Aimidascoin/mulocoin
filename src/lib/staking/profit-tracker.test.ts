@@ -5,6 +5,7 @@ import {
   loadLiquidRecords,
   migrateLegacyLiquidRecords,
   resolveLiquidRecord,
+  restoreLiquidRecordFromChain,
   saveLiquidRecord,
 } from "./profit-tracker";
 
@@ -34,12 +35,13 @@ const LEGACY_KEY = "solminer:liquid:position";
 const OLD_PROVIDER_KEY = "solminer:liquid:positions";
 const WALLET_KEY = "solminer:liquid:wallet-positions:v1";
 const MIGRATED_KEY = "solminer:liquid:migrated-wallets:v1";
+const CLEARED_KEY = "solminer:liquid:cleared-basis:v1";
 
 const WALLET_A = "SolflareWallet111111111111111111111111111111";
 const WALLET_B = "JupiterWallet222222222222222222222222222222";
 
 beforeEach(() => {
-  for (const key of [LEGACY_KEY, OLD_PROVIDER_KEY, WALLET_KEY, MIGRATED_KEY]) {
+  for (const key of [LEGACY_KEY, OLD_PROVIDER_KEY, WALLET_KEY, MIGRATED_KEY, CLEARED_KEY]) {
     storage.removeItem(key);
   }
 });
@@ -160,5 +162,54 @@ describe("migration of old browser records", () => {
 
     migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0.09 });
     expect(loadLiquidRecord(WALLET_A, "jito")).toBeNull();
+  });
+});
+
+describe("restore a missing basis from verified on-chain deposits", () => {
+  const deposits = [
+    { blockTimeMs: 1_764_357_527_000, depositedSol: 0.09 },
+  ];
+
+  it("restores the summed deposit and its real date when balances agree", () => {
+    const record = restoreLiquidRecordFromChain(WALLET_A, "marinade", deposits, 0.089999999);
+    expect(record).toMatchObject({
+      provider: "marinade",
+      initialSol: 0.09,
+      date: 1_764_357_527_000,
+    });
+    expect(loadLiquidRecord(WALLET_A, "marinade")?.initialSol).toBe(0.09);
+  });
+
+  it("sums multiple deposits and uses the earliest date", () => {
+    restoreLiquidRecordFromChain(
+      WALLET_A,
+      "jito",
+      [
+        { blockTimeMs: 2_000, depositedSol: 0.09 },
+        { blockTimeMs: 1_000, depositedSol: 0.05 },
+      ],
+      0.14
+    );
+    expect(loadLiquidRecord(WALLET_A, "jito")).toMatchObject({
+      initialSol: 0.14,
+      date: 1_000,
+    });
+  });
+
+  it("never overwrites an existing local record", () => {
+    saveLiquidRecord({ provider: "marinade", initialSol: 0.5, initialUsd: null, date: 7 }, WALLET_A);
+    expect(restoreLiquidRecordFromChain(WALLET_A, "marinade", deposits, 0.5)).toBeNull();
+    expect(loadLiquidRecord(WALLET_A, "marinade")?.initialSol).toBe(0.5);
+  });
+
+  it("refuses a mismatched balance rather than inventing a huge loss", () => {
+    expect(restoreLiquidRecordFromChain(WALLET_A, "marinade", deposits, 0.01)).toBeNull();
+    expect(loadLiquidRecord(WALLET_A, "marinade")).toBeNull();
+  });
+
+  it("never resurrects a basis the user deliberately cleared", () => {
+    clearLiquidRecord(WALLET_A, "marinade");
+    expect(restoreLiquidRecordFromChain(WALLET_A, "marinade", deposits, 0.09)).toBeNull();
+    expect(loadLiquidRecord(WALLET_A, "marinade")).toBeNull();
   });
 });

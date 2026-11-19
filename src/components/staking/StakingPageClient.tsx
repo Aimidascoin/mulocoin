@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
+import { useLiquidDeposits } from "@/hooks/useLiquidDeposits";
 import { usePrices } from "@/context/prices/PriceProvider";
 import { useToast } from "@/components/ui/toast";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -23,6 +24,7 @@ import {
   loadLiquidRecords,
   migrateLegacyLiquidRecords,
   resolveLiquidRecord,
+  restoreLiquidRecordFromChain,
   profitPct,
   daysSince,
 } from "@/lib/staking/profit-tracker";
@@ -124,6 +126,14 @@ export function StakingPageClient() {
   >({});
   const [liquidRefreshKey, setLiquidRefreshKey] = useState(0);
 
+  // Verified on-chain deposits, shared with the liquid panel. Used to restore a
+  // missing cost basis and to show the actual deposit in the growth card.
+  const {
+    byProvider: depositsByProvider,
+    loading: depositsLoading,
+    refresh: refreshDeposits,
+  } = useLiquidDeposits();
+
   useEffect(() => {
     const t = setTimeout(() => setNativeRecords(loadNativeRecords()), 0);
     return () => clearTimeout(t);
@@ -137,16 +147,23 @@ export function StakingPageClient() {
       const t = setTimeout(() => setLiquidRecords({}), 0);
       return () => clearTimeout(t);
     }
+    // Wait for the on-chain read before deciding a basis is missing, otherwise
+    // the card flashes "No local deposit record" before history has loaded.
+    if (depositsLoading) return;
     const t = setTimeout(() => {
       const balances = {
         marinade: liquidPositions.find((p) => p.id === "marinade")?.solEquivalent ?? 0,
         jito: liquidPositions.find((p) => p.id === "jito")?.solEquivalent ?? 0,
       };
       migrateLegacyLiquidRecords(walletKey, balances);
+      // Rebuild a missing basis from the wallet's own signed deposits. Idempotent,
+      // never overwrites a local record, and refuses a mismatched total.
+      restoreLiquidRecordFromChain(walletKey, "marinade", depositsByProvider.marinade, balances.marinade);
+      restoreLiquidRecordFromChain(walletKey, "jito", depositsByProvider.jito, balances.jito);
       setLiquidRecords(loadLiquidRecords(walletKey));
     }, 0);
     return () => clearTimeout(t);
-  }, [walletKey, liquidPositions, liquidRefreshKey]);
+  }, [walletKey, liquidPositions, liquidRefreshKey, depositsByProvider, depositsLoading]);
 
   // The deposit/exit happens inside the liquid panel; without this the growth
   // card above it would keep charting the pre-deposit balance.
@@ -540,6 +557,8 @@ export function StakingPageClient() {
         exitFeePct,
         exitFeeSol,
         points: realPoints(id, balanceSol),
+        deposits: depositsByProvider[id],
+        depositsLoading,
       };
     };
 
@@ -558,6 +577,8 @@ export function StakingPageClient() {
         exitFeePct: 0,
         exitFeeSol: null,
         points: realPoints("native", totalStakedSol),
+        deposits: [],
+        depositsLoading: false,
       },
       liquidRow("marinade", "Marinade (mSOL)", "0% reward fee"),
       liquidRow("jito", "Jito (JitoSOL)", "4% reward fee"),
@@ -572,6 +593,8 @@ export function StakingPageClient() {
     marinadeSol,
     jitoSol,
     liquidRecords,
+    depositsByProvider,
+    depositsLoading,
   ]);
 
   // Portfolio totals use only measured values: live balances and the real gain
@@ -786,11 +809,23 @@ export function StakingPageClient() {
               exitFeePct={row.exitFeePct}
               exitFeeSol={row.exitFeeSol}
               points={row.points}
+              deposits={row.deposits}
+              depositsLoading={row.depositsLoading}
               emptyLabel={`No ${
                 row.id === "native" ? "native stake" : `${row.label.split(" ")[0]} position`
               } yet`}
             />
           ))}
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={refreshDeposits}
+            className="text-[0.6rem] font-semibold uppercase tracking-widest text-gold-strong hover:text-foreground"
+          >
+            Refresh on-chain deposits
+          </button>
         </div>
 
         <div className="text-[0.6rem] muted-text italic">

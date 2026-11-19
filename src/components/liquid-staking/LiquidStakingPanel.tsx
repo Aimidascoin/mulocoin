@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
+import { useLiquidDeposits } from "@/hooks/useLiquidDeposits";
 import { usePrices } from "@/context/prices/PriceProvider";
 import { useToast } from "@/components/ui/toast";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
+import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { WalletModal } from "@/components/wallet/WalletModal";
-import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, profitPct, daysSince } from "@/lib/staking/profit-tracker";
+import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, restoreLiquidRecordFromChain, profitPct, daysSince } from "@/lib/staking/profit-tracker";
 import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
 import { compareLiquidProviders } from "@/lib/liquid-staking/recommendation";
 import { basisLooksStale, costCoverage, exitCostSol } from "@/lib/staking/growth";
@@ -173,21 +175,33 @@ export function LiquidStakingPanel() {
   // Cost basis is stored per wallet + provider. Migrate any old browser record
   // into this wallet once its balances are known, then read only this wallet's.
   const walletKey = publicKey?.toBase58() ?? null;
+
+  // Verified on-chain deposit history — shared with the staking growth card.
+  const {
+    byProvider: depositsByProvider,
+    loading: depositsLoading,
+    refresh: refreshDeposits,
+  } = useLiquidDeposits();
+
   useEffect(() => {
     if (!walletKey) {
       const t = setTimeout(() => setLiquidRecord(null), 0);
       return () => clearTimeout(t);
     }
+    // Wait for the chain read before treating a missing basis as truly missing.
+    if (depositsLoading) return;
     const t = setTimeout(() => {
       const balances = {
         marinade: allPositions.find((p) => p.id === "marinade")?.position?.solEquivalent ?? 0,
         jito: allPositions.find((p) => p.id === "jito")?.position?.solEquivalent ?? 0,
       };
       migrateLegacyLiquidRecords(walletKey, balances);
+      restoreLiquidRecordFromChain(walletKey, "marinade", depositsByProvider.marinade, balances.marinade);
+      restoreLiquidRecordFromChain(walletKey, "jito", depositsByProvider.jito, balances.jito);
       setLiquidRecord(resolveLiquidRecord(providerId, loadLiquidRecords(walletKey)));
     }, 0);
     return () => clearTimeout(t);
-  }, [walletKey, providerId, allPositions]);
+  }, [walletKey, providerId, allPositions, depositsByProvider, depositsLoading]);
 
   useEffect(() => {
     const t = setTimeout(() => void loadProvider(), 0);
@@ -518,6 +532,7 @@ export function LiquidStakingPanel() {
 
   const solPriceUsd = solPrice > 0 ? solPrice : 0;
   const tokenSymbol = provider?.tokenSymbol ?? providerMeta(providerId).tokenSymbol;
+  const depositsForProvider = depositsByProvider[providerId] ?? [];
 
   // Net APY is shown only as the current rate — never used to draw a gain.
   const netApyPct = useMemo(() => netApyPctForProvider(providerId), [providerId]);
@@ -950,6 +965,54 @@ export function LiquidStakingPanel() {
           <div className="text-[0.6rem] muted-text italic">Measured from the local record + live exchange rate. Not an accounting statement.</div>
         </div>
       )}
+
+      {/* Verified on-chain deposit history for the selected provider */}
+      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-semibold text-foreground">Recent on-chain deposits ({tokenSymbol})</div>
+          <button
+            type="button"
+            onClick={refreshDeposits}
+            className="text-[0.6rem] font-semibold uppercase tracking-widest text-gold-strong hover:text-foreground"
+          >
+            Refresh
+          </button>
+        </div>
+        {!connected || !publicKey ? (
+          <div className="text-xs muted-text">Connect a wallet to see its deposit history.</div>
+        ) : depositsLoading ? (
+          <div className="text-xs muted-text">Reading on-chain deposit history…</div>
+        ) : depositsForProvider.length === 0 ? (
+          <div className="text-xs muted-text">
+            No verified {tokenSymbol} deposit found in this wallet&rsquo;s recent history.
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {depositsForProvider.map((deposit) => (
+              <div key={deposit.signature} className="flex items-center justify-between gap-2 text-xs">
+                <div className="text-foreground">{new Date(deposit.blockTimeMs).toLocaleString()}</div>
+                <div className="text-right muted-text">
+                  {formatNumber(deposit.depositedSol, 6)} SOL → {formatNumber(deposit.tokensReceived, 6)} {tokenSymbol}
+                  <div>
+                    <a
+                      href={buildExplorerUrl("transaction", deposit.signature)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-gold-strong underline decoration-dotted hover:text-foreground"
+                    >
+                      tx {deposit.signature.slice(0, 8)}…
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="text-[0.6rem] muted-text italic">
+          Reconstructed from your wallet&rsquo;s own signed transactions on Solana mainnet. Network fees and
+          token-account rent are excluded from the deposited amount.
+        </div>
+      </div>
 
       {/* Cross-provider positions */}
       <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">

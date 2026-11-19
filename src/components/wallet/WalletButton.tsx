@@ -85,9 +85,13 @@ export function WalletButton() {
           {walletName}
         </span>
         <span className="tabular-nums">{short}</span>
-        {walletState.solBalance !== null && (
-          <span className="hidden lg:inline opacity-90 text-xs tabular-nums">
-            {formatSolShort(walletState.solBalance)}
+        {(walletState.totalSol ?? walletState.solBalance) !== null && (
+          <span
+            className="hidden lg:inline opacity-90 text-xs tabular-nums"
+            title="Total SOL = spendable SOL + liquid-staked SOL (mSOL + JitoSOL)"
+          >
+            {formatSolShort(walletState.totalSol ?? walletState.solBalance)}
+            {walletState.totalSol !== null ? " total" : ""}
           </span>
         )}
         {walletState.muloBalance !== null && (
@@ -147,11 +151,43 @@ export function WalletButton() {
             <div className="mt-4 space-y-2.5">
               {[
                 {
-                  label: "SOL",
+                  label: "SOL (spendable)",
                   balance: walletState.solBalance,
                   balanceText: formatSolShort(walletState.solBalance),
                   valueUsd: walletState.solValueUsd,
                 },
+                ...(walletState.marinadeStakedSol !== null
+                  ? [{
+                      label: "Staked (mSOL)",
+                      balance: walletState.marinadeStakedSol,
+                      balanceText: formatSolShort(walletState.marinadeStakedSol),
+                      valueUsd: null,
+                    }]
+                  : []),
+                ...(walletState.jitoStakedSol !== null
+                  ? [{
+                      label: "Staked (JitoSOL)",
+                      balance: walletState.jitoStakedSol,
+                      balanceText: formatSolShort(walletState.jitoStakedSol),
+                      valueUsd: null,
+                    }]
+                  : []),
+                ...(walletState.liquidStakedSol !== null && walletState.liquidStakedValueUsd !== null
+                  ? [{
+                      label: "Total staked",
+                      balance: walletState.liquidStakedSol,
+                      balanceText: formatSolShort(walletState.liquidStakedSol),
+                      valueUsd: walletState.liquidStakedValueUsd,
+                    }]
+                  : []),
+                ...(walletState.totalSol !== null
+                  ? [{
+                      label: "Total SOL",
+                      balance: walletState.totalSol,
+                      balanceText: formatSolShort(walletState.totalSol),
+                      valueUsd: null,
+                    }]
+                  : []),
                 {
                   label: "MULO",
                   balance: walletState.muloBalance,
@@ -169,11 +205,9 @@ export function WalletButton() {
                           ? "Loading balance..."
                           : "--"}
                     </span>
-                    {row.balance !== null && (
+                    {row.balance !== null && row.valueUsd !== null && (
                       <span className="text-[0.65rem] tabular-nums text-gold-strong/80">
-                        {row.valueUsd !== null
-                          ? `≈ ${formatUsd(row.valueUsd)}`
-                          : "USD unavailable"}
+                        ≈ {formatUsd(row.valueUsd)}
                       </span>
                     )}
                   </span>

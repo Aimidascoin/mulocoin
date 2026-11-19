@@ -118,6 +118,35 @@ describe("resilientFetch", () => {
       result: [{ signature: "ok" }],
     });
   });
+
+  it("keeps the fullest signature list instead of a truncated first response", async () => {
+    // publicnode returns 1 of 25 signatures; another endpoint returns the full
+    // page. A non-empty-but-short result must not hide the real history.
+    let call = 0;
+    globalThis.fetch = vi.fn(async () => {
+      call++;
+      const result =
+        call === 1
+          ? [{ signature: "only-one" }]
+          : Array.from({ length: 25 }, (_, i) => ({ signature: `sig-${i}` }));
+      return rpcResponse({ jsonrpc: "2.0", id: 1, result });
+    }) as unknown as typeof fetch;
+
+    const init = {
+      method: "POST",
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "getSignaturesForAddress",
+        params: ["wallet", { limit: 25 }],
+      }),
+    } as RequestInit;
+    const res = await resilientFetch("https://first.example", init);
+    const body = await res.json();
+
+    expect(body.result).toHaveLength(25);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("getServerConnection", () => {

@@ -76,13 +76,42 @@ describe("GrowthRow", () => {
     expect(html).not.toContain("covered after");
   });
 
-  it("says so when there is no local cost basis instead of inventing one", () => {
+  it("says so when no deposit is found on-chain or locally instead of inventing one", () => {
     const html = renderToStaticMarkup(
       <GrowthRow {...funded} investedSol={null} realGainSol={null} sinceDays={null} />
     );
 
-    expect(html).toContain("No local deposit record");
+    expect(html).toContain("No deposit found on-chain or in this browser");
     expect(html).toContain("no measured gain to compare");
+  });
+
+  it("shows the real on-chain deposit with its date, amounts and signature", () => {
+    const html = renderToStaticMarkup(
+      <GrowthRow
+        {...funded}
+        investedSol={null}
+        realGainSol={null}
+        sinceDays={null}
+        deposits={[
+          {
+            provider: "marinade",
+            signature: "rYQ4BBvbx5KMo7NeRkmQko53mmdMLmpwCbXd6hGZ5d84zXogour8WmnWuJQMC9imAMQgULYTtTdu7XG2fxrznLA",
+            slot: 471059926,
+            blockTimeMs: Date.UTC(2026, 10, 18, 19, 58, 47),
+            depositedSol: 0.09,
+            tokensReceived: 0.063429815,
+            mint: "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So",
+          },
+        ]}
+      />
+    );
+
+    expect(html).toContain("On-chain deposits");
+    expect(html).toContain("0.09 SOL");
+    expect(html).toContain("0.06343");
+    expect(html).toContain("tx rYQ4BBvb");
+    expect(html).toContain("explorer.solana.com");
+    expect(html).toContain("Deposit verified on-chain");
   });
 
   it("renders an empty state for a zero position", () => {

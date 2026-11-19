@@ -1,8 +1,10 @@
 "use client";
 
 import { formatNumber, formatSolShort } from "@/lib/formatting";
+import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 import { costCoverage, type GrowthPoint } from "@/lib/staking/growth";
 import { GrowthBars } from "./GrowthBars";
+import type { LiquidDeposit } from "@/lib/liquid-staking/types";
 
 export interface GrowthRowProps {
   label: string;
@@ -22,6 +24,10 @@ export interface GrowthRowProps {
   /** Exit fee in SOL, or null when the pathway has no protocol exit fee. */
   exitFeeSol: number | null;
   points: GrowthPoint[];
+  /** Verified on-chain deposits for this pathway, newest first. */
+  deposits?: ReadonlyArray<LiquidDeposit>;
+  /** True while the on-chain deposit read is still in progress. */
+  depositsLoading?: boolean;
   /** Empty-state wording, e.g. "No Jito position yet". */
   emptyLabel: string;
 }
@@ -44,6 +50,8 @@ export function GrowthRow({
   exitFeePct,
   exitFeeSol,
   points,
+  deposits = [],
+  depositsLoading = false,
   emptyLabel,
 }: GrowthRowProps) {
   const coverage = costCoverage(realGainSol, exitFeeSol);
@@ -83,7 +91,31 @@ export function GrowthRow({
                 )}
               </>
             ) : (
-              <div>No local deposit record — showing snapshot changes only.</div>
+              <div>
+                {depositsLoading
+                  ? "Checking on-chain deposit history…"
+                  : deposits.length > 0
+                    ? "Deposit verified on-chain, but the live balance no longer matches it — showing snapshot changes only."
+                    : "No deposit found on-chain or in this browser — showing snapshot changes only."}
+              </div>
+            )}
+            {deposits.length > 0 && (
+              <div className="space-y-0.5 pt-0.5">
+                <div className="font-semibold text-foreground/80">On-chain deposits</div>
+                {deposits.map((deposit) => (
+                  <div key={deposit.signature}>
+                    {new Date(deposit.blockTimeMs).toLocaleDateString()} · {formatSolShort(deposit.depositedSol)} → {formatNumber(deposit.tokensReceived, 6)} tokens ·{" "}
+                    <a
+                      href={buildExplorerUrl("transaction", deposit.signature)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-gold-strong underline decoration-dotted hover:text-foreground"
+                    >
+                      tx {deposit.signature.slice(0, 8)}…
+                    </a>
+                  </div>
+                ))}
+              </div>
             )}
             {exitFeeSol !== null && exitFeeSol > 0 ? (
               <div>

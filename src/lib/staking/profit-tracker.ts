@@ -33,6 +33,8 @@ const LIQUID_PROVIDER_KEY = "solminer:liquid:positions";
 const LIQUID_WALLET_KEY = "solminer:liquid:wallet-positions:v1";
 /** Wallets whose old records have already been considered for migration. */
 const LIQUID_MIGRATED_KEY = "solminer:liquid:migrated-wallets:v1";
+/** Basis records the user deliberately cleared — never auto-restore these. */
+const LIQUID_CLEARED_KEY = "solminer:liquid:cleared-basis:v1";
 
 type LiquidByProvider = Partial<Record<LiquidProviderId, LiquidPositionRecord>>;
 type LiquidByWallet = Record<string, LiquidByProvider>;
@@ -137,6 +139,34 @@ function markMigrated(walletPubkey: string): void {
   }
 }
 
+function readClearedBasis(): Record<string, LiquidProviderId[]> {
+  const parsed = readJson(LIQUID_CLEARED_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  return parsed as Record<string, LiquidProviderId[]>;
+}
+
+function wasBasisCleared(walletPubkey: string, provider: LiquidProviderId): boolean {
+  return Array.isArray(readClearedBasis()[walletPubkey])
+    ? readClearedBasis()[walletPubkey].includes(provider)
+    : false;
+}
+
+function markBasisRestored(walletPubkey: string, provider: LiquidProviderId): void {
+  // A restored basis is a normal basis from now on; remove any old "cleared"
+  // flag so a fresh deposit can be recorded normally.
+  if (typeof window === "undefined") return;
+  try {
+    const map = readClearedBasis();
+    const list = map[walletPubkey];
+    if (Array.isArray(list)) {
+      map[walletPubkey] = list.filter((p) => p !== provider);
+      window.localStorage.setItem(LIQUID_CLEARED_KEY, JSON.stringify(map));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 /** Deposit records for one wallet, keyed by provider. */
 export function loadLiquidRecords(walletPubkey?: string | null): LiquidByProvider {
   if (!walletPubkey) return {};
@@ -164,6 +194,7 @@ export function saveLiquidRecord(
     recs[rec.provider] = rec;
     map[walletPubkey] = recs;
     writeWalletMap(map);
+    markBasisRestored(walletPubkey, rec.provider);
   } catch {
     // ignore
   }
@@ -185,9 +216,65 @@ export function clearLiquidRecord(
       else map[walletPubkey] = recs;
     }
     writeWalletMap(map);
+
+    // Remember the user's intent so on-chain reconstruction does not silently
+    // bring back a basis they just cleared.
+    const cleared = readClearedBasis();
+    const list = cleared[walletPubkey] ?? [];
+    cleared[walletPubkey] = provider
+      ? Array.from(new Set([...list, provider]))
+      : ["marinade", "jito"];
+    window.localStorage.setItem(LIQUID_CLEARED_KEY, JSON.stringify(cleared));
   } catch {
     // ignore
   }
+}
+
+/**
+ * Rebuild a wallet + provider cost basis from VERIFIED on-chain deposits.
+ *
+ * - Never overwrites an existing local record.
+ * - Never resurrects a basis the user deliberately cleared.
+ * - Only writes when the reconstructed total agrees with the live balance,
+ *   so a partial withdrawal cannot be misread as a market loss.
+ *
+ * Returns the record it wrote, or null when it chose not to.
+ */
+export function restoreLiquidRecordFromChain(
+  walletPubkey: string | null,
+  provider: LiquidProviderId,
+  deposits: ReadonlyArray<{ blockTimeMs: number; depositedSol: number }>,
+  currentSol: number
+): LiquidPositionRecord | null {
+  if (!walletPubkey || !provider) return null;
+  if (loadLiquidRecord(walletPubkey, provider)) return null;
+  if (wasBasisCleared(walletPubkey, provider)) return null;
+
+  const valid = deposits.filter(
+    (d) =>
+      Number.isFinite(d.depositedSol) &&
+      d.depositedSol > 0 &&
+      Number.isFinite(d.blockTimeMs) &&
+      d.blockTimeMs > 0
+  );
+  if (!valid.length) return null;
+
+  const total = valid.reduce((sum, d) => sum + d.depositedSol, 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  if (!Number.isFinite(currentSol) || currentSol <= 0) return null;
+  // If the live position is far from the deposited total, something happened
+  // on-chain (withdrawal, transfer). Leave the basis unset rather than invent
+  // a loss; the on-chain deposit list is still shown to the user.
+  if (Math.abs(currentSol - total) / total > 0.25) return null;
+
+  const record: LiquidPositionRecord = {
+    provider,
+    initialSol: Number(total.toFixed(9)),
+    initialUsd: null,
+    date: Math.min(...valid.map((d) => d.blockTimeMs)),
+  };
+  saveLiquidRecord(record, walletPubkey);
+  return record;
 }
 
 /**

@@ -115,9 +115,16 @@ export interface WalletState {
   publicKey: string | null;
   walletName: string | null;
   solBalance: number | null;
+  /** SOL equivalent of mSOL + JitoSOL held by this wallet. */
+  liquidStakedSol: number | null;
+  /** Native + liquid-staked SOL; null while any component is unknown. */
+  totalSol: number | null;
+  marinadeStakedSol: number | null;
+  jitoStakedSol: number | null;
   muloBalance: number | null;
   muvaBalance: number | null;
   solValueUsd: number | null;
+  liquidStakedValueUsd: number | null;
   muloValueUsd: number | null;
   portfolioValueUsd: number | null;
   network: "mainnet-beta" | "wrong-network" | "unknown";

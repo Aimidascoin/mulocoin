@@ -67,13 +67,38 @@ export async function rpcResultUnusable(response: Response): Promise<boolean> {
   return false;
 }
 
+/**
+ * Read the requested `limit` from a getSignaturesForAddress JSON-RPC request.
+ * Some public endpoints (notably solana-rpc.publicnode.com) answer 200 with a
+ * TRUNCATED but non-empty signature list — e.g. 1 of 25 — which the generic
+ * "non-empty means usable" rule cannot detect. For those calls we compare
+ * responses across endpoints and keep the fullest one.
+ */
+function requestedSignatureLimit(init?: RequestInit): number | null {
+  if (!init || typeof init.body !== "string") return null;
+  try {
+    const req = JSON.parse(init.body) as { method?: unknown; params?: unknown };
+    if (req?.method !== "getSignaturesForAddress") return null;
+    const params = Array.isArray(req.params) ? req.params : [];
+    const config = params[1] as { limit?: unknown } | undefined;
+    const limit = config?.limit;
+    return typeof limit === "number" && limit > 0 ? limit : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function resilientFetch(
   input: RequestInfo | URL,
   init?: RequestInit
 ): Promise<Response> {
   const urls = orderUrls(getServerRpcUrls());
+  const signatureLimit = requestedSignatureLimit(init);
   let lastError: unknown = null;
   let lastResponse: Response | null = null;
+  let bestSignatureResponse: Response | null = null;
+  let bestSignatureCount = -1;
+  let bestSignatureUrl: string | null = null;
 
   for (let pass = 0; pass < 3; pass++) {
     for (const url of urls) {
@@ -87,6 +112,23 @@ export async function resilientFetch(
         clearTimeout(timeout);
 
         if (response.ok && !(await rpcResultUnusable(response))) {
+          if (signatureLimit !== null) {
+            const count =
+              ((await response.clone().json()) as { result?: unknown[] })?.result
+                ?.length ?? 0;
+            if (count > bestSignatureCount) {
+              bestSignatureCount = count;
+              bestSignatureResponse = response;
+              bestSignatureUrl = url;
+            }
+            // A full page is as good as it gets — stop probing other endpoints.
+            if (count >= signatureLimit) {
+              preferredUrl = url;
+              return response;
+            }
+            // Otherwise keep scanning for a fuller history from another RPC.
+            continue;
+          }
           preferredUrl = url;
           return response;
         }
@@ -98,8 +140,15 @@ export async function resilientFetch(
         lastError = err;
       }
     }
+    // Every endpoint was tried once in pass 0; more passes can't improve the
+    // fullest signature list we already saw.
+    if (signatureLimit !== null) break;
   }
 
+  if (signatureLimit !== null && bestSignatureResponse) {
+    if (bestSignatureUrl) preferredUrl = bestSignatureUrl;
+    return bestSignatureResponse;
+  }
   if (lastResponse) return lastResponse;
   throw lastError ?? new Error("All Solana RPC endpoints are unreachable.");
 }

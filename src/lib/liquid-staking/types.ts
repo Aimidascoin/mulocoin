@@ -38,6 +38,23 @@ export interface LiquidStakingQuote {
   dataSource: string;
 }
 
+/**
+ * One verified, on-chain liquid-staking deposit reconstructed from the wallet's
+ * own signed transaction history. Shared between the server reader and clients.
+ */
+export interface LiquidDeposit {
+  provider: LiquidStakingProviderId;
+  signature: string;
+  slot: number;
+  /** Epoch milliseconds from the block the transaction landed in. */
+  blockTimeMs: number;
+  /** SOL actually debited for the stake (network fee + ATA rent removed). */
+  depositedSol: number;
+  /** Provider tokens received by the wallet (mSOL / JitoSOL). */
+  tokensReceived: number;
+  mint: string;
+}
+
 export interface LiquidStakingPosition {
   wallet: string;
   provider: LiquidStakingProviderId;
