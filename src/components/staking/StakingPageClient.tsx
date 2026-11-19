@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { useLiquidDeposits } from "@/hooks/useLiquidDeposits";
-import { useLstRateHistory } from "@/hooks/useLstRateHistory";
 import { usePrices } from "@/context/prices/PriceProvider";
 import { useToast } from "@/components/ui/toast";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -15,7 +14,7 @@ import {
 } from "@/components/intelligence/ValidatorIntelligencePanel";
 import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
 import { LiquidStakingPanel } from "@/components/liquid-staking/LiquidStakingPanel";
-import { GrowthRow } from "@/components/staking/GrowthRow";
+import { GrowthChart } from "@/components/staking/GrowthChart";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import {
@@ -34,15 +33,12 @@ import type {
   LiquidProviderId,
   NativePositionRecord,
 } from "@/lib/staking/profit-tracker";
-import { compareLiquidProviders, recommendStaking } from "@/lib/liquid-staking/recommendation";
+import { recommendStaking } from "@/lib/liquid-staking/recommendation";
 import type { RecommendationResult, StakingPreference } from "@/lib/liquid-staking/recommendation";
-import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
-import { basisLooksStale, exitCostSol } from "@/lib/staking/growth";
-import { rateGrowthPoints } from "@/lib/staking/rate-growth";
+import { buildInceptionGrowth } from "@/lib/staking/inception-growth";
 import {
   recordGrowthSnapshot,
   readGrowthSnapshots,
-  realGrowth,
   type GrowthSnapshot,
 } from "@/lib/staking/growth-history";
 import {
@@ -137,7 +133,6 @@ export function StakingPageClient() {
 
   // Real historical SOL rates, so the liquid-staking bars can show the actual
   // % change over each horizon from day one instead of waiting for snapshots.
-  const { baselines: rateBaselines } = useLstRateHistory();
 
   useEffect(() => {
     const t = setTimeout(() => setNativeRecords(loadNativeRecords()), 0);
@@ -486,9 +481,6 @@ export function StakingPageClient() {
   // accounts, the live mSOL/JitoSOL balances, and the local cost basis written
   // on each deposit. A zero balance gets an empty state, never a per-1-SOL
   // hypothetical.
-  const nativeGrowthApyPct = selected
-    ? (BASE_YIELD * (100 - selected.commission)) / 100
-    : BASE_YIELD;
   const marinadeSol = liquidPositions.find((p) => p.id === "marinade")?.solEquivalent ?? 0;
   const jitoSol = liquidPositions.find((p) => p.id === "jito")?.solEquivalent ?? 0;
 
@@ -530,83 +522,44 @@ export function StakingPageClient() {
   }, [snapshotWalletKey, totalStakedSol, marinadeSol, jitoSol]);
 
   const growthRows = useMemo(() => {
-    const fees = new Map(compareLiquidProviders().map((p) => [p.id, p]));
-    const balances = { marinade: marinadeSol, jito: jitoSol };
+    const nativeBasis =
+      nativeCostBasis.investedSol > 0
+        ? { initialSol: nativeCostBasis.investedSol, date: nativeCostBasis.since ?? 0 }
+        : null;
 
-    const realPoints = (id: string, balanceSol: number) => {
-      const key = `${snapshotWalletKey ?? "anon"}:${id}`;
-      return realGrowth({
-        key,
-        currentSol: balanceSol,
-        snapshots: growthSnaps[key] ?? readGrowthSnapshots(key),
-      });
-    };
-
-    const liquidRow = (id: LiquidProviderId, label: string, note: string) => {
-      const balanceSol = balances[id];
-      const apyPct = netApyPctForProvider(id);
+    const liquidGrowth = (id: LiquidProviderId, label: string, balanceSol: number) => {
       const record = resolveLiquidRecord(id, liquidRecords);
-      const exitFeePct = fees.get(id)?.delayedWithdrawalFeePct ?? 0;
-      const exitFeeSol = exitCostSol(balanceSol, exitFeePct);
-      const investedSol = record?.initialSol ?? null;
-      const baselines = rateBaselines[id];
-      // Real historical rate change is available from day one; fall back to
-      // personal snapshots only if the rate history is unavailable.
-      const points = baselines
-        ? rateGrowthPoints({ baselines, balanceSol })
-        : realPoints(id, balanceSol);
-      return {
-        id,
-        label,
-        note,
-        apyPct,
-        balanceSol,
-        investedSol,
-        sinceDate: record?.date ?? null,
-        realGainSol: investedSol !== null ? balanceSol - investedSol : null,
-        basisLooksStale: investedSol !== null && basisLooksStale(investedSol, balanceSol),
-        exitFeePct,
-        exitFeeSol,
-        points,
-        deposits: depositsByProvider[id],
-        depositsLoading,
-      };
+      const basis = record ? { initialSol: record.initialSol, date: record.date } : null;
+      const growth = buildInceptionGrowth({
+        deposits: depositsByProvider[id] ?? [],
+        basis,
+        snapshots: growthSnaps[`${snapshotWalletKey ?? "anon"}:${id}`] ?? readGrowthSnapshots(`${snapshotWalletKey ?? "anon"}:${id}`),
+        currentSol: balanceSol,
+      });
+      return { id, label, balanceSol, growth };
     };
 
-    const nativeInvested = nativeCostBasis.investedSol > 0 ? nativeCostBasis.investedSol : null;
+    const nativeGrowth = buildInceptionGrowth({
+      deposits: [],
+      basis: nativeBasis,
+      snapshots: growthSnaps[`${snapshotWalletKey ?? "anon"}:native`] ?? readGrowthSnapshots(`${snapshotWalletKey ?? "anon"}:native`),
+      currentSol: totalStakedSol,
+    });
+
     return [
-      {
-        id: "native" as const,
-        label: "Native",
-        note: selected ? `commission ${selected.commission}%` : "base-yield estimate",
-        apyPct: nativeGrowthApyPct,
-        balanceSol: totalStakedSol,
-        investedSol: nativeInvested,
-        sinceDate: nativeCostBasis.since,
-        realGainSol: nativeInvested !== null ? totalStakedSol - nativeInvested : null,
-        basisLooksStale: nativeInvested !== null && basisLooksStale(nativeInvested, totalStakedSol),
-        exitFeePct: 0,
-        exitFeeSol: null,
-        points: realPoints("native", totalStakedSol),
-        deposits: [],
-        depositsLoading: false,
-      },
-      liquidRow("marinade", "Marinade (mSOL)", "0% reward fee"),
-      liquidRow("jito", "Jito (JitoSOL)", "4% reward fee"),
+      { id: "native" as const, label: "SOL stake", balanceSol: totalStakedSol, growth: nativeGrowth },
+      liquidGrowth("marinade", "mSOL", marinadeSol),
+      liquidGrowth("jito", "JitoSOL", jitoSol),
     ];
   }, [
     snapshotWalletKey,
     growthSnaps,
-    nativeGrowthApyPct,
-    selected,
     totalStakedSol,
     nativeCostBasis,
     marinadeSol,
     jitoSol,
-    rateBaselines,
     liquidRecords,
     depositsByProvider,
-    depositsLoading,
   ]);
 
   const handleUseValidator = useCallback((validator: SelectedValidator) => {
@@ -737,54 +690,32 @@ export function StakingPageClient() {
         )}
       </GlassCard>
 
-      {/* Profit growth bars: native vs mSOL vs JitoSOL */}
+      {/* Growth from the day you deposited — one graph per investment */}
       <GlassCard className="space-y-3" id="staking-growth">
-        <div className="flex items-start justify-between gap-2 flex-wrap">
-          <div>
-            <div className="text-sm font-semibold text-foreground">Growth % by horizon</div>
-            <div className="text-xs muted-text">
-              Real change in each token&rsquo;s SOL rate over the last day / week / month / year.
-              Refreshes automatically from market data. Green = growing, red = declining.
-            </div>
-          </div>
-          <div className="flex items-center gap-3 text-[0.6rem] muted-text">
-            <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-emerald-400" aria-hidden /> growth
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-sm bg-rose-400" aria-hidden /> decline
-            </span>
+        <div>
+          <div className="text-sm font-semibold text-foreground">How much is your staking growing?</div>
+          <div className="text-xs muted-text">
+            Measured from the day you put the money in, in SOL. One graph per investment that
+            updates as your balance changes. No projections — only real numbers.
           </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
           {growthRows.map((row) => (
-            <GrowthRow
+            <GrowthChart
               key={row.id}
               label={row.label}
-              note={row.note}
-              apyPct={row.apyPct}
-              balanceSol={row.balanceSol}
-              investedSol={row.investedSol}
-              sinceDays={row.sinceDate !== null ? daysSince(row.sinceDate) : null}
-              realGainSol={row.realGainSol}
-              basisLooksStale={row.basisLooksStale}
-              exitFeePct={row.exitFeePct}
-              exitFeeSol={row.exitFeeSol}
-              points={row.points}
-              deposits={row.deposits}
-              depositsLoading={row.depositsLoading}
-              percentOnly
+              growth={row.growth}
               emptyLabel={`No ${
-                row.id === "native" ? "native stake" : `${row.label.split(" ")[0]} position`
+                row.id === "native" ? "native stake" : `${row.label} position`
               } yet`}
             />
           ))}
         </div>
 
         <div className="text-[0.6rem] muted-text italic">
-          Liquid-staking % is measured from one consistent CoinGecko SOL rate series (past vs. current) — no projections.
-          Native staking has no traded rate, so its bars unlock from your own daily balance snapshots. APY is the current rate.
+          The line starts at your deposit and moves only with real balance changes. Daily readings are
+          stored in this browser, so the graph fills in as time passes — nothing is invented.
         </div>
       </GlassCard>
 

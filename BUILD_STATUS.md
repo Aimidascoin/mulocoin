@@ -51,10 +51,41 @@ still missing. It is updated after every stage.
 | 28 | On-chain deposits in the UI + accurate wallet saldo | DONE | A cleared or never-written browser basis left `/staking` saying "No local deposit record" even though the deposit was settled on-chain. `src/services/liquid-staking/deposit-history.ts` + `GET /api/liquid-staking/deposits` now reconstruct real deposits from the wallet's own signed mainnet transactions: the tx must succeed, touch a verified provider program **and** mint, give the wallet a positive token delta, and yield a positive SOL debit after removing the network fee and any new ATA rent. A shared `useLiquidDeposits()` hook feeds both components: the growth card now shows each deposit's date, SOL in, tokens out and a signature link, and a missing basis is restored idempotently from verified deposits (never overwrites a local note, never resurrects a deliberately cleared one, refuses a balance mismatch rather than inventing a loss). The liquid panel has a "Recent on-chain deposits" list. Wallet saldo now includes liquid staking: `/api/wallet/[address]` reports `marinadeStakedSol`, `jitoStakedSol`, `liquidStakedSol` and `totalSol` from the adapters' live positions; a failed read is `null` (unknown), never `0`. `WalletButton` shows total SOL with a spendable/staked breakdown and includes staked SOL in portfolio USD. Verification against `CjuMwb…QKn` surfaced two real RPC bugs, both fixed: (1) `solana-rpc.publicnode.com` answers `getSignaturesForAddress` with a TRUNCATED non-empty list (1 of 25), which `resilientFetch` accepted — it now keeps the fullest signature list across endpoints for paginated history reads, benefiting trades/candles too; (2) a v0 transaction with unresolved address-table lookups made `message.getAccountKeys()` throw and abort the whole history loop — the parser now uses static keys, resolves loaded addresses best-effort, and never throws. Both deposits (Marinade 0.09 → 0.063429815 mSOL, Jito 0.09 → 0.068595283 JitoSOL) now show; wallet saldo reads `totalSol ≈ 0.18863` (0.00859 spendable + 0.18004 staked). 15 new tests. |
 | 29 | Wallets take long to connect | DONE | The connect handler added human-scale latency on top of the wallet's own approval step: a 5s wait for any in-flight `connecting`, up to 3s of 50ms polling to confirm `select()`, a fixed 50ms sleep, and a 100ms success poll. `src/components/wallet/WalletModal.tsx` now selects the wallet, waits only for React to commit that choice (layout-effect refs + 10ms poll, one render not seconds), fires the real connect immediately, and verifies success from the adapter's authoritative `connected && publicKey` state. No settle wait, no selection poll loop, no sleep. Double-click coalescing and the "never claim connected without a public key" rule are preserved; `autoConnect={false}` stays (no background prompt). Added `src/lib/wallet/connect-helpers.ts` (`hasRealConnection`, `waitFor`) with 6 unit tests. Full gates: tsc clean, lint 0 errors/9 pre-existing warnings, 412 passed/12 skipped, build clean. Deployed to `www.mulocoin.online`. |
 | 30 | Simple real % growth for all stakings | DONE | The growth card now answers only "is my investment growing, and by what % over day / week / month / year". Earnings, invested basis, stale-basis and exit-fee detail were removed from the card (`percentOnly` mode in `GrowthRow`). Liquid mSOL/JitoSOL bars use **real** historical SOL-denominated rates: `GET /api/liquid-staking/rate-history` reads CoinGecko `market_chart?vs_currency=sol` (`msol`, `jito-staked-sol`) over `days=2` (hourly, precise day baseline) and `days=365` (week/month/year), and computes every % inside that ONE consistent series so a market premium can never flip a bar's sign. Rates are cached 30 min client + server with stale-on-failure; `useLstRateHistory()` fetches both providers; `rateGrowthPoints()` maps real changes to bars. Native staking keeps personal daily-snapshot bars (`need Nd`) since it has no traded rate. Bars are green for real growth, red for real decline, with no projections or APY gains. 5 new tests. Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 417 passed/12 skipped, build clean. Deployed `dpl_XW1MiQmTkKhru1dmWmr3wuBPiJhz`, READY, aliased to `www.mulocoin.online`; live `/staking` and both rate-history endpoints verified 200. |
-
+| 31 | ONE simple growth graph from deposit | DONE | Replaced the Day/Week/Month/Year bars with a single graph per investment showing growth from the day the user deposited (inception-anchored), in % and SOL, auto-updating with the live balance. `src/lib/staking/inception-growth.ts` computes personal growth from verified on-chain deposits (sum of `depositedSol`, earliest `blockTimeMs`) with the saved basis as fallback, filtering daily snapshots to strictly after the deposit and appending the live point; a >25% mismatch between deposits and balance is treated as incomplete history (not a fake +100% gain) and shows 0. `src/components/staking/GrowthChart.tsx` renders one SVG line per investment. Applied to /staking (mSOL, JitoSOL, Native) and the liquid panel. Removed the CoinGecko rate-history API, `useLstRateHistory`, `rateGrowthPoints`, `GrowthBars` and the confusing earnings/APY/fee detail from the card. 14 new tests. Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 411 passed/12 skipped, build clean. Deployed `dpl_7PR8FFaWUBJAEnq87VN5tKHpK1rf`, READY, aliased to `www.mulocoin.online`. |
 ---
 
-## Simple real % growth for all stakings — 2026-11-19 (stage 30)
+## ONE simple growth graph from deposit - 2026-11-19 (stage 31)
+
+Status: DONE. Non-custodial and read-only — the wallet still signs every transaction.
+
+The user asked to remove the Day/Week/Month/Year breakdown entirely and show one simple graph
+per investment that auto-updates from the day they deposited, in plain English, with the % and
+the SOL amount. The earlier Day/Week/Month/Year figures came from CoinGecko historical rate
+windows that pre-date most deposits, which is why a 1-day-old position showed "Month +0.18%",
+"Year +3.55%" — misleading. All of that is gone.
+
+- **Personal growth, not token history:** `src/lib/staking/inception-growth.ts` computes growth
+  from the user's own deposit to now. Invested amount = sum of verified on-chain deposits
+  (`depositedSol`, earliest `blockTimeMs`) — the authoritative source — with the saved local
+  basis as fallback. Growth % and SOL = live value minus invested. Daily snapshots are filtered
+  to strictly after the deposit (no pre-investment history), then the live point is appended, so
+  the graph updates every 3 seconds as the balance refreshes.
+- **No fake +100%:** a deposit sum that disagrees with the live balance by more than ~25% is
+  treated as incomplete on-chain history (missing older transactions or a partial exit) and the
+  row shows 0 instead of an invented gain. This is the exact trap that made a 0.18 SOL position
+  look like it earned 100% on a 0.09 SOL record.
+- **One graph:** `src/components/staking/GrowthChart.tsx` renders a single SVG line per
+  investment (deposit -> daily snapshots -> live), with the % and SOL amount as the headline and
+  a plain-English caption ("You put in X SOL on DATE · worth Y SOL now"). No APY, no fees, no
+  horizons, no earnings detail on the card. Up = green, down = red.
+- **Applied to all liquid investments:** /staking (mSOL, JitoSOL, Native) and the liquid panel.
+- **Removed:** the CoinGecko rate-history API route, `useLstRateHistory`, `rateGrowthPoints`,
+  `GrowthBars`, `GrowthRow`, and the confusing earnings/APY/exit-fee detail from the growth card.
+- **Tests:** 14 new (9 in `inception-growth.test.ts`, 5 in `GrowthChart.test.tsx`).
+
+Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 411 passed/12 skipped, build clean.
+
+## Simple real % growth for all stakings - 2026-11-19 (stage 30)
 
 Status: DONE. Non-custodial and read-only — the wallet still signs every transaction.
 

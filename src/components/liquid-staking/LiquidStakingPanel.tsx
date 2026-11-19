@@ -13,16 +13,14 @@ import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, restoreLiquidRecordFromChain, profitPct, daysSince } from "@/lib/staking/profit-tracker";
-import { netApyPctForProvider } from "@/lib/liquid-staking/earnings";
-import { compareLiquidProviders } from "@/lib/liquid-staking/recommendation";
-import { basisLooksStale, costCoverage, exitCostSol } from "@/lib/staking/growth";
+import { buildInceptionGrowth } from "@/lib/staking/inception-growth";
+import { GrowthChart } from "@/components/staking/GrowthChart";
+import { basisLooksStale } from "@/lib/staking/growth";
 import {
   readGrowthSnapshots,
   recordGrowthSnapshot,
-  realGrowth,
   type GrowthSnapshot,
 } from "@/lib/staking/growth-history";
-import { GrowthBars } from "@/components/staking/GrowthBars";
 import { confirmSentTransaction } from "@/lib/wallet/transaction-confirmation";
 import { Transaction } from "@solana/web3.js";
 
@@ -532,10 +530,11 @@ export function LiquidStakingPanel() {
 
   const solPriceUsd = solPrice > 0 ? solPrice : 0;
   const tokenSymbol = provider?.tokenSymbol ?? providerMeta(providerId).tokenSymbol;
-  const depositsForProvider = depositsByProvider[providerId] ?? [];
+  const depositsForProvider = useMemo(
+    () => depositsByProvider[providerId] ?? [],
+    [depositsByProvider, providerId]
+  );
 
-  // Net APY is shown only as the current rate — never used to draw a gain.
-  const netApyPct = useMemo(() => netApyPctForProvider(providerId), [providerId]);
   const positionSol = position?.solEquivalent ?? 0;
 
   // One real daily snapshot per wallet/provider feeds the growth bars.
@@ -551,31 +550,23 @@ export function LiquidStakingPanel() {
     }
   }, [snapshotKey, positionSol]);
 
-  const growthPoints = useMemo(
+  const inceptionGrowth = useMemo(
     () =>
-      realGrowth({
-        key: snapshotKey ?? "anon",
+      buildInceptionGrowth({
+        deposits: depositsForProvider,
+        basis: liquidRecord
+          ? { initialSol: liquidRecord.initialSol, date: liquidRecord.date }
+          : null,
+        snapshots: growthSnaps ?? readGrowthSnapshots(snapshotKey ?? "anon"),
         currentSol: positionSol,
-        snapshots: growthSnaps ?? undefined,
       }),
-    [snapshotKey, positionSol, growthSnaps]
+    [depositsForProvider, liquidRecord, growthSnaps, snapshotKey, positionSol]
   );
 
-  const realGainSol =
-    liquidRecord && position ? position.solEquivalent - liquidRecord.initialSol : null;
   const staleBasis =
     liquidRecord && position
       ? basisLooksStale(liquidRecord.initialSol, position.solEquivalent)
       : false;
-
-  // What leaving actually costs, priced on this position rather than per SOL.
-  const providerFees = useMemo(
-    () => compareLiquidProviders().find((p) => p.id === providerId),
-    [providerId]
-  );
-  const delayedExitFeePct = provider?.withdrawalFeePct ?? providerFees?.delayedWithdrawalFeePct ?? 0;
-  const exitFeeSol = exitCostSol(positionSol, delayedExitFeePct);
-  const exitCoverage = costCoverage(realGainSol, exitFeeSol);
 
   const hasAnyLiquidPosition = useMemo(
     () => allPositions.some((p) => (p.position?.tokenBalance ?? 0) > 0),
@@ -825,65 +816,13 @@ export function LiquidStakingPanel() {
         </div>
       )}
 
-      {/* Earnings from the rising exchange rate — nothing to claim */}
+      {/* Growth from the day you deposited — one graph, no horizons, no projections */}
       {position && position.tokenBalance > 0 && (
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3 space-y-1 text-xs">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="text-sm font-semibold text-foreground">Real growth on your position</div>
-            <div className="text-[0.65rem] muted-text" title="Current rate only — not a projected gain">
-              {formatNumber(netApyPct, 2)}% net APY (rate)
-            </div>
-          </div>
-          <GrowthBars points={growthPoints} height={64} />
-          <div className="flex justify-between">
-            <span className="muted-text">Live value</span>
-            <span className="text-foreground">
-              {formatNumber(position.solEquivalent, 6)} SOL
-              {solPriceUsd > 0 ? ` (${formatUsd(position.solEquivalent * solPriceUsd)})` : ""}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="muted-text">Real gain since deposit</span>
-            <span
-              className={`font-semibold ${
-                (realGainSol ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"
-              }`}
-            >
-              {realGainSol === null
-                ? "no local record"
-                : `${realGainSol >= 0 ? "+" : ""}${formatSolShort(realGainSol)}`}
-            </span>
-          </div>
-          {staleBasis && (
-            <div className="text-amber-300/90 text-[0.6rem]">
-              ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
-              to another wallet or be an old record — check the profit tracker below.
-            </div>
-          )}
-          {exitFeeSol > 0 && (
-            <div className="space-y-1 border-t border-white/10 pt-1 mt-1">
-              <div className="flex justify-between">
-                <span className="muted-text">Delayed exit fee ({formatNumber(delayedExitFeePct, 2)}%)</span>
-                <span className="text-foreground">{formatNumber(exitFeeSol, 9)} SOL</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="muted-text">Covered by real gain</span>
-                <span className="font-semibold text-foreground">
-                  {exitCoverage === null
-                    ? "no measured gain to compare"
-                    : exitCoverage.covered
-                      ? "yes"
-                      : `no — short ${formatSolShort(exitCoverage.shortfallSol)}`}
-                </span>
-              </div>
-            </div>
-          )}
-          <div className="text-[0.6rem] muted-text italic">
-            Bars come from one real balance snapshot per day in this browser — no APY projection and no simulation.
-            A horizon stays locked until that much real time has passed and a snapshot exists for it. The APY is the
-            current rate only. Rewards accrue through the rising exchange rate — there is nothing to claim.
-          </div>
-        </div>
+        <GrowthChart
+          label={`${tokenSymbol} growth`}
+          growth={inceptionGrowth}
+          emptyLabel={`No ${tokenSymbol} position yet`}
+        />
       )}
       {positionLoading && <div className="text-xs muted-text">Loading position…</div>}
 
