@@ -13,13 +13,9 @@ import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, restoreLiquidRecordFromChain, profitPct, daysSince } from "@/lib/staking/profit-tracker";
-import { buildInceptionGrowth } from "@/lib/staking/inception-growth";
-import { GrowthChart } from "@/components/staking/GrowthChart";
 import { basisLooksStale } from "@/lib/staking/growth";
 import {
-  readGrowthSnapshots,
   recordGrowthSnapshot,
-  type GrowthSnapshot,
 } from "@/lib/staking/growth-history";
 import { confirmSentTransaction } from "@/lib/wallet/transaction-confirmation";
 import { Transaction } from "@solana/web3.js";
@@ -537,31 +533,16 @@ export function LiquidStakingPanel() {
 
   const positionSol = position?.solEquivalent ?? 0;
 
-  // One real daily snapshot per wallet/provider feeds the growth bars.
+  // Record one real daily balance snapshot per wallet/provider so the main
+  // staking page's growth graph has honest intermediate points. Nothing is
+  // rendered here — growth is shown once, on the main page.
   const snapshotKey = publicKey ? `${publicKey.toBase58()}:${providerId}` : null;
-  const [growthSnaps, setGrowthSnaps] = useState<GrowthSnapshot[] | null>(null);
   useEffect(() => {
-    if (!snapshotKey) return;
-    const before = readGrowthSnapshots(snapshotKey).length;
-    const after = recordGrowthSnapshot(snapshotKey, positionSol);
-    if (after.length !== before) {
-      const t = setTimeout(() => setGrowthSnaps(after), 0);
-      return () => clearTimeout(t);
-    }
+    if (!snapshotKey || positionSol <= 0) return;
+    recordGrowthSnapshot(snapshotKey, positionSol);
   }, [snapshotKey, positionSol]);
 
-  const inceptionGrowth = useMemo(
-    () =>
-      buildInceptionGrowth({
-        deposits: depositsForProvider,
-        basis: liquidRecord
-          ? { initialSol: liquidRecord.initialSol, date: liquidRecord.date }
-          : null,
-        snapshots: growthSnaps ?? readGrowthSnapshots(snapshotKey ?? "anon"),
-        currentSol: positionSol,
-      }),
-    [depositsForProvider, liquidRecord, growthSnaps, snapshotKey, positionSol]
-  );
+
 
   const staleBasis =
     liquidRecord && position
@@ -816,14 +797,7 @@ export function LiquidStakingPanel() {
         </div>
       )}
 
-      {/* Growth from the day you deposited — one graph, no horizons, no projections */}
-      {position && position.tokenBalance > 0 && (
-        <GrowthChart
-          label={`${tokenSymbol} growth`}
-          growth={inceptionGrowth}
-          emptyLabel={`No ${tokenSymbol} position yet`}
-        />
-      )}
+      {/* Growth is shown once, on the main staking page, to avoid duplicate graphs. */}
       {positionLoading && <div className="text-xs muted-text">Loading position…</div>}
 
       {position && position.tokenBalance > 0 && (

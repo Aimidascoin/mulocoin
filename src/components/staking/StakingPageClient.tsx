@@ -15,6 +15,7 @@ import {
 import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/formatting";
 import { LiquidStakingPanel } from "@/components/liquid-staking/LiquidStakingPanel";
 import { GrowthChart } from "@/components/staking/GrowthChart";
+import { GrowthReport } from "@/components/staking/GrowthReport";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import {
@@ -710,6 +711,12 @@ export function StakingPageClient() {
                 row.id === "native" ? "native stake" : `${row.label} position`
               } yet`}
             />
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          {growthRows.map((row) => (
+            <GrowthReport key={row.id} label={row.label} growth={row.growth} />
           ))}
         </div>
 

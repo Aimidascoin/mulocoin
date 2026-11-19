@@ -16,6 +16,7 @@ const base: InceptionGrowth = {
     { t: NOW - 86_400_000, sol: 0.18, pct: 0 },
     { t: NOW, sol: 0.1802, pct: 0.111111 },
   ],
+  windows: [],
 };
 
 describe("GrowthChart", () => {
