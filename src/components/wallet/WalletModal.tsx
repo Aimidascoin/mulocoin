@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { WalletName } from "@solana/wallet-adapter-base";
@@ -13,6 +13,11 @@ import {
   type MobileWalletLinks,
   type WalletOption,
 } from "@/lib/wallet/wallet-service";
+import {
+  hasRealConnection,
+  waitFor,
+  type ConnectedAdapterLike,
+} from "@/lib/wallet/connect-helpers";
 import { useToast } from "@/components/ui/toast";
 import { useAppPlatform } from "@/hooks/useAppPlatform";
 
@@ -30,18 +35,13 @@ interface WalletModalProps {
 /** One connect request at a time, shared by every mounted WalletModal. */
 let inFlightConnect: Promise<void> | null = null;
 
-/** Poll React/adapter state without inventing a wallet session. */
-function waitFor(predicate: () => boolean, timeoutMs: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const tick = () => {
-      if (predicate()) return resolve(true);
-      if (Date.now() - started >= timeoutMs) return resolve(false);
-      window.setTimeout(tick, 50);
-    };
-    tick();
-  });
-}
+/**
+ * Layout effects run synchronously after a render commits, which lets the async
+ * connect handler see a freshly selected adapter without a poll of its own.
+ * Fall back to useEffect during server rendering to avoid the SSR warning.
+ */
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /** Coalesce double-clicks and every modal instance into one wallet request. */
 async function withSingleConnect(task: () => Promise<void>): Promise<void> {
@@ -133,18 +133,18 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   // real wallet session actually materialized instead of trusting a resolved
   // promise from the adapter (which can resolve without a public key).
   const connectedRef = useRef<boolean>(false);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     connectedRef.current = Boolean(connected && publicKey);
   }, [connected, publicKey]);
 
   const connectingRef = useRef<boolean>(false);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     connectingRef.current = connecting;
   }, [connecting]);
 
   const walletRef = useRef<typeof wallet>(null);
   const selectedWalletRef = useRef<string | null>(null);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     walletRef.current = wallet;
     selectedWalletRef.current = wallet?.adapter.name ?? null;
   }, [wallet]);
@@ -153,9 +153,10 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   // SELECTED at render time. Calling it right after `select()` throws
   // WalletNotSelectedError because it still closes over wallet=null. Mirror the
   // latest connect (which is re-created on every render with the current
-  // wallet) through a ref so we always connect with the freshly selected one.
+  // wallet) through a layout-effect ref so a committed selection is usable in
+  // the same tick — no poll, no artificial delay.
   const connectRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     connectRef.current = connect;
   }, [connect]);
 
@@ -254,32 +255,24 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
   }, [open, connected, publicKey, connecting, notify, onClose]);
 
   /**
-   * Wait (with a timeout) until the wallet's connect event has actually landed,
-   * so we never report "connected" while no session exists.
+   * Verify a real session landed. The adapter is authoritative and sets
+   * `connected` + `publicKey` before `connect()` resolves, so this normally
+   * succeeds on the first tick. React state is only a fallback mirror; a
+   * resolved promise by itself is never treated as success.
    */
-  function waitForRealConnection(timeoutMs: number): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const started = Date.now();
-      const tick = () => {
-        if (connectedRef.current) return resolve();
-        // Fallback: check the live selected adapter instead of the closure
-        // captured when this connect attempt started.
-        const currentWallet = walletRef.current;
-        if (currentWallet?.adapter?.connected && currentWallet.adapter.publicKey) {
-          connectedRef.current = true;
-          return resolve();
-        }
-        if (Date.now() - started >= timeoutMs) {
-          return reject(
-            new Error(
-              "Connection timed out. Unlock your wallet, approve the request, then try again."
-            )
-          );
-        }
-        window.setTimeout(tick, 100);
-      };
-      tick();
-    });
+  async function waitForRealConnection(
+    adapter: ConnectedAdapterLike | null
+  ): Promise<boolean> {
+    const ok = await waitFor(
+      () =>
+        hasRealConnection(adapter) ||
+        hasRealConnection(walletRef.current?.adapter) ||
+        connectedRef.current,
+      10_000,
+      10
+    );
+    if (ok) connectedRef.current = true;
+    return ok;
   }
 
   async function reportWalletDiagnostics(payload: Record<string, unknown>) {
@@ -317,7 +310,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
     const target = option?.name ?? name ?? "wallet";
     await withSingleConnect(async () => {
       setError(null);
-      setPendingName(name ?? option?.name ?? "wallet");
+      setPendingName(target);
       const base = {
         name: target,
         adapter: target,
@@ -332,30 +325,31 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
       void reportWalletDiagnostics({ ...base, stage: "connect-start", error: null });
 
       try {
-        // autoConnect can still own the adapter when the modal is opened.
-        // Let it settle before starting a second wallet request.
-        await waitFor(() => !connectingRef.current, 5_000);
+        // Already connected to this wallet — nothing to do.
+        if (connectedRef.current && selectedWalletRef.current === target) {
+          void reportWalletDiagnostics({ ...base, stage: "connect-already", error: null });
+          return;
+        }
 
-        if (option && !connectedRef.current && selectedWalletRef.current !== target) {
-          // A selection can be cleared when the previous adapter disconnects.
-          // Re-select at most twice; the old 100x/10ms loop could fire several
-          // requests at one wallet and return before React committed the choice.
-          let selected = false;
-          for (let attempt = 0; attempt < 2 && !selected; attempt += 1) {
-            void reportWalletDiagnostics({
-              ...base,
-              stage: "select-attempt",
-              error: null,
-              attempt: attempt + 1,
-              selectedWallet: selectedWalletRef.current,
-            });
-            select(target as WalletName);
-            selected = await waitFor(
-              () => selectedWalletRef.current === target,
-              3_000
-            );
-          }
-          if (!selected) {
+        const adapter =
+          wallets.find((candidate) => candidate.adapter.name === target)?.adapter ?? null;
+        if (!adapter) {
+          throw new Error("This wallet is not available on this device.");
+        }
+
+        // `connect()` closes over the selected wallet. Select first, then wait
+        // only for React to commit that choice so the provider attaches its
+        // connect listener. The layout-effect ref makes this a single render,
+        // not the old 3-second / 50ms poll.
+        if (!hasRealConnection(adapter) && selectedWalletRef.current !== target) {
+          select(target as WalletName);
+          const adopted = await waitFor(
+            () => walletRef.current?.adapter === adapter,
+            1_500,
+            10
+          );
+          if (!adopted) {
+            void reportWalletDiagnostics({ ...base, stage: "select-timeout", error: null });
             throw new Error("This wallet could not be selected. Please try again.");
           }
         }
@@ -367,9 +361,16 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           selectedWallet: selectedWalletRef.current,
           connecting: connectingRef.current,
         });
+
+        // No 5s settle wait and no fixed sleep: the selected adapter is ready
+        // the moment React commits, so fire the real wallet request now.
         await connectRef.current();
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        await waitForRealConnection(25_000);
+
+        if (!(await waitForRealConnection(adapter))) {
+          throw new Error(
+            "Connection timed out. Unlock your wallet, approve the request, then try again."
+          );
+        }
         void reportWalletDiagnostics({
           ...base,
           stage: "connect-success",
@@ -380,12 +381,12 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
         const errorName = getErrorName(err);
 
         // Never report failure if the wallet did establish a real session.
-        const currentWallet = walletRef.current;
+        const targetAdapter =
+          wallets.find((candidate) => candidate.adapter.name === target)?.adapter ?? null;
         const reallyConnected =
           connectedRef.current ||
-          Boolean(
-            currentWallet?.adapter?.connected && currentWallet.adapter.publicKey
-          );
+          hasRealConnection(targetAdapter) ||
+          hasRealConnection(walletRef.current?.adapter);
         if (reallyConnected) {
           connectedRef.current = true;
           void reportWalletDiagnostics({
