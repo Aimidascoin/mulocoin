@@ -225,9 +225,9 @@ export function RewardsSection() {
       </div>
 
       <p className="muted-text text-xs mb-4 leading-relaxed">
-        Earn points for backing MULO before graduation. Points convert to MULO from the
-        treasury after the curve graduates — they are not yield, not mining, and not
-        withdrawable until then.
+        Points for backing MULO before graduation, paid from the treasury after the curve
+        graduates. Points are a ledger record, not a token — not yield, not mining, and
+        not withdrawable before then. See the exact quests, caps and payout rules below.
       </p>
 
       {!address && (
@@ -242,9 +242,11 @@ export function RewardsSection() {
         <div className="p-4 rounded-xl bg-black/30 border border-white/5">
           <p className="text-sm font-semibold text-foreground mb-1">Opening soon</p>
           <p className="muted-text text-xs leading-relaxed">
-            The points ledger is being provisioned. Quests, caps and conversion rules are
-            final — claiming lights up as soon as the ledger connects. Nothing here can
-            take your funds: claiming only ever asks for a message signature.
+            The points ledger is not connected in this deployment, so no points exist yet
+            and every claim button stays closed. The quest rules and caps shown below are
+            the configured program, not a promise of payment. Nothing here can take your
+            funds: claiming only ever asks for a one-time message signature — never a
+            transaction.
           </p>
         </div>
       )}
