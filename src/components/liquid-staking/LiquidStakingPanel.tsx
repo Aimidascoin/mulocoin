@@ -454,10 +454,13 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
   const revenueConfig = getLiquidStakingRevenueConfig();
   const feePct = revenueConfig.enabled ? revenueConfig.feePct : 0;
   const referralShare = activeReferrer ? revenueConfig.referralShare : 0;
-  const referralFeePct = feePct * referralShare;
-  const remainingFeePct = feePct * (1 - referralShare);
-  const buybackPct = remainingFeePct * revenueConfig.buybackShare;
-  const treasuryPct = remainingFeePct - buybackPct;
+  // Round the disclosed percentages so binary floating point never surfaces as
+  // e.g. "0.07500000000000001%" in the pre-sign disclosure.
+  const roundPct = (n: number) => Number(n.toFixed(6));
+  const referralFeePct = roundPct(feePct * referralShare);
+  const remainingFeePct = roundPct(feePct - referralFeePct);
+  const buybackPct = roundPct(remainingFeePct * revenueConfig.buybackShare);
+  const treasuryPct = roundPct(remainingFeePct - buybackPct);
   const estimatedFeeSol = amountSolNum > 0 ? (amountSolNum * feePct) / 100 : 0;
   const estimatedReferrerSol = amountSolNum > 0 ? (amountSolNum * referralFeePct) / 100 : 0;
   const buybackIsSeparate = revenueConfig.buybackAddress !== revenueConfig.treasuryAddress;
