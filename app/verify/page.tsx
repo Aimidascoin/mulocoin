@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import Link from "next/link";
-import { MULOCOIN, MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
+import { MULOCOIN, MULO_BONDING_CURVE, MULO_INTEGER_SUPPLY } from "@/lib/mulocoin";
 import { SOCIAL_LINKS } from "@/lib/constants";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
@@ -48,8 +48,13 @@ const VERIFY_LINKS = [
   },
   {
     label: "GeckoTerminal — MULO/SOL pool",
-    href: "https://www.geckoterminal.com/solana/pools/BPbS4oFJEBP4kT3JrZWbQyJu3EgfQ7TpcRFsm4PsruuW",
+    href: `https://www.geckoterminal.com/solana/pools/${MULO_BONDING_CURVE}`,
     note: "Pool, reserves and holder count",
+  },
+  {
+    label: "Photon — pool & security",
+    href: `https://photon-sol.tinyastro.io/en/lp/${MULO_BONDING_CURVE}`,
+    note: "Liquidity, authorities and holder spread",
   },
   {
     label: "Bubblemaps — holder map",
@@ -335,6 +340,18 @@ export default async function VerifyPage() {
             </a>
           ))}
         </div>
+        <p className="mt-4 text-[0.75rem] muted-text leading-relaxed">
+          These are independent tools, not endorsements, audits or paid listings.
+          They use different scoring methods, so a high score in one does not mean
+          the same in another — read the raw figures rather than a single number.
+          Every link above is the canonical URL for this mint or pool, with no
+          referral or tracking parameters.
+        </p>
+        <ol className="mt-3 space-y-1 text-[0.75rem] muted-text leading-relaxed">
+          <li>1. Copy the mint above and confirm it matches on Solscan, then check mint and freeze authority are disabled.</li>
+          <li>2. Check RugCheck and Photon/GeckoTerminal for liquidity, LP lock and holder concentration.</li>
+          <li>3. Open Bubblemaps to see whether large holders are connected, and compare with the on-chain data.</li>
+        </ol>
       </section>
 
       {/* Report */}
