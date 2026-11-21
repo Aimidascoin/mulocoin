@@ -57,6 +57,7 @@ still missing. It is updated after every stage.
 | 31 | ONE simple growth graph from deposit | DONE | Replaced the Day/Week/Month/Year bars with a single graph per investment showing growth from the day the user deposited (inception-anchored), in % and SOL, auto-updating with the live balance. `src/lib/staking/inception-growth.ts` computes personal growth from verified on-chain deposits (sum of `depositedSol`, earliest `blockTimeMs`) with the saved basis as fallback, filtering daily snapshots to strictly after the deposit and appending the live point; a >25% mismatch between deposits and balance is treated as incomplete history (not a fake +100% gain) and shows 0. `src/components/staking/GrowthChart.tsx` renders one SVG line per investment. Applied to /staking (mSOL, JitoSOL, Native) and the liquid panel. Removed the CoinGecko rate-history API, `useLstRateHistory`, `rateGrowthPoints`, `GrowthBars` and the confusing earnings/APY/fee detail from the card. 14 new tests. Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 411 passed/12 skipped, build clean. Deployed `dpl_7PR8FFaWUBJAEnq87VN5tKHpK1rf`, READY, aliased to `www.mulocoin.online`. |
 | 35 | Direct on-chain referrals + real-data proof page | DONE | `?ref=<wallet>` pays 25% of the existing 0.10% deposit fee straight to the verified referrer inside the depositor's own wallet-signed transaction (public `MULO_REFERRAL:` memo — no custody, no later payout). Remaining 0.075% funds treasury/buyback; fee cap and no-exit-fee unchanged. `/proof` publishes real on-chain deposits, live provider positions and inception growth with explorer links, no projections. A pure, unit-tested availability guard makes failed reads show "Unavailable", never a verified zero. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF`, READY, aliased to `www.mulocoin.online`. |
 | 36 | Learning hub + long-tail SEO expansion | DONE | Added a `/learn` hub and eight more plain-English guides (13 total): epochs, validator vs stake pool, liquid staking safety, mSOL depeg, JitoSOL fees, unstaking, wallet safety, staking tax records. Shared `src/lib/learning-guides.ts` registry drives the hub, sitemap and cross-links. `LearningPage` now emits `datePublished` / `dateModified` plus `BreadcrumbList` JSON-LD and a visible breadcrumb; the hub emits `CollectionPage`. Sitemap gained `/learn` and `lastModified` only on pages actually changed. `/learn` is linked from the staking header and FAQ hero; every guide links back to the hub. Still real-data only: no APY, projections or invented numbers. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh`, READY, aliased to `www.mulocoin.online`. |
+| 37 | AI-overview answer, Learn discoverability, creator nav conflict | DONE | Removed `/creator` from the public sidebar nav so all four signals (noindex, robots disallow, sitemap omission, no public link) agree the restricted admin page is private. Added `/learn` to the main Resources menu and upgraded the staking header link into a visible gold shortcut button. Rewrote the FAQ answer for "Why do AI search results warn about MuloCoin?" to address the AI Overview's actual claims with sourced wording: standard pump.fun program, no formal audit, no paid reviews, no published operator identities, non-custodial, US-based and not SEC/CFTC registered. No invented audit, team member or licence. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_33j4yZa1XX6croAu8Q1JwiX2Gzrj`, READY, aliased to `www.mulocoin.online`. |
 ---
 
 ## Referral program + real-data proof page — 2026-11-21 (stage 35)
@@ -634,16 +635,19 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh`
-  (`mulocoin-dashboard-fxhmxwko2-herberts-projects-c74116c1.vercel.app`, READY, aliased to
-  `www.mulocoin.online`, 2026-11-21). Stage 36: `/learn` hub plus 13 guides with freshness
-  dates, breadcrumbs and sitemap `lastModified`. Verified live after deploy: `/learn`, all
-  13 `/learn/*` guides and `/sitemap.xml` HTTP 200; sitemap shows 16 `lastmod` entries;
-  hub renders 13 cards + CollectionPage; a guide renders Article + FAQPage +
-  BreadcrumbList with dates and correct canonical; no browser console errors.
+- Latest production deployment: `dpl_33j4yZa1XX6croAu8Q1JwiX2Gzrj`
+  (`mulocoin-dashboard-1q1v0d7a7-herberts-projects-c74116c1.vercel.app`, READY, aliased to
+  `www.mulocoin.online`, 2026-11-21). Stage 37: `/creator` removed from public nav (private
+  admin page stays disallowed, noindexed and out of the sitemap), `/learn` added to the
+  Resources menu and turned into a visible button on `/staking`, and the AI-overview FAQ
+  answer rewritten with sourced, non-fabricated wording. Verified live after deploy:
+  `/learn` HTTP 200, `/faq` serves the new "Standard pump.fun program" answer, `/staking`
+  serves the gold "Learn how staking works" button, the live homepage has one `/learn`
+  link and zero `/creator` links, and `/robots.txt` still disallows `/creator`.
   Gates: tsc clean, lint 0 errors / 7 pre-existing warnings, 442 passed / 12 skipped,
   build clean.
 - Previous production deployments in this sequence:
+  `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh` (stage 36 learning hub + 13 guides),
   `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF` (stage 35 referrals + proof; failed reads never zero),
   `dpl_Ax6QGWUHXuDLKfDJHDnHn7CTYZ1i` (failed reads shown as unavailable, never zero),
   `dpl_9K9h7dX6jeQRhUNqSRFdKFHo3zip`, `dpl_7sYrDDqj28peCgv4iXrum3tiD3Cn`,
