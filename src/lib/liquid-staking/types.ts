@@ -84,6 +84,12 @@ export interface LiquidDepositPrepareResult {
   feeBps: number;
   /** True when a provider referral code was applied (when configured). */
   referralApplied: boolean;
+  /** Verified user-referrer wallet credited in this transaction, if any. */
+  referrerAddress: string | null;
+  /** SOL paid directly to the referrer from the disclosed fee. */
+  referrerSol: number;
+  /** Referrer's share of the fee, expressed in basis points of the deposit. */
+  referralFeeBps: number;
 }
 
 export interface LiquidExitQuote {
@@ -114,6 +120,8 @@ export interface ProviderAdapter {
     network: "mainnet-beta" | "devnet";
     wallet: string;
     amountLamports: number;
+    /** Already validated, canonical referrer wallet (or null for no referral). */
+    referrer?: string | null;
   }): Promise<LiquidDepositPrepareResult>;
   verifyDeposit(params: { network: "mainnet-beta" | "devnet"; signature: string; wallet: string }): Promise<{ verified: boolean; tokenBalance: number; exchangeRate: number }>;
   getPosition(params: { network: "mainnet-beta" | "devnet"; wallet: string }): Promise<LiquidStakingPosition>;

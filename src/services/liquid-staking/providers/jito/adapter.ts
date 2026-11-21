@@ -13,6 +13,7 @@ import {
   computePlatformFee,
   feeLamportsToSol,
 } from "@/lib/liquid-staking/platform-fee";
+import { buildReferralMemoInstruction } from "@/lib/liquid-staking/referral";
 
 const JITO_PROGRAM_ID = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy";
 const JITO_STAKE_POOL = "Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb";
@@ -117,6 +118,7 @@ export class JitoAdapter implements ProviderAdapter {
     network: "mainnet-beta" | "devnet";
     wallet: string;
     amountLamports: number;
+    referrer?: string | null;
   }): Promise<LiquidDepositPrepareResult> {
     if (!Number.isFinite(params.amountLamports) || params.amountLamports <= 0) {
       throw new Error("Amount must be greater than zero.");
@@ -139,17 +141,22 @@ export class JitoAdapter implements ProviderAdapter {
     );
 
     // The disclosed fee is appended to the SAME transaction. The user stakes
-    // the full amount and signs one transaction; the fee is added on top.
-    const feeSplit = computePlatformFee(params.amountLamports, revenue);
+    // the full amount and signs one transaction; the fee is added on top. A
+    // verified referrer is a carve-out of that same fee, plus a public memo.
+    const referrer = params.referrer ?? null;
+    const feeSplit = computePlatformFee(params.amountLamports, revenue, referrer);
     const feeInstructions = buildPlatformFeeInstructions({
       payer: walletPk,
       split: feeSplit,
       treasuryAddress: revenue.treasuryAddress,
       buybackAddress: revenue.buybackAddress,
     });
+    const referralMemo = referrer && feeSplit.referrerLamports > 0
+      ? [buildReferralMemoInstruction(referrer)]
+      : [];
 
     const tx = new Transaction();
-    tx.add(...instructions, ...feeInstructions);
+    tx.add(...instructions, ...feeInstructions, ...referralMemo);
     tx.feePayer = walletPk;
     const { blockhash } = await connection.getLatestBlockhash("confirmed");
     tx.recentBlockhash = blockhash;
@@ -174,6 +181,9 @@ export class JitoAdapter implements ProviderAdapter {
       buybackSol: feeLamportsToSol(feeSplit.buybackLamports),
       feeBps: feeSplit.enabled ? revenue.feeBps : 0,
       referralApplied: Boolean(referralTokenAccount),
+      referrerAddress: feeSplit.referrerAddress,
+      referrerSol: feeLamportsToSol(feeSplit.referrerLamports),
+      referralFeeBps: feeSplit.enabled ? revenue.feeBps * revenue.referralShare : 0,
     };
   }
 

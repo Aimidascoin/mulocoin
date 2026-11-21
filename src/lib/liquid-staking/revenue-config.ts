@@ -19,6 +19,12 @@ import { MULOCOIN } from "@/lib/mulocoin";
 
 const MAX_FEE_BPS = 100;
 
+/**
+ * Share of the ALREADY DISCLOSED platform fee that is paid to a verified user
+ * referrer. It does not increase the fee: 25% of 0.10% = 0.025% of the deposit.
+ */
+export const REFERRAL_SHARE_OF_FEE = 0.25;
+
 export interface LiquidStakingRevenueConfig {
   /** Basis points charged on deposits only (100 bps = 1%). */
   feeBps: number;
@@ -31,6 +37,8 @@ export interface LiquidStakingRevenueConfig {
   buybackShare: number;
   /** Buyback share expressed in basis points of the DEPOSIT. */
   buybackBps: number;
+  /** Share of the fee paid directly to a verified user referrer (0..1). */
+  referralShare: number;
   marinadeReferralCode: string | null;
   jitoReferralAccount: string | null;
 }
@@ -72,6 +80,7 @@ export function getLiquidStakingRevenueConfig(): LiquidStakingRevenueConfig {
     buybackAddress,
     buybackShare,
     buybackBps: Math.floor(feeBps * buybackShare),
+    referralShare: REFERRAL_SHARE_OF_FEE,
     marinadeReferralCode: cleanOptional(process.env.NEXT_PUBLIC_MARINADE_REFERRAL_CODE),
     jitoReferralAccount: cleanOptional(process.env.NEXT_PUBLIC_JITO_REFERRAL_ACCOUNT),
   };

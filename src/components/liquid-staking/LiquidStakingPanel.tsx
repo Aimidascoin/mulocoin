@@ -15,6 +15,7 @@ import { WalletModal } from "@/components/wallet/WalletModal";
 import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, restoreLiquidRecordFromChain, profitPct, daysSince } from "@/lib/staking/profit-tracker";
 import { basisLooksStale } from "@/lib/staking/growth";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
+import { normalizeReferrer } from "@/lib/liquid-staking/referral";
 import {
   recordGrowthSnapshot,
 } from "@/lib/staking/growth-history";
@@ -63,6 +64,12 @@ interface QuoteData {
   netInvestedSol: number;
   minViableSol: number;
   lastUpdated: number;
+  platformFeeSol?: number;
+  buybackSol?: number;
+  referrerSol?: number;
+  referrerAddress?: string | null;
+  feeBps?: number;
+  referralFeeBps?: number;
 }
 
 interface PositionData {
@@ -120,7 +127,7 @@ function providerMeta(id: ProviderId): { name: string; tokenSymbol: string } {
     : { name: "Marinade", tokenSymbol: "mSOL" };
 }
 
-export function LiquidStakingPanel() {
+export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
   const { connected, publicKey, sendTransaction } = useWallet();
   const { connection } = useConnection();
   const { walletState } = useWalletConnection();
@@ -149,6 +156,7 @@ export function LiquidStakingPanel() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [liquidRecord, setLiquidRecord] = useState<ReturnType<typeof loadLiquidRecord>>(null);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [referralDismissed, setReferralDismissed] = useState(false);
 
   const solPrice = prices.solUsd && prices.solUsd > 0 ? prices.solUsd : 0;
   const amountSolNum = Number(amountSolInput) || 0;
@@ -170,6 +178,14 @@ export function LiquidStakingPanel() {
   // Cost basis is stored per wallet + provider. Migrate any old browser record
   // into this wallet once its balances are known, then read only this wallet's.
   const walletKey = publicKey?.toBase58() ?? null;
+
+  // A ?ref=<wallet> link is a convenience, not a trusted input. Validate with
+  // the same rules the server uses; invalid/self/blocked addresses simply mean
+  // no referral, and the user can dismiss it before signing.
+  const activeReferrer = useMemo(
+    () => (referralDismissed ? null : normalizeReferrer(referrer, walletKey ?? "")),
+    [referrer, walletKey, referralDismissed]
+  );
 
   // Verified on-chain deposit history — shared with the staking growth card.
   const {
@@ -311,7 +327,13 @@ export function LiquidStakingPanel() {
       const res = await fetch("/api/liquid-staking/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountSol: amountSolNum, network, provider: providerId }),
+        body: JSON.stringify({
+          amountSol: amountSolNum,
+          network,
+          provider: providerId,
+          wallet: walletKey ?? "",
+          referrer: activeReferrer,
+        }),
       });
       const json = await res.json();
       if (json?.success) setQuote(json.data);
@@ -321,7 +343,7 @@ export function LiquidStakingPanel() {
     } finally {
       setQuoteLoading(false);
     }
-  }, [amountSolNum, network, providerId]);
+  }, [amountSolNum, network, providerId, walletKey, activeReferrer]);
 
   useEffect(() => {
     const t = setTimeout(() => void fetchQuote(), 400);
@@ -426,14 +448,19 @@ export function LiquidStakingPanel() {
     }
   }, [connected, publicKey, walletKey, exitAmount, exitMethod, network, providerId, connection, sendTransaction, notify, loadPosition, loadAllPositions, provider, position, liquidRecord]);
 
-  // Disclosed before the user signs. The fee is added on top of the amount
-  // being staked, split with the MULO buyback wallet, and never charged on exit.
+  // Disclosed before the user signs. The total fee never changes; a verified
+  // referral only reallocates a share of that same fee and is paid directly in
+  // this transaction. Nothing is charged when the user withdraws.
   const revenueConfig = getLiquidStakingRevenueConfig();
   const feePct = revenueConfig.enabled ? revenueConfig.feePct : 0;
-  const buybackPct = revenueConfig.enabled
-    ? revenueConfig.feePct * revenueConfig.buybackShare
-    : 0;
+  const referralShare = activeReferrer ? revenueConfig.referralShare : 0;
+  const referralFeePct = feePct * referralShare;
+  const remainingFeePct = feePct * (1 - referralShare);
+  const buybackPct = remainingFeePct * revenueConfig.buybackShare;
+  const treasuryPct = remainingFeePct - buybackPct;
   const estimatedFeeSol = amountSolNum > 0 ? (amountSolNum * feePct) / 100 : 0;
+  const estimatedReferrerSol = amountSolNum > 0 ? (amountSolNum * referralFeePct) / 100 : 0;
+  const buybackIsSeparate = revenueConfig.buybackAddress !== revenueConfig.treasuryAddress;
 
   const handleDeposit = useCallback(async () => {
     if (!connected || !publicKey) {
@@ -451,7 +478,13 @@ export function LiquidStakingPanel() {
       const prepRes = await fetch("/api/liquid-staking/deposit/prepare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountSol: amountSolNum, wallet: publicKey.toBase58(), network, provider: providerId }),
+        body: JSON.stringify({
+          amountSol: amountSolNum,
+          wallet: publicKey.toBase58(),
+          network,
+          provider: providerId,
+          referrer: activeReferrer,
+        }),
       });
       const prepJson = await prepRes.json();
       if (!prepRes.ok || !prepJson?.success) {
@@ -518,7 +551,12 @@ export function LiquidStakingPanel() {
             ? `On-chain deposit confirmed (${sig.slice(0, 8)}…). Balance check is temporarily unavailable; it will refresh automatically.`
             : `Received ~${formatNumber(receivedTokens, 6)} ${provider?.tokenSymbol ?? "mSOL"}. Tx: ${sig.slice(0, 8)}…`,
       });
-      setStatus(`Success. Signature: ${sig}`);
+      setStatus(
+        `Success. Signature: ${sig}` +
+          (activeReferrer
+            ? ` · Referral paid in this transaction: ${formatNumber(estimatedReferrerSol, 9)} SOL to ${activeReferrer}`
+            : "")
+      );
       await Promise.all([loadPosition(), loadAllPositions()]);
       announceLiquidUpdate();
     } catch (e) {
@@ -532,7 +570,7 @@ export function LiquidStakingPanel() {
     } finally {
       setTxLoading(false);
     }
-  }, [connected, publicKey, walletKey, amountSolNum, network, providerId, connection, sendTransaction, notify, provider, loadPosition, loadAllPositions, solPrice, liquidRecord]);
+  }, [connected, publicKey, walletKey, amountSolNum, network, providerId, connection, sendTransaction, notify, provider, loadPosition, loadAllPositions, solPrice, liquidRecord, activeReferrer, estimatedReferrerSol]);
 
   const solPriceUsd = solPrice > 0 ? solPrice : 0;
   const tokenSymbol = provider?.tokenSymbol ?? providerMeta(providerId).tokenSymbol;
@@ -776,9 +814,34 @@ export function LiquidStakingPanel() {
           <div className="flex justify-between"><span className="muted-text">Receipt-account rent (if new)</span><span className="text-foreground">{formatNumber(quote.ataRentSol, 6)} SOL</span></div>
           <div className="flex justify-between"><span className="muted-text">Network fee</span><span className="text-foreground">{formatNumber(quote.txFeeSol, 6)} SOL</span></div>
           <div className="flex justify-between"><span className="muted-text">Net invested</span><span className="text-foreground">{formatNumber(quote.netInvestedSol, 6)} SOL</span></div>
+          {typeof quote.feeBps === "number" && quote.feeBps > 0 && (
+            <div className="flex justify-between"><span className="muted-text">Platform fee</span><span className="text-foreground">{formatNumber(quote.platformFeeSol ?? 0, 9)} SOL</span></div>
+          )}
           <div className="flex justify-between"><span className="muted-text">Min viable</span><span className="text-foreground">{formatNumber(quote.minViableSol, 4)} SOL</span></div>
           <div className="text-[0.6rem] muted-text italic">
             Tokens are an estimate at the live protocol rate; the confirmed position records what the chain actually minted.
+          </div>
+        </div>
+      )}
+
+      {activeReferrer && (
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/[0.05] p-3 space-y-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-emerald-300">Referral applied</span>
+            <button
+              type="button"
+              onClick={() => setReferralDismissed(true)}
+              className="text-[0.65rem] text-foreground/60 underline hover:text-foreground"
+            >
+              Remove
+            </button>
+          </div>
+          <div className="text-[0.65rem] text-foreground/80 break-all font-mono" title={activeReferrer}>
+            {activeReferrer}
+          </div>
+          <div className="text-[0.65rem] text-foreground/70">
+            At this amount, ≈ {formatNumber(estimatedReferrerSol, 9)} SOL goes to this wallet out of the fee below —
+            paid in the same transaction you sign. No later payout, no custody.
           </div>
         </div>
       )}
@@ -796,16 +859,61 @@ export function LiquidStakingPanel() {
           </span>
           .
         </div>
-        {feePct > 0 && revenueConfig.buybackAddress !== revenueConfig.treasuryAddress && (
+        {feePct > 0 && activeReferrer && (
+          <div className="text-[0.65rem] text-foreground/70">
+            Of that {feePct}%, <span className="font-semibold text-foreground">{referralFeePct}%</span> ({revenueConfig.referralShare * 100}% of the fee) is paid directly to the referrer above;{" "}
+            {buybackIsSeparate ? (
+              <>
+                <span className="font-semibold text-foreground">{buybackPct}%</span> to the MULO buyback wallet and{" "}
+                <span className="font-semibold text-foreground">{treasuryPct}%</span> to the platform.
+              </>
+            ) : (
+              <>
+                the remaining <span className="font-semibold text-foreground">{remainingFeePct}%</span> funds the
+                platform and its MULO buyback allocation.
+              </>
+            )}
+          </div>
+        )}
+        {feePct > 0 && !activeReferrer && buybackIsSeparate && (
           <div className="text-[0.65rem] text-foreground/70">
             Of that {feePct}%, <span className="font-semibold text-foreground">{buybackPct}%</span> goes to the MULO buyback
             wallet (to buy and burn MULO); the rest pays for the platform.
           </div>
         )}
         <div className="text-[0.62rem] muted-text italic">
-          One transaction, signed by your wallet. No fee is charged when you withdraw. We never hold your funds.
+          One transaction, signed by your wallet. A referral share is transferred in that same transaction — we never
+          hold it or pay it later. No fee is charged when you withdraw, and we never hold your funds.
         </div>
       </div>
+
+      {connected && publicKey && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+          <div className="text-xs font-semibold text-foreground">Invite a friend</div>
+          <p className="text-[0.65rem] muted-text">
+            Share your link. When a friend stakes, {revenueConfig.referralShare * 100}% of their{" "}
+            {feePct}% deposit fee is paid straight to your wallet inside their own transaction —
+            no claim, no custody, no later payout.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              const link = `${window.location.origin}/staking?ref=${publicKey.toBase58()}`;
+              void navigator.clipboard
+                .writeText(link)
+                .then(() =>
+                  notify({ variant: "success", title: "Referral link copied", message: link })
+                )
+                .catch(() =>
+                  notify({ variant: "warning", title: "Copy failed — link below", message: link })
+                );
+            }}
+            className="rounded-full border border-gold/30 bg-gold/5 px-3 py-1.5 text-[0.7rem] font-semibold text-gold-strong hover:bg-gold/10"
+          >
+            Copy my referral link
+          </button>
+        </div>
+      )}
 
       {quoteLoading && <div className="text-xs muted-text">Loading quote…</div>}
 

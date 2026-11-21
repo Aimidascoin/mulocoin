@@ -100,6 +100,7 @@ export default function MsolVsJitosolPage() {
         { label: "How to stake SOL", href: "/learn/how-to-stake-sol" },
         { label: "Native vs liquid staking", href: "/learn/native-vs-liquid-staking-solana" },
         { label: "Staking rewards explained", href: "/learn/solana-staking-rewards-explained" },
+        { label: "Real on-chain proof", href: "/proof" },
       ]}
     />
   );

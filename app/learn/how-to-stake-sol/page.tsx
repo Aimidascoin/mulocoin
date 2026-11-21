@@ -112,6 +112,7 @@ export default function HowToStakeSolPage() {
         { label: "mSOL vs JitoSOL", href: "/learn/msol-vs-jitosol" },
         { label: "Is staking SOL safe?", href: "/learn/is-staking-sol-safe" },
         { label: "Full FAQ", href: "/faq" },
+        { label: "Real on-chain proof", href: "/proof" },
       ]}
     />
   );

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getLiquidStakingAdapter } from "@/services/liquid-staking";
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
+import { normalizeReferrer } from "@/lib/liquid-staking/referral";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,11 +15,12 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ success: false, error: "Invalid JSON body.", data: null }, { status: 400 });
   }
-  const { amountSol, wallet, network, provider } = (body ?? {}) as {
+  const { amountSol, wallet, network, provider, referrer } = (body ?? {}) as {
     amountSol?: unknown;
     wallet?: unknown;
     network?: unknown;
     provider?: unknown;
+    referrer?: unknown;
   };
   const net = network === "devnet" ? "devnet" : "mainnet-beta";
   const providerId = provider === "jito" ? "jito" : "marinade";
@@ -40,7 +42,15 @@ export async function POST(request: Request) {
       );
     }
     const amountLamports = Math.round(amount * LAMPORTS_PER_SOL);
-    const result = await adapter.prepareDeposit({ network: net, wallet, amountLamports });
+    // Never trust a client-supplied fee amount or address. The referrer is
+    // canonicalized here; invalid/self/blocked values simply mean no referral.
+    const validatedReferrer = normalizeReferrer(referrer, wallet);
+    const result = await adapter.prepareDeposit({
+      network: net,
+      wallet,
+      amountLamports,
+      referrer: validatedReferrer,
+    });
     return NextResponse.json({ success: true, error: null, data: result });
   } catch (err) {
     return NextResponse.json(

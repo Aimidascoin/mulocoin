@@ -101,6 +101,7 @@ export default function SolanaStakingRewardsExplainedPage() {
         { label: "How to stake SOL", href: "/learn/how-to-stake-sol" },
         { label: "mSOL vs JitoSOL", href: "/learn/msol-vs-jitosol" },
         { label: "Is staking SOL safe?", href: "/learn/is-staking-sol-safe" },
+        { label: "Real on-chain proof", href: "/proof" },
       ]}
     />
   );

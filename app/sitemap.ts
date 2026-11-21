@@ -8,6 +8,7 @@ const INDEXABLE_PATHS = [
   "/",
   "/trade",
   "/staking",
+  "/proof",
   "/trust-receipt",
   "/rug-check",
   "/verify",

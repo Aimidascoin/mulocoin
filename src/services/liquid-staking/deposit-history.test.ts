@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
+import bs58 from "bs58";
 import { parseLiquidDepositTransaction } from "./deposit-history";
 import { MULOCOIN } from "@/lib/mulocoin";
+import {
+  REFERRAL_MEMO_PREFIX,
+  REFERRAL_MEMO_PROGRAM_ID,
+} from "@/lib/liquid-staking/referral";
 
 const WALLET = "CjuMwbNp1fR2MKLiSFA1PqJJfYN6My3BkDHaj8zQLQKn";
 const MARINADE_PROGRAM = "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD";
@@ -11,6 +16,7 @@ const JITO_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const ATA = "2WWLy7ei2gq8wyYVk9a32UenRyVHnzLAY65aKE1tVLw5";
 const BUYBACK = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+const REFERRER = "2iAaVEBXrnpVMNAH8JgSVfUaNr61kzDoMqhCUUDjqkZ2";
 
 interface TxOptions {
   programId?: string;
@@ -30,6 +36,8 @@ interface TxOptions {
   feeWallets?: string[];
   /** Balance increases of the extra accounts, aligned with feeWallets. */
   feeWalletDeltas?: number[];
+  /** A user referral paid from the same fee, named by a public memo. */
+  referral?: { address: string; lamports: number };
 }
 
 function makeTx(opts: TxOptions = {}): VersionedTransactionResponse {
@@ -49,9 +57,35 @@ function makeTx(opts: TxOptions = {}): VersionedTransactionResponse {
   // account 0 = wallet, 1 = new ATA, 2 = mint, 3 = provider program
   const feeWallets = opts.feeWallets ?? [];
   const feeWalletDeltas = opts.feeWalletDeltas ?? feeWallets.map(() => 0);
-  const accountKeys = [WALLET, ATA, mint, programId, TOKEN_PROGRAM, ...feeWallets];
-  const preBalances = [walletPre, 0, 1, 1, 1, ...feeWallets.map(() => 0)];
-  const postBalances = [walletPost, rent, 1, 1, 1, ...feeWalletDeltas];
+  const referral = opts.referral;
+  const memoIndex = referral ? 5 + feeWallets.length : -1;
+  const accountKeys = [
+    WALLET,
+    ATA,
+    mint,
+    programId,
+    TOKEN_PROGRAM,
+    ...feeWallets,
+    ...(referral ? [REFERRAL_MEMO_PROGRAM_ID, referral.address] : []),
+  ];
+  const preBalances = [
+    walletPre,
+    0,
+    1,
+    1,
+    1,
+    ...feeWallets.map(() => 0),
+    ...(referral ? [1, 0] : []),
+  ];
+  const postBalances = [
+    walletPost,
+    rent,
+    1,
+    1,
+    1,
+    ...feeWalletDeltas,
+    ...(referral ? [1, referral.lamports] : []),
+  ];
   const preTokenBalances =
     tokenDelta > BigInt(0) && rent > 0
       ? []
@@ -84,7 +118,22 @@ function makeTx(opts: TxOptions = {}): VersionedTransactionResponse {
       postTokenBalances,
     },
     transaction: {
-      message: { accountKeys },
+      message: {
+        accountKeys,
+        ...(referral
+          ? {
+              instructions: [
+                {
+                  programIdIndex: memoIndex,
+                  accounts: [],
+                  data: bs58.encode(
+                    Buffer.from(`${REFERRAL_MEMO_PREFIX}${referral.address}`, "utf8")
+                  ),
+                },
+              ],
+            }
+          : {}),
+      },
     },
   } as unknown as VersionedTransactionResponse;
 }
@@ -228,6 +277,24 @@ describe("parseLiquidDepositTransaction", () => {
       WALLET,
       "marinade",
       signature
+    );
+    expect(result?.depositedSol).toBeCloseTo(0.09, 9);
+  });
+
+  it("excludes a directly-paid referral from the deposit basis", () => {
+    // 0.09 SOL staked + 0.0001 SOL total fee, split 60k treasury / 15k buyback
+    // / 25k referrer. The wallet paid 0.0901 SOL, but only 0.09 was invested.
+    vi.stubEnv("NEXT_PUBLIC_LIQUID_STAKING_BUYBACK_WALLET", BUYBACK);
+    const result = parseLiquidDepositTransaction(
+      makeTx({
+        walletPre: 100_185_642,
+        feeWallets: [MULOCOIN.creatorWallet, BUYBACK],
+        feeWalletDeltas: [60_000, 15_000],
+        referral: { address: REFERRER, lamports: 25_000 },
+      }),
+      WALLET,
+      "marinade",
+      "deposit-with-user-referral"
     );
     expect(result?.depositedSol).toBeCloseTo(0.09, 9);
   });

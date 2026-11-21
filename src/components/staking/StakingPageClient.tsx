@@ -72,7 +72,7 @@ interface Validator {
 const PRESET_SOL = [1, 2, 5, 10, 25, 50, 100];
 const BASE_YIELD = 7.0; // approximate Solana base staking yield %
 
-export function StakingPageClient() {
+export function StakingPageClient({ referrer }: { referrer?: string | null }) {
   const { connected, publicKey, sendTransaction } = useWallet();
   const { connection } = useConnection();
   const { walletState } = useWalletConnection();
@@ -175,6 +175,12 @@ export function StakingPageClient() {
     return () => window.removeEventListener("solminer:liquid-updated", onLiquidUpdated);
   }, []);
   const [stakingMode, setStakingMode] = useState<"native" | "liquid">("native");
+  // A ?ref= link applies to liquid deposits only, so open that panel directly.
+  useEffect(() => {
+    if (!referrer) return;
+    const t = setTimeout(() => setStakingMode("liquid"), 0);
+    return () => clearTimeout(t);
+  }, [referrer]);
   const [preferences, setPreferences] = useState<StakingPreference[]>([]);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
 
@@ -594,6 +600,12 @@ export function StakingPageClient() {
           <p className="text-sm muted-text mt-1">
             Delegate SOL to a top validator. Non-custodial — your wallet signs every transaction.
           </p>
+          <a
+            href="/proof"
+            className="mt-2 inline-block text-xs font-semibold text-gold-strong hover:underline"
+          >
+            See real on-chain proof →
+          </a>
         </div>
         {connected && publicKey ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-400">
@@ -791,7 +803,7 @@ export function StakingPageClient() {
       </div>
 
       {stakingMode === "liquid" ? (
-        <LiquidStakingPanel />
+        <LiquidStakingPanel referrer={referrer} />
       ) : (
         <>
 

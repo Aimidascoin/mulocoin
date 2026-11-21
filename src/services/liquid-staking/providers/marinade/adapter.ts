@@ -8,6 +8,7 @@ import {
   computePlatformFee,
   feeLamportsToSol,
 } from "@/lib/liquid-staking/platform-fee";
+import { buildReferralMemoInstruction } from "@/lib/liquid-staking/referral";
 
 const MARINADE_PROGRAM_ID = "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD";
 const MSOL_MINT = "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So";
@@ -90,6 +91,7 @@ export class MarinadeAdapter implements ProviderAdapter {
     network: "mainnet-beta" | "devnet";
     wallet: string;
     amountLamports: number;
+    referrer?: string | null;
   }): Promise<LiquidDepositPrepareResult> {
     if (!Number.isFinite(params.amountLamports) || params.amountLamports <= 0) {
       throw new Error("Amount must be greater than zero.");
@@ -102,22 +104,30 @@ export class MarinadeAdapter implements ProviderAdapter {
     const { transaction } = await marinade.deposit(new BN(params.amountLamports));
 
     // The disclosed fee is a plain SOL transfer in the SAME transaction the
-    // wallet signs. The wallet stakes the full amount; the fee is on top.
-    const feeSplit = computePlatformFee(params.amountLamports, revenue);
+    // wallet signs. The wallet stakes the full amount; the fee is on top. A
+    // verified referrer is a carve-out of that same fee, plus a public memo.
+    const referrer = params.referrer ?? null;
+    const feeSplit = computePlatformFee(params.amountLamports, revenue, referrer);
     const feeInstructions = buildPlatformFeeInstructions({
       payer: walletPk,
       split: feeSplit,
       treasuryAddress: revenue.treasuryAddress,
       buybackAddress: revenue.buybackAddress,
     });
-    if (feeInstructions.length > 0) {
+    const extraInstructions: TransactionInstruction[] = [
+      ...feeInstructions,
+      ...(referrer && feeSplit.referrerLamports > 0
+        ? [buildReferralMemoInstruction(referrer)]
+        : []),
+    ];
+    if (extraInstructions.length > 0) {
       const withAdd = transaction as unknown as {
         add?: (...ix: TransactionInstruction[]) => unknown;
       };
       if (typeof withAdd.add !== "function") {
         throw new Error("Cannot add the disclosed platform fee to the Marinade transaction.");
       }
-      withAdd.add(...feeInstructions);
+      withAdd.add(...extraInstructions);
     }
 
     // Ensure the transaction is signable: fee payer + recent blockhash.
@@ -153,6 +163,9 @@ export class MarinadeAdapter implements ProviderAdapter {
       buybackSol: feeLamportsToSol(feeSplit.buybackLamports),
       feeBps: feeSplit.enabled ? revenue.feeBps : 0,
       referralApplied: Boolean(referralCode),
+      referrerAddress: feeSplit.referrerAddress,
+      referrerSol: feeLamportsToSol(feeSplit.referrerLamports),
+      referralFeeBps: feeSplit.enabled ? revenue.feeBps * revenue.referralShare : 0,
     };
   }
 

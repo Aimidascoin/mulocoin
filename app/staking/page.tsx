@@ -17,7 +17,13 @@ export const metadata: Metadata = buildPageMetadata({
   ],
 });
 
-export default function StakingPage() {
+export default async function StakingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ref?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const rawRef = Array.isArray(params.ref) ? params.ref[0] : params.ref;
   return (
     <>
       <JsonLd
@@ -30,7 +36,7 @@ export default function StakingPage() {
         }}
         id="staking-webpage-jsonld"
       />
-      <StakingPageClient />
+      <StakingPageClient referrer={rawRef ?? null} />
     </>
   );
 }

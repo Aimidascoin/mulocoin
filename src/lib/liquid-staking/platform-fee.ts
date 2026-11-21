@@ -17,12 +17,16 @@ import {
 } from "@/lib/liquid-staking/revenue-config";
 
 export interface PlatformFeeSplit {
-  /** Total platform fee for this deposit, in lamports. */
+  /** Total platform fee for this deposit, in lamports. Never increased. */
   totalLamports: number;
   /** Portion sent to the operating treasury. */
   treasuryLamports: number;
   /** Portion sent to the MULO buyback wallet. */
   buybackLamports: number;
+  /** Portion sent directly to a verified user referrer, in lamports. */
+  referrerLamports: number;
+  /** Verified referrer wallet, when one was supplied. */
+  referrerAddress: string | null;
   enabled: boolean;
 }
 
@@ -30,13 +34,23 @@ const ZERO: PlatformFeeSplit = {
   totalLamports: 0,
   treasuryLamports: 0,
   buybackLamports: 0,
+  referrerLamports: 0,
+  referrerAddress: null,
   enabled: false,
 };
 
-/** Calculate the disclosed fee for a deposit amount, in lamports. */
+/**
+ * Calculate the disclosed fee for a deposit amount, in lamports.
+ *
+ * A referral carves out a share of the SAME total fee — it never adds to it.
+ * Buyback keeps its configured share of the amount left after the referral,
+ * and the treasury receives the remainder. The three portions always sum to
+ * the original disclosed total.
+ */
 export function computePlatformFee(
   amountLamports: number,
-  config: LiquidStakingRevenueConfig = getLiquidStakingRevenueConfig()
+  config: LiquidStakingRevenueConfig = getLiquidStakingRevenueConfig(),
+  referrerAddress: string | null = null
 ): PlatformFeeSplit {
   if (!config.enabled || !Number.isFinite(amountLamports) || amountLamports <= 0) {
     return ZERO;
@@ -44,15 +58,21 @@ export function computePlatformFee(
   const totalLamports = Math.round((amountLamports * config.feeBps) / 10_000);
   if (totalLamports <= 0) return ZERO;
 
+  const referrerLamports = referrerAddress
+    ? Math.floor(totalLamports * config.referralShare)
+    : 0;
+  const feeAfterReferral = totalLamports - referrerLamports;
   const separateBuyback =
     config.buybackAddress !== config.treasuryAddress && config.buybackShare > 0;
   const buybackLamports = separateBuyback
-    ? Math.floor(totalLamports * config.buybackShare)
+    ? Math.floor(feeAfterReferral * config.buybackShare)
     : 0;
   return {
     totalLamports,
-    treasuryLamports: totalLamports - buybackLamports,
+    treasuryLamports: feeAfterReferral - buybackLamports,
     buybackLamports,
+    referrerLamports,
+    referrerAddress: referrerLamports > 0 ? referrerAddress : null,
     enabled: true,
   };
 }
@@ -83,9 +103,13 @@ export function buildPlatformFeeInstructions({
 
   let treasury: PublicKey;
   let buyback: PublicKey | null = null;
+  let referrer: PublicKey | null = null;
   try {
     treasury = new PublicKey(treasuryAddress);
     if (split.buybackLamports > 0) buyback = new PublicKey(buybackAddress);
+    if (split.referrerLamports > 0 && split.referrerAddress) {
+      referrer = new PublicKey(split.referrerAddress);
+    }
   } catch {
     return [];
   }
@@ -111,7 +135,25 @@ export function buildPlatformFeeInstructions({
       SystemProgram.transfer({
         fromPubkey: payer,
         toPubkey: treasury,
-        lamports: split.totalLamports,
+        lamports: split.treasuryLamports + split.buybackLamports,
+      })
+    );
+  }
+
+  // The user referral is a direct SOL transfer inside the SAME wallet-signed
+  // transaction. No escrow, no later payout run, and no custody by MuloCoin.
+  if (
+    referrer &&
+    split.referrerLamports > 0 &&
+    !referrer.equals(payer) &&
+    !referrer.equals(treasury) &&
+    !buyback?.equals(referrer)
+  ) {
+    instructions.push(
+      SystemProgram.transfer({
+        fromPubkey: payer,
+        toPubkey: referrer,
+        lamports: split.referrerLamports,
       })
     );
   }

@@ -19,6 +19,10 @@ import { PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
 import { getServerConnection } from "@/services/solana/server";
 import { JITO_ALLOWLIST, MARINADE_ALLOWLIST } from "@/lib/liquid-staking/security";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
+import {
+  parseReferralMemo,
+  REFERRAL_MEMO_PROGRAM_ID,
+} from "@/lib/liquid-staking/referral";
 import type { LiquidDeposit, LiquidStakingProviderId } from "@/lib/liquid-staking/types";
 
 assertServerOnly();
@@ -137,6 +141,33 @@ function extractAccountKeys(tx: VersionedTransactionResponse): string[] {
 }
 
 /**
+ * Read the wallet named in our referral memo, if this deposit carried one.
+ * The memo is public and part of the signed transaction, so the history reader
+ * knows exactly which SOL balance delta was a referral (not staked SOL).
+ * Never throws: a malformed memo is simply ignored.
+ */
+function findReferrerInTx(
+  tx: VersionedTransactionResponse,
+  accountKeys: string[]
+): string | null {
+  try {
+    const message = tx.transaction.message as unknown as {
+      instructions?: Array<{ programIdIndex?: number; data?: unknown }>;
+    };
+    const instructions = Array.isArray(message.instructions) ? message.instructions : [];
+    for (const ix of instructions) {
+      if (!ix || typeof ix !== "object") continue;
+      if (accountKeys[ix.programIdIndex ?? -1] !== REFERRAL_MEMO_PROGRAM_ID) continue;
+      const referrer = parseReferralMemo(ix.data);
+      if (referrer) return referrer;
+    }
+  } catch {
+    // Ignore malformed instruction data; the deposit itself still counts.
+  }
+  return null;
+}
+
+/**
  * Parse one transaction into a verified deposit, or null when it is not one.
  * Exported for deterministic unit tests — no RPC needed. Never throws: one
  * malformed or versioned transaction must not drop the whole history read.
@@ -208,8 +239,8 @@ function parseLiquidDepositTransactionInner(
   // Older deposits never mention these addresses, so their value is zero.
   let platformFeeLamports = 0;
   const revenue = getLiquidStakingRevenueConfig();
+  const feeWallets = new Set([revenue.treasuryAddress, revenue.buybackAddress]);
   if (revenue.enabled) {
-    const feeWallets = new Set([revenue.treasuryAddress, revenue.buybackAddress]);
     for (const address of feeWallets) {
       const idx = accountKeys.indexOf(address);
       if (idx < 0 || idx === walletIndex) continue;
@@ -218,8 +249,22 @@ function parseLiquidDepositTransactionInner(
     }
   }
 
+  // A user referral is paid from the SAME fee, directly to the referrer named
+  // in the public memo. That SOL is not staked either, so exclude it from the
+  // basis. Older deposits carry no memo and contribute zero.
+  let referralLamports = 0;
+  const memoReferrer = findReferrerInTx(tx, accountKeys);
+  if (memoReferrer && memoReferrer !== wallet && !feeWallets.has(memoReferrer)) {
+    const idx = accountKeys.indexOf(memoReferrer);
+    if (idx >= 0 && idx !== walletIndex) {
+      const delta = (postBalances[idx] ?? 0) - (preBalances[idx] ?? 0);
+      if (delta > 0) referralLamports += delta;
+    }
+  }
+
   const fee = tx.meta.fee ?? 0;
-  const depositedLamports = -walletDelta - fee - newAtaRent - platformFeeLamports;
+  const depositedLamports =
+    -walletDelta - fee - newAtaRent - platformFeeLamports - referralLamports;
   if (!Number.isFinite(depositedLamports) || depositedLamports < MIN_DEPOSIT_LAMPORTS) {
     return null;
   }

@@ -103,6 +103,7 @@ export default function IsStakingSolSafePage() {
         { label: "Native vs liquid staking", href: "/learn/native-vs-liquid-staking-solana" },
         { label: "Staking rewards explained", href: "/learn/solana-staking-rewards-explained" },
         { label: "Data status", href: "/status" },
+        { label: "Real on-chain proof", href: "/proof" },
       ]}
     />
   );
