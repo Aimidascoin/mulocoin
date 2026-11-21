@@ -41,6 +41,11 @@ const VERIFY_LINKS = [
     href: `https://gmgn.ai/sol/token/${MULOCOIN.mint}`,
     note: "Price, volume, holders",
   },
+  {
+    label: "DexScreener — price chart",
+    href: `https://dexscreener.com/solana/${MULOCOIN.mint}`,
+    note: "Live chart, volume and liquidity",
+  },
 ];
 
 const OFFICIAL_CHANNELS = [
