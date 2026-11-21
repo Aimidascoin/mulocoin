@@ -25,6 +25,11 @@ const INDEXABLE_PATHS = [
   "/privacy",
   "/status",
   "/risk-disclosure",
+  "/learn/how-to-stake-sol",
+  "/learn/msol-vs-jitosol",
+  "/learn/native-vs-liquid-staking-solana",
+  "/learn/is-staking-sol-safe",
+  "/learn/solana-staking-rewards-explained",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -41,6 +41,41 @@ const FAQ_GROUPS: {
     ],
   },
   {
+    title: "Solana staking basics",
+    items: [
+      {
+        q: "How do I stake SOL?",
+        a: "Connect a Solana wallet, choose native or liquid staking, review the live quote, and sign the transaction yourself. Our step-by-step guide explains each stage without APY projections.",
+        href: "/learn/how-to-stake-sol",
+        hrefLabel: "Read the staking guide →",
+      },
+      {
+        q: "What is the difference between mSOL and JitoSOL?",
+        a: "Both are liquid staking tokens that represent staked SOL, but they come from different providers with different fee settings, exit routes, and liquidity. Our comparison uses live mainnet pool data.",
+        href: "/learn/msol-vs-jitosol",
+        hrefLabel: "Compare mSOL and JitoSOL →",
+      },
+      {
+        q: "Should I use native or liquid staking?",
+        a: "Native staking gives you direct validator control and an on-chain stake account. Liquid staking gives you a token you can hold or use in supported apps. The right choice depends on control, flexibility, and risk.",
+        href: "/learn/native-vs-liquid-staking-solana",
+        hrefLabel: "Read the comparison →",
+      },
+      {
+        q: "Is staking SOL safe?",
+        a: "No staking is risk-free. Our safety guide covers custody, validator performance, provider contracts, liquidity, and withdrawal timing in plain English.",
+        href: "/learn/is-staking-sol-safe",
+        hrefLabel: "Read the safety guide →",
+      },
+      {
+        q: "How do Solana staking rewards work?",
+        a: "Native rewards are paid per epoch into a stake account. Liquid staking rewards mainly show up as a change in the token's SOL exchange rate. MuloCoin shows measured data, never a projected APY.",
+        href: "/learn/solana-staking-rewards-explained",
+        hrefLabel: "Read the rewards explainer →",
+      },
+    ],
+  },
+  {
     title: "Trust & verification",
     items: [
       {
