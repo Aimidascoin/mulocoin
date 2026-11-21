@@ -58,6 +58,7 @@ still missing. It is updated after every stage.
 | 35 | Direct on-chain referrals + real-data proof page | DONE | `?ref=<wallet>` pays 25% of the existing 0.10% deposit fee straight to the verified referrer inside the depositor's own wallet-signed transaction (public `MULO_REFERRAL:` memo — no custody, no later payout). Remaining 0.075% funds treasury/buyback; fee cap and no-exit-fee unchanged. `/proof` publishes real on-chain deposits, live provider positions and inception growth with explorer links, no projections. A pure, unit-tested availability guard makes failed reads show "Unavailable", never a verified zero. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF`, READY, aliased to `www.mulocoin.online`. |
 | 36 | Learning hub + long-tail SEO expansion | DONE | Added a `/learn` hub and eight more plain-English guides (13 total): epochs, validator vs stake pool, liquid staking safety, mSOL depeg, JitoSOL fees, unstaking, wallet safety, staking tax records. Shared `src/lib/learning-guides.ts` registry drives the hub, sitemap and cross-links. `LearningPage` now emits `datePublished` / `dateModified` plus `BreadcrumbList` JSON-LD and a visible breadcrumb; the hub emits `CollectionPage`. Sitemap gained `/learn` and `lastModified` only on pages actually changed. `/learn` is linked from the staking header and FAQ hero; every guide links back to the hub. Still real-data only: no APY, projections or invented numbers. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh`, READY, aliased to `www.mulocoin.online`. |
 | 37 | AI-overview answer, Learn discoverability, creator nav conflict | DONE | Removed `/creator` from the public sidebar nav so all four signals (noindex, robots disallow, sitemap omission, no public link) agree the restricted admin page is private. Added `/learn` to the main Resources menu and upgraded the staking header link into a visible gold shortcut button. Rewrote the FAQ answer for "Why do AI search results warn about MuloCoin?" to address the AI Overview's actual claims with sourced wording: standard pump.fun program, no formal audit, no paid reviews, an intentionally anonymous team with on-chain addresses and official channels as the verifiable substitute, non-custodial, US-based and not SEC/CFTC registered. No invented audit, team member or licence. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_FfCvUkZQCNh72SvgmE1SeaQV5y9b`, READY, aliased to `www.mulocoin.online`. |
+| 40 | GeckoTerminal + Bubblemaps added to /verify | DONE | Added two more independently verifiable third-party sources to `/verify`: GeckoTerminal using the real MULO/SOL bonding-curve address `BPbS4oFJEBP4kT3JrZWbQyJu3EgfQ7TpcRFsm4PsruuW` (confirmed live: pool, reserves, holder count, mint/freeze disabled, 100% locked liquidity) and Bubblemaps using the canonical mint URL with `chain=solana` (confirmed HTTP 200; Solana is a supported chain). Stripped all `utm_source=solscan` tracking parameters. DEXTools was deliberately NOT added: its server returns 403 to automated checks and its `pair-explorer` path expects a pair address, so the submitted mint URL could not be confirmed. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_5HyxVnDYZ82eJQV1UMYcCpnn1KMX`, READY, aliased to `www.mulocoin.online`. |
 | 39 | DexScreener added to /verify | DONE | Added DexScreener to the `VERIFY_LINKS` list on `/verify` using the clean canonical URL (no `utm_source` tracking parameter) for the confirmed MULO mint `CrW8SUAiL7hvCTkKL4esWyTE5XiqANZZo5sW3GXQpump`. No new index submission is needed or possible for a third-party domain: Google crawls dexscreener.com independently; our job is only to link to it from our own pages (already done on `/tokenomics`, `/status`, `/rug-check`, the verify strip and the risk card). Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_CUAXkXg3HUtR3seG36PKd3iZXmVE`, READY, aliased to `www.mulocoin.online`. |
 | 38 | Rewards mechanics explained concretely | DONE | `/rewards` now publishes a five-step "How rewards work" section built from the real `src/lib/rewards/quests.ts` rules: three quests (daily check-in 100, hold 100K MULO 150/day verified on-chain, first buy 300 once with an on-chain-verified tx proof), 500 pts/wallet/day and 10,000 pts/global/day caps, one-time message signature with replay protection (never a transaction or token approval), optional 200-pt locked referrer, and graduation-gated treasury redemption with a live rate from the API and automatic refund on cancellation. Added a "What this is not" section making clear it is not yield/mining, not a token, not an automatic on-chain payout, and that no points exist until the ledger connects. Replaced the vague "Opening soon" paragraph with the exact configuration gate. No rate, payout or points invented. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_FX61WyKt5phRH7Y4qW9Rh5wU3ZXK`, READY, aliased to `www.mulocoin.online`. |
 ---
@@ -637,14 +638,17 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_CUAXkXg3HUtR3seG36PKd3iZXmVE`
+- Latest production deployment: `dpl_5HyxVnDYZ82eJQV1UMYcCpnn1KMX`
+  (`mulocoin-dashboard-bpj1697zc-herberts-projects-c74116c1.vercel.app`, READY, aliased to
+  `www.mulocoin.online`, 2026-11-21). Stage 40: `/verify` now lists DexScreener,
+  GeckoTerminal (real bonding-curve pool) and Bubblemaps (holder map) as independent
+  third-party sources, all with canonical URLs and no tracking parameters. Verified live:
+  `/verify` HTTP 200 and serves all three labels and hrefs. Gates: tsc clean, lint 0
+  errors / 7 pre-existing warnings, 442 passed / 12 skipped, build clean.
+- Earlier stage 39 record: `dpl_CUAXkXg3HUtR3seG36PKd3iZXmVE`
   (`mulocoin-dashboard-3s9titzpq-herberts-projects-c74116c1.vercel.app`, READY, aliased to
-  `www.mulocoin.online`, 2026-11-21). Stage 39: `/verify` now lists DexScreener as a
-  third-party chart source using the canonical URL for the real MULO mint. Verified live:
-  `/verify` HTTP 200, serves "DexScreener — price chart" and the canonical
-  `dexscreener.com/solana/CrW8SUAiL7hvCTkKL4esWyTE5XiqANZZo5sW3GXQpump` link, with no
-  `utm_source` tracking parameter. Gates: tsc clean, lint 0 errors / 7 pre-existing
-  warnings, 442 passed / 12 skipped, build clean.
+  `www.mulocoin.online`, 2026-11-21). Stage 39: `/verify` listed DexScreener as a
+  third-party chart source using the canonical URL for the real MULO mint.
 - Earlier stage 38 record: `dpl_FX61WyKt5phRH7Y4qW9Rh5wU3ZXK`
   (`mulocoin-dashboard-2gv9c2gva-herberts-projects-c74116c1.vercel.app`, READY, aliased to
   `www.mulocoin.online`, 2026-11-21). Stage 38: `/rewards` now explains the actual quest
@@ -656,6 +660,7 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
   renders. Gates: tsc clean, lint 0 errors / 7 pre-existing warnings, 442 passed / 12
   skipped, build clean.
 - Previous production deployments in this sequence:
+  `dpl_CUAXkXg3HUtR3seG36PKd3iZXmVE` (stage 39 DexScreener verify link),
   `dpl_FX61WyKt5phRH7Y4qW9Rh5wU3ZXK` (stage 38 rewards explainer),
   `dpl_FfCvUkZQCNh72SvgmE1SeaQV5y9b` (stage 37 final FAQ wording: intentionally anonymous),
   `dpl_33j4yZa1XX6croAu8Q1JwiX2Gzrj` (stage 37 Learn menu + shortcut, creator nav, first FAQ wording),
