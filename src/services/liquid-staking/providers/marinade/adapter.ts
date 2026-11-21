@@ -1,7 +1,13 @@
-import { Connection, PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
+import { Connection, PublicKey, LAMPORTS_PER_SOL, type TransactionInstruction } from "@solana/web3.js";
 import BN from "bn.js";
 import { Marinade, MarinadeConfig } from "@marinade.finance/marinade-ts-sdk";
 import type { ProviderAdapter, LiquidStakingProviderInfo, LiquidDepositPrepareResult, LiquidExitPrepareResult } from "@/lib/liquid-staking/types";
+import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
+import {
+  buildPlatformFeeInstructions,
+  computePlatformFee,
+  feeLamportsToSol,
+} from "@/lib/liquid-staking/platform-fee";
 
 const MARINADE_PROGRAM_ID = "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD";
 const MSOL_MINT = "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So";
@@ -33,9 +39,17 @@ function connectionFor(network: "mainnet-beta" | "devnet"): Connection {
 export class MarinadeAdapter implements ProviderAdapter {
   id = "marinade" as const;
 
-  private marinade(network: "mainnet-beta" | "devnet", publicKey?: PublicKey) {
+  private marinade(
+    network: "mainnet-beta" | "devnet",
+    publicKey?: PublicKey,
+    referralCode?: PublicKey | null
+  ) {
     const connection = connectionFor(network);
-    const config = new MarinadeConfig({ connection, publicKey });
+    const config = new MarinadeConfig({
+      connection,
+      publicKey,
+      ...(referralCode ? { referralCode } : {}),
+    });
     return new Marinade(config);
   }
 
@@ -82,10 +96,29 @@ export class MarinadeAdapter implements ProviderAdapter {
     }
     const walletPk = new PublicKey(params.wallet);
     const connection = connectionFor(params.network);
-    const marinade = this.marinade(params.network, walletPk);
-    const { associatedMSolTokenAccountAddress, transaction } = await marinade.deposit(
-      new BN(params.amountLamports)
-    );
+    const revenue = getLiquidStakingRevenueConfig();
+    const referralCode = parseOptionalPubkey(revenue.marinadeReferralCode);
+    const marinade = this.marinade(params.network, walletPk, referralCode);
+    const { transaction } = await marinade.deposit(new BN(params.amountLamports));
+
+    // The disclosed fee is a plain SOL transfer in the SAME transaction the
+    // wallet signs. The wallet stakes the full amount; the fee is on top.
+    const feeSplit = computePlatformFee(params.amountLamports, revenue);
+    const feeInstructions = buildPlatformFeeInstructions({
+      payer: walletPk,
+      split: feeSplit,
+      treasuryAddress: revenue.treasuryAddress,
+      buybackAddress: revenue.buybackAddress,
+    });
+    if (feeInstructions.length > 0) {
+      const withAdd = transaction as unknown as {
+        add?: (...ix: TransactionInstruction[]) => unknown;
+      };
+      if (typeof withAdd.add !== "function") {
+        throw new Error("Cannot add the disclosed platform fee to the Marinade transaction.");
+      }
+      withAdd.add(...feeInstructions);
+    }
 
     // Ensure the transaction is signable: fee payer + recent blockhash.
     (transaction as { feePayer?: PublicKey }).feePayer = walletPk;
@@ -116,6 +149,10 @@ export class MarinadeAdapter implements ProviderAdapter {
       estimatedTokenOutput,
       exchangeRate: mSolPerSol,
       lastUpdated: Date.now(),
+      platformFeeSol: feeLamportsToSol(feeSplit.totalLamports),
+      buybackSol: feeLamportsToSol(feeSplit.buybackLamports),
+      feeBps: feeSplit.enabled ? revenue.feeBps : 0,
+      referralApplied: Boolean(referralCode),
     };
   }
 
@@ -257,6 +294,16 @@ export class MarinadeAdapter implements ProviderAdapter {
 }
 
 // --- helpers ---
+
+/** Invalid optional referral config is ignored, never allowed to break a deposit. */
+function parseOptionalPubkey(value: string | null): PublicKey | null {
+  if (!value) return null;
+  try {
+    return new PublicKey(value);
+  } catch {
+    return null;
+  }
+}
 
 async function findMSolAta(connection: Connection, wallet: PublicKey): Promise<PublicKey | null> {
   const { getAssociatedTokenAddress } = await import("@solana/spl-token");

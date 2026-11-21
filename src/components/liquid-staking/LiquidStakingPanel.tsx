@@ -14,6 +14,7 @@ import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { saveLiquidRecord, clearLiquidRecord, loadLiquidRecord, loadLiquidRecords, migrateLegacyLiquidRecords, resolveLiquidRecord, restoreLiquidRecordFromChain, profitPct, daysSince } from "@/lib/staking/profit-tracker";
 import { basisLooksStale } from "@/lib/staking/growth";
+import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
 import {
   recordGrowthSnapshot,
 } from "@/lib/staking/growth-history";
@@ -425,6 +426,15 @@ export function LiquidStakingPanel() {
     }
   }, [connected, publicKey, walletKey, exitAmount, exitMethod, network, providerId, connection, sendTransaction, notify, loadPosition, loadAllPositions, provider, position, liquidRecord]);
 
+  // Disclosed before the user signs. The fee is added on top of the amount
+  // being staked, split with the MULO buyback wallet, and never charged on exit.
+  const revenueConfig = getLiquidStakingRevenueConfig();
+  const feePct = revenueConfig.enabled ? revenueConfig.feePct : 0;
+  const buybackPct = revenueConfig.enabled
+    ? revenueConfig.feePct * revenueConfig.buybackShare
+    : 0;
+  const estimatedFeeSol = amountSolNum > 0 ? (amountSolNum * feePct) / 100 : 0;
+
   const handleDeposit = useCallback(async () => {
     if (!connected || !publicKey) {
       notify({ variant: "warning", title: "Connect wallet", message: "Connect a wallet first." });
@@ -772,6 +782,30 @@ export function LiquidStakingPanel() {
           </div>
         </div>
       )}
+
+      {/* Upfront, plain-English fee disclosure — shown before the wallet signs. */}
+      <div className="rounded-xl border border-gold/25 bg-gold/[0.04] p-3 space-y-1">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-gold">MuloCoin platform fee</span>
+          <span className="font-semibold text-foreground tabular-nums">{feePct}% of your deposit</span>
+        </div>
+        <div className="text-[0.65rem] text-foreground/70">
+          Added on top of the amount above — the full amount is staked for you. Estimated fee:{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {feePct > 0 ? `${formatNumber(estimatedFeeSol, 6)} SOL` : "none"}
+          </span>
+          .
+        </div>
+        {feePct > 0 && revenueConfig.buybackAddress !== revenueConfig.treasuryAddress && (
+          <div className="text-[0.65rem] text-foreground/70">
+            Of that {feePct}%, <span className="font-semibold text-foreground">{buybackPct}%</span> goes to the MULO buyback
+            wallet (to buy and burn MULO); the rest pays for the platform.
+          </div>
+        )}
+        <div className="text-[0.62rem] muted-text italic">
+          One transaction, signed by your wallet. No fee is charged when you withdraw. We never hold your funds.
+        </div>
+      </div>
 
       {quoteLoading && <div className="text-xs muted-text">Loading quote…</div>}
 

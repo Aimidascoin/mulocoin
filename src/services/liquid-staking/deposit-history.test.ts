@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
 import { parseLiquidDepositTransaction } from "./deposit-history";
+import { MULOCOIN } from "@/lib/mulocoin";
 
 const WALLET = "CjuMwbNp1fR2MKLiSFA1PqJJfYN6My3BkDHaj8zQLQKn";
 const MARINADE_PROGRAM = "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD";
@@ -9,6 +10,7 @@ const JITO_PROGRAM = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy";
 const JITO_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const ATA = "2WWLy7ei2gq8wyYVk9a32UenRyVHnzLAY65aKE1tVLw5";
+const BUYBACK = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
 
 interface TxOptions {
   programId?: string;
@@ -24,6 +26,10 @@ interface TxOptions {
   fee?: number;
   blockTime?: number;
   slot?: number;
+  /** Extra SOL accounts touched by the transaction (treasury / buyback). */
+  feeWallets?: string[];
+  /** Balance increases of the extra accounts, aligned with feeWallets. */
+  feeWalletDeltas?: number[];
 }
 
 function makeTx(opts: TxOptions = {}): VersionedTransactionResponse {
@@ -41,9 +47,11 @@ function makeTx(opts: TxOptions = {}): VersionedTransactionResponse {
   } = opts;
 
   // account 0 = wallet, 1 = new ATA, 2 = mint, 3 = provider program
-  const accountKeys = [WALLET, ATA, mint, programId, TOKEN_PROGRAM];
-  const preBalances = [walletPre, 0, 1, 1, 1];
-  const postBalances = [walletPost, rent, 1, 1, 1];
+  const feeWallets = opts.feeWallets ?? [];
+  const feeWalletDeltas = opts.feeWalletDeltas ?? feeWallets.map(() => 0);
+  const accountKeys = [WALLET, ATA, mint, programId, TOKEN_PROGRAM, ...feeWallets];
+  const preBalances = [walletPre, 0, 1, 1, 1, ...feeWallets.map(() => 0)];
+  const postBalances = [walletPost, rent, 1, 1, 1, ...feeWalletDeltas];
   const preTokenBalances =
     tokenDelta > BigInt(0) && rent > 0
       ? []
@@ -204,4 +212,37 @@ describe("parseLiquidDepositTransaction", () => {
       tokensReceived: 0.063429815,
     });
   });
+
+  it("excludes the disclosed platform fee from the deposit basis used for growth", () => {
+    // 0.09 SOL staked + 0.0001 SOL fee (0.08 treasury + 0.02 buyback). The
+    // wallet paid 0.0901 SOL, but only 0.09 was actually invested. Counting the
+    // fee as "invested" would make a healthy position look like a small loss.
+    vi.stubEnv("NEXT_PUBLIC_LIQUID_STAKING_BUYBACK_WALLET", BUYBACK);
+    const signature = "deposit-with-platform-fee";
+    const result = parseLiquidDepositTransaction(
+      makeTx({
+        walletPre: 100_185_642, // original + 100_000 lamports fee
+        feeWallets: [MULOCOIN.creatorWallet, BUYBACK],
+        feeWalletDeltas: [80_000, 20_000],
+      }),
+      WALLET,
+      "marinade",
+      signature
+    );
+    expect(result?.depositedSol).toBeCloseTo(0.09, 9);
+  });
+
+  it("accepts deposits routed through the official Marinade referral program", () => {
+    const result = parseLiquidDepositTransaction(
+      makeTx({ programId: "MR2LqxoSbw831bNy68utpu5n4YqBH3AzDmddkgk9LQv" }),
+      WALLET,
+      "marinade",
+      "referral-deposit"
+    );
+    expect(result?.depositedSol).toBeCloseTo(0.09, 9);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });

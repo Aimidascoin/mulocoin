@@ -76,6 +76,14 @@ export interface LiquidDepositPrepareResult {
   estimatedTokenOutput: number;
   exchangeRate: number;
   lastUpdated: number;
+  /** Disclosed platform fee included in this transaction, in SOL (0 when off). */
+  platformFeeSol: number;
+  /** Share of the fee sent to the MULO buyback wallet, in SOL. */
+  buybackSol: number;
+  /** Fee rate actually applied to this deposit, in basis points. */
+  feeBps: number;
+  /** True when a provider referral code was applied (when configured). */
+  referralApplied: boolean;
 }
 
 export interface LiquidExitQuote {

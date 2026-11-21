@@ -16,6 +16,7 @@ import { formatNumber, formatSolShort, formatUsd, shortenAddress } from "@/lib/f
 import { LiquidStakingPanel } from "@/components/liquid-staking/LiquidStakingPanel";
 import { GrowthChart } from "@/components/staking/GrowthChart";
 import { GrowthReport } from "@/components/staking/GrowthReport";
+import { StakingRevenueCard } from "@/components/staking/StakingRevenueCard";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import {
@@ -725,6 +726,9 @@ export function StakingPageClient() {
           stored in this browser, so the graph fills in as time passes — nothing is invented.
         </div>
       </GlassCard>
+
+      {/* Where the disclosed deposit fee goes — live on-chain buyback wallet */}
+      <StakingRevenueCard />
 
       {/* Combined staking positions summary (Stage 7) */}
       {connected && publicKey && (

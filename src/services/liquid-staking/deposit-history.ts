@@ -18,6 +18,7 @@ import { assertServerOnly } from "@/lib/server-safe";
 import { PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
 import { getServerConnection } from "@/services/solana/server";
 import { JITO_ALLOWLIST, MARINADE_ALLOWLIST } from "@/lib/liquid-staking/security";
+import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
 import type { LiquidDeposit, LiquidStakingProviderId } from "@/lib/liquid-staking/types";
 
 assertServerOnly();
@@ -164,7 +165,11 @@ function parseLiquidDepositTransactionInner(
   if (!config) return null;
 
   const accountKeys = extractAccountKeys(tx);
-  if (!accountKeys.includes(config.programId)) return null;
+  const acceptedPrograms =
+    provider === "marinade"
+      ? [config.programId, MARINADE_ALLOWLIST.referralProgramId]
+      : [config.programId];
+  if (!acceptedPrograms.some((id) => accountKeys.includes(id))) return null;
   if (!accountKeys.includes(config.mint)) return null;
 
   const walletIndex = accountKeys.indexOf(wallet);
@@ -197,8 +202,24 @@ function parseLiquidDepositTransactionInner(
     if (delta > 0) newAtaRent += delta;
   }
 
+  // Deposits made after the platform fee was introduced also contain a SOL
+  // transfer to the disclosed treasury / buyback wallets. That money is NOT
+  // staked, so it must not inflate the deposit basis used by the growth chart.
+  // Older deposits never mention these addresses, so their value is zero.
+  let platformFeeLamports = 0;
+  const revenue = getLiquidStakingRevenueConfig();
+  if (revenue.enabled) {
+    const feeWallets = new Set([revenue.treasuryAddress, revenue.buybackAddress]);
+    for (const address of feeWallets) {
+      const idx = accountKeys.indexOf(address);
+      if (idx < 0 || idx === walletIndex) continue;
+      const delta = (postBalances[idx] ?? 0) - (preBalances[idx] ?? 0);
+      if (delta > 0) platformFeeLamports += delta;
+    }
+  }
+
   const fee = tx.meta.fee ?? 0;
-  const depositedLamports = -walletDelta - fee - newAtaRent;
+  const depositedLamports = -walletDelta - fee - newAtaRent - platformFeeLamports;
   if (!Number.isFinite(depositedLamports) || depositedLamports < MIN_DEPOSIT_LAMPORTS) {
     return null;
   }

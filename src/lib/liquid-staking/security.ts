@@ -3,6 +3,8 @@
 
 export const MARINADE_ALLOWLIST = {
   programId: "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
+  // Official Marinade referral program (used only when a referral code is set).
+  referralProgramId: "MR2LqxoSbw831bNy68utpu5n4YqBH3AzDmddkgk9LQv",
   tokenMint: "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So",
   mSolAuth: "3JLPCS1qM2zRw3Dp6V4hZnYHd4toMNPkNesXdX9tg6KM",
   reserveSol: "Du3Ysj1wKbxPKkuPPnvzQLQh8oMSVifs3jGZjJWXFmHN",

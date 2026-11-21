@@ -1,11 +1,18 @@
 import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from "@solana/web3.js";
 import * as splStakePool from "@solana/spl-stake-pool";
+import { getAssociatedTokenAddress } from "@solana/spl-token";
 import type {
   ProviderAdapter,
   LiquidStakingProviderInfo,
   LiquidDepositPrepareResult,
   LiquidExitPrepareResult,
 } from "@/lib/liquid-staking/types";
+import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
+import {
+  buildPlatformFeeInstructions,
+  computePlatformFee,
+  feeLamportsToSol,
+} from "@/lib/liquid-staking/platform-fee";
 
 const JITO_PROGRAM_ID = "SPoo1Ku8WFXoNDMHPsrGSTSG1Y47rzgn41SLUNakuHy";
 const JITO_STAKE_POOL = "Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb";
@@ -45,6 +52,26 @@ function connectionFor(network: "mainnet-beta" | "devnet"): Connection {
 
 function serializeTx(tx: Transaction): string {
   return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+}
+
+/**
+ * SPL stake-pool referrals are paid in pool tokens to a token account. We use
+ * the configured wallet's JitoSOL ATA (it must already exist on-chain); an
+ * invalid or missing config is ignored rather than breaking the deposit.
+ */
+async function jitoReferralTokenAccount(
+  wallet: string | null,
+  network: "mainnet-beta" | "devnet"
+): Promise<PublicKey | null> {
+  if (!wallet) return null;
+  try {
+    return await getAssociatedTokenAddress(
+      new PublicKey(mintAddress(network)),
+      new PublicKey(wallet)
+    );
+  } catch {
+    return null;
+  }
 }
 
 export class JitoAdapter implements ProviderAdapter {
@@ -97,15 +124,32 @@ export class JitoAdapter implements ProviderAdapter {
     const connection = connectionFor(params.network);
     const walletPk = new PublicKey(params.wallet);
     const pool = poolAddress(params.network);
+    const revenue = getLiquidStakingRevenueConfig();
+    const referralTokenAccount = await jitoReferralTokenAccount(
+      revenue.jitoReferralAccount,
+      params.network
+    );
     const { instructions, signers } = await splStakePool.depositSol(
       connection,
       pool,
       walletPk,
-      params.amountLamports
+      params.amountLamports,
+      undefined, // destination = wallet's own JitoSOL ATA
+      referralTokenAccount ?? undefined
     );
 
+    // The disclosed fee is appended to the SAME transaction. The user stakes
+    // the full amount and signs one transaction; the fee is added on top.
+    const feeSplit = computePlatformFee(params.amountLamports, revenue);
+    const feeInstructions = buildPlatformFeeInstructions({
+      payer: walletPk,
+      split: feeSplit,
+      treasuryAddress: revenue.treasuryAddress,
+      buybackAddress: revenue.buybackAddress,
+    });
+
     const tx = new Transaction();
-    tx.add(...instructions);
+    tx.add(...instructions, ...feeInstructions);
     tx.feePayer = walletPk;
     const { blockhash } = await connection.getLatestBlockhash("confirmed");
     tx.recentBlockhash = blockhash;
@@ -126,6 +170,10 @@ export class JitoAdapter implements ProviderAdapter {
       estimatedTokenOutput,
       exchangeRate: rate.mSolPerSol,
       lastUpdated: Date.now(),
+      platformFeeSol: feeLamportsToSol(feeSplit.totalLamports),
+      buybackSol: feeLamportsToSol(feeSplit.buybackLamports),
+      feeBps: feeSplit.enabled ? revenue.feeBps : 0,
+      referralApplied: Boolean(referralTokenAccount),
     };
   }
 
