@@ -19,6 +19,8 @@ interface PositionRow {
 
 interface WalletSnapshot {
   solBalance: number | null;
+  marinadeStakedSol: number | null;
+  jitoStakedSol: number | null;
   liquidStakedSol: number | null;
   totalSol: number | null;
 }
@@ -34,6 +36,7 @@ export function ProofPage({ wallet }: { wallet: string }) {
   const [snapshot, setSnapshot] = useState<WalletSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [positionsIncomplete, setPositionsIncomplete] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +82,9 @@ export function ProofPage({ wallet }: { wallet: string }) {
         });
       }
       setPositions(rows);
+      // A provider whose read failed is absent from `rows` — never treat that
+      // as a zero balance. Remember it so the UI can say "unavailable".
+      setPositionsIncomplete(rows.length < sources.length);
       setSnapshot(walletJson?.success ? walletJson.data : null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -95,15 +101,25 @@ export function ProofPage({ wallet }: { wallet: string }) {
   }, [load]);
 
   const positionsSol = positions.reduce((sum, p) => sum + p.solEquivalent, 0);
-  // Both reads are live. The wallet snapshot can be partial when one provider's
-  // RPC times out, so prefer the position endpoints when they returned BOTH
-  // providers; otherwise fall back to the snapshot (or whatever read succeeded).
-  const hasBothPositions =
-    positions.length === 2 && positions.every((p) => p.solEquivalent > 0);
-  const currentSol = hasBothPositions
+  // Only a COMPLETE read counts. A partial snapshot (one provider timed out)
+  // would make a 0.18 SOL position look like 0.09 SOL — the same trap that
+  // produces fake +100% growth. Null means "unknown", never zero.
+  const positionsComplete = positions.length === 2;
+  const snapshotComplete =
+    snapshot !== null &&
+    typeof snapshot.marinadeStakedSol === "number" &&
+    typeof snapshot.jitoStakedSol === "number" &&
+    typeof snapshot.liquidStakedSol === "number";
+  const currentSol: number | null = positionsComplete
     ? positionsSol
-    : (snapshot?.liquidStakedSol ?? positionsSol);
+    : snapshotComplete
+      ? snapshot.liquidStakedSol
+      : null;
+  const liveUnavailable = currentSol === null;
   const depositedSol = deposits.reduce((sum, d) => sum + d.depositedSol, 0);
+  const firstDepositMs = deposits.length
+    ? Math.min(...deposits.map((d) => d.blockTimeMs))
+    : null;
   const growth = useMemo(
     () =>
       buildInceptionGrowth({
@@ -113,11 +129,17 @@ export function ProofPage({ wallet }: { wallet: string }) {
         })),
         basis: null,
         snapshots: [],
-        currentSol,
+        currentSol: currentSol ?? 0,
       }),
     [deposits, currentSol]
   );
-  const narrative = useMemo(() => narrateGrowth("This wallet", growth), [growth]);
+  const narrative = useMemo(
+    () =>
+      liveUnavailable
+        ? ["Live staked value is temporarily unavailable, so growth cannot be measured. Refresh to retry — nothing is estimated or substituted."]
+        : narrateGrowth("This wallet", growth),
+    [growth, liveUnavailable]
+  );
   const revenue = getLiquidStakingRevenueConfig();
 
   return (
@@ -165,14 +187,19 @@ export function ProofPage({ wallet }: { wallet: string }) {
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "Real deposits", value: `${formatNumber(depositedSol, 6)} SOL` },
-          { label: "Live staked value", value: `${formatNumber(currentSol, 6)} SOL` },
+          {
+            label: "Live staked value",
+            value: liveUnavailable ? "Unavailable" : `${formatNumber(currentSol ?? 0, 6)} SOL`,
+          },
           {
             label: "Inception growth",
-            value: growth.measurable ? `${growth.growthPct >= 0 ? "+" : ""}${growth.growthPct.toFixed(4)}%` : "—",
+            value: growth.measurable
+              ? `${growth.growthPct >= 0 ? "+" : ""}${growth.growthPct.toFixed(4)}%`
+              : "—",
           },
           {
             label: "First deposit",
-            value: growth.inceptionMs ? formatDateDMY(growth.inceptionMs) : "—",
+            value: firstDepositMs ? formatDateDMY(firstDepositMs) : "—",
           },
         ].map((stat) => (
           <div key={stat.label} className="glass-card p-4">
@@ -191,7 +218,11 @@ export function ProofPage({ wallet }: { wallet: string }) {
           <h2 className="text-lg md:text-xl font-bold text-foreground">Growth from real deposits</h2>
           <p className="text-[0.65rem] muted-text">DD/MM/YYYY · % change · no projections</p>
         </div>
-        <GrowthChart label="Staked SOL" growth={growth} emptyLabel="No verified deposit yet" />
+        <GrowthChart
+          label="Staked SOL"
+          growth={growth}
+          emptyLabel={liveUnavailable ? "Live value unavailable" : "No verified deposit yet"}
+        />
         <div className="space-y-1">
           {narrative.map((line) => (
             <p key={line} className="text-[0.85rem] muted-text leading-relaxed">
@@ -261,7 +292,11 @@ export function ProofPage({ wallet }: { wallet: string }) {
         <h2 className="text-lg md:text-xl font-bold text-foreground">Live positions</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {positions.length === 0 ? (
-            <GlassCard className="text-sm muted-text">No liquid-staking position found.</GlassCard>
+            <GlassCard className="text-sm muted-text">
+              {positionsIncomplete || liveUnavailable
+                ? "Live position data is temporarily unavailable — refresh to retry. No balance is assumed."
+                : "No liquid-staking position found."}
+            </GlassCard>
           ) : (
             positions.map((p) => (
               <GlassCard key={p.provider} className="space-y-2">
@@ -284,6 +319,12 @@ export function ProofPage({ wallet }: { wallet: string }) {
             ))
           )}
         </div>
+        {positionsIncomplete && positions.length > 0 && (
+          <p className="text-xs text-amber-300/80">
+            One provider read failed. The live value above uses the complete wallet
+            snapshot when available; otherwise it is shown as unavailable.
+          </p>
+        )}
       </section>
 
       <section className="space-y-2 rounded-2xl border border-gold/30 bg-gold/[0.05] px-6 md:px-10 py-8">
