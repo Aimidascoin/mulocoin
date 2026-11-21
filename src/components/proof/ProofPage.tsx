@@ -5,6 +5,7 @@ import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GrowthChart } from "@/components/staking/GrowthChart";
 import { buildInceptionGrowth, formatDateDMY, narrateGrowth } from "@/lib/staking/inception-growth";
+import { resolveProofAvailability } from "@/lib/staking/proof-availability";
 import { buildExplorerUrl } from "@/lib/wallet/wallet-service";
 import { formatNumber, shortenAddress } from "@/lib/formatting";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
@@ -36,11 +37,16 @@ export function ProofPage({ wallet }: { wallet: string }) {
   const [snapshot, setSnapshot] = useState<WalletSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [depositsUnavailable, setDepositsUnavailable] = useState(false);
   const [positionsIncomplete, setPositionsIncomplete] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // Clear last round's flags before retrying so a recovered read cannot keep
+    // showing an old "unavailable" state.
+    setDepositsUnavailable(false);
+    setPositionsIncomplete(false);
     try {
       const [depositsRes, marinadeRes, jitoRes, walletRes] = await Promise.all([
         fetch(`/api/liquid-staking/deposits?wallet=${wallet}&refresh=1`, { cache: "no-store" }),
@@ -60,13 +66,17 @@ export function ProofPage({ wallet }: { wallet: string }) {
         jitoRes.json(),
         walletRes.json(),
       ]);
-      if (!depositsJson?.success) {
-        throw new Error(depositsJson?.error ?? "Deposit history unavailable.");
-      }
+      // A failed deposit read is "unavailable", never an empty verified history.
+      const depositsOk = Boolean(depositsJson?.success);
+      setDepositsUnavailable(!depositsOk);
       setDeposits(
-        Array.isArray(depositsJson.data?.deposits) ? depositsJson.data.deposits : []
+        depositsOk && Array.isArray(depositsJson.data?.deposits)
+          ? depositsJson.data.deposits
+          : []
       );
 
+      // Each provider read is independent. A failed one is absent from `rows`
+      // (never a zero balance), and is remembered so the UI says "unavailable".
       const rows: PositionRow[] = [];
       const sources = [
         ["marinade", "mSOL", marinadeJson],
@@ -82,12 +92,13 @@ export function ProofPage({ wallet }: { wallet: string }) {
         });
       }
       setPositions(rows);
-      // A provider whose read failed is absent from `rows` — never treat that
-      // as a zero balance. Remember it so the UI can say "unavailable".
       setPositionsIncomplete(rows.length < sources.length);
       setSnapshot(walletJson?.success ? walletJson.data : null);
     } catch (e) {
+      // A transport/parse failure means nothing from this round can be trusted.
       setError(e instanceof Error ? e.message : String(e));
+      setDepositsUnavailable(true);
+      setPositionsIncomplete(true);
     } finally {
       setLoading(false);
     }
@@ -100,22 +111,16 @@ export function ProofPage({ wallet }: { wallet: string }) {
     return () => clearTimeout(t);
   }, [load]);
 
-  const positionsSol = positions.reduce((sum, p) => sum + p.solEquivalent, 0);
-  // Only a COMPLETE read counts. A partial snapshot (one provider timed out)
-  // would make a 0.18 SOL position look like 0.09 SOL — the same trap that
-  // produces fake +100% growth. Null means "unknown", never zero.
-  const positionsComplete = positions.length === 2;
-  const snapshotComplete =
-    snapshot !== null &&
-    typeof snapshot.marinadeStakedSol === "number" &&
-    typeof snapshot.jitoStakedSol === "number" &&
-    typeof snapshot.liquidStakedSol === "number";
-  const currentSol: number | null = positionsComplete
-    ? positionsSol
-    : snapshotComplete
-      ? snapshot.liquidStakedSol
-      : null;
-  const liveUnavailable = currentSol === null;
+  // A failed read is "unknown", never zero. This pure guard is unit-tested so
+  // the proof page cannot show a fabricated balance or a fake zero baseline.
+  const { currentSol, liveUnavailable, historyUnavailable } =
+    resolveProofAvailability({
+      depositsOk: !depositsUnavailable,
+      errorPresent: error !== null,
+      positions,
+      expectedPositions: 2,
+      snapshot,
+    });
   const depositedSol = deposits.reduce((sum, d) => sum + d.depositedSol, 0);
   const firstDepositMs = deposits.length
     ? Math.min(...deposits.map((d) => d.blockTimeMs))
@@ -135,10 +140,10 @@ export function ProofPage({ wallet }: { wallet: string }) {
   );
   const narrative = useMemo(
     () =>
-      liveUnavailable
-        ? ["Live staked value is temporarily unavailable, so growth cannot be measured. Refresh to retry — nothing is estimated or substituted."]
+      historyUnavailable || liveUnavailable
+        ? ["Live data is temporarily unavailable, so growth cannot be measured. Refresh to retry — nothing is estimated or substituted."]
         : narrateGrowth("This wallet", growth),
-    [growth, liveUnavailable]
+    [growth, historyUnavailable, liveUnavailable]
   );
   const revenue = getLiquidStakingRevenueConfig();
 
@@ -186,16 +191,20 @@ export function ProofPage({ wallet }: { wallet: string }) {
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Real deposits", value: `${formatNumber(depositedSol, 6)} SOL` },
+          {
+            label: "Real deposits",
+            value: historyUnavailable ? "Unavailable" : `${formatNumber(depositedSol, 6)} SOL`,
+          },
           {
             label: "Live staked value",
             value: liveUnavailable ? "Unavailable" : `${formatNumber(currentSol ?? 0, 6)} SOL`,
           },
           {
             label: "Inception growth",
-            value: growth.measurable
-              ? `${growth.growthPct >= 0 ? "+" : ""}${growth.growthPct.toFixed(4)}%`
-              : "—",
+            value:
+              growth.measurable && !historyUnavailable && !liveUnavailable
+                ? `${growth.growthPct >= 0 ? "+" : ""}${growth.growthPct.toFixed(4)}%`
+                : "—",
           },
           {
             label: "First deposit",
@@ -221,7 +230,13 @@ export function ProofPage({ wallet }: { wallet: string }) {
         <GrowthChart
           label="Staked SOL"
           growth={growth}
-          emptyLabel={liveUnavailable ? "Live value unavailable" : "No verified deposit yet"}
+          emptyLabel={
+            historyUnavailable
+              ? "History unavailable"
+              : liveUnavailable
+                ? "Live value unavailable"
+                : "No verified deposit yet"
+          }
         />
         <div className="space-y-1">
           {narrative.map((line) => (
@@ -247,7 +262,11 @@ export function ProofPage({ wallet }: { wallet: string }) {
         <GlassCard className="overflow-x-auto">
           {deposits.length === 0 ? (
             <p className="text-sm muted-text">
-              {loading ? "Reading deposit history…" : "No verified liquid-staking deposits found for this wallet."}
+              {loading
+                ? "Reading deposit history…"
+                : historyUnavailable
+                  ? "Deposit history temporarily unavailable — refresh to retry. No balance is assumed."
+                  : "No verified liquid-staking deposits found for this wallet."}
             </p>
           ) : (
             <table className="w-full text-left text-xs">
@@ -293,9 +312,11 @@ export function ProofPage({ wallet }: { wallet: string }) {
         <div className="grid gap-3 md:grid-cols-2">
           {positions.length === 0 ? (
             <GlassCard className="text-sm muted-text">
-              {positionsIncomplete || liveUnavailable
-                ? "Live position data is temporarily unavailable — refresh to retry. No balance is assumed."
-                : "No liquid-staking position found."}
+              {loading
+                ? "Reading live balances…"
+                : positionsIncomplete || liveUnavailable
+                  ? "Live position data is temporarily unavailable — refresh to retry. No balance is assumed."
+                  : "No liquid-staking position found."}
             </GlassCard>
           ) : (
             positions.map((p) => (
