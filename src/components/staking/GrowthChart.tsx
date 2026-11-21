@@ -9,6 +9,8 @@ export interface GrowthChartProps {
   growth: InceptionGrowth;
   /** Shown when there is no position yet. */
   emptyLabel: string;
+  /** Optional CTA appended to the empty label; omit for a failed/unavailable read. */
+  emptySuffix?: string;
 }
 
 const W = 150;
@@ -62,11 +64,11 @@ function chartGeometry(points: InceptionSeriesPoint[]) {
  * Layout: a left-side % axis (0%, ±5%, ±10% ...), the line, and word
  * annotations showing the date and the % up/down at the start and end.
  */
-export function GrowthChart({ label, growth, emptyLabel }: GrowthChartProps) {
+export function GrowthChart({ label, growth, emptyLabel, emptySuffix = " — deposit to see your growth." }: GrowthChartProps) {
   if (growth.currentSol <= 0) {
     return (
       <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 text-center text-[0.7rem] muted-text">
-        {emptyLabel} — deposit to see your growth.
+        {emptyLabel}{emptySuffix}
       </div>
     );
   }

@@ -72,6 +72,26 @@ describe("GrowthChart", () => {
     expect(html).not.toContain("<svg");
   });
 
+  it("does not suggest depositing when the read is unavailable", () => {
+    const html = renderToStaticMarkup(
+      <GrowthChart
+        label="Staked SOL"
+        growth={{ ...base, currentSol: 0 }}
+        emptyLabel="History unavailable — refresh to retry"
+        emptySuffix=""
+      />
+    );
+    expect(html).toContain("History unavailable — refresh to retry");
+    expect(html).not.toContain("deposit to see your growth");
+  });
+
+  it("keeps the deposit hint for a genuine empty position", () => {
+    const html = renderToStaticMarkup(
+      <GrowthChart label="mSOL" growth={{ ...base, currentSol: 0 }} emptyLabel="No mSOL" />
+    );
+    expect(html).toContain("No mSOL — deposit to see your growth.");
+  });
+
   it("never mentions APY or a projection", () => {
     const html = renderToStaticMarkup(<GrowthChart label="mSOL" growth={base} emptyLabel="No" />);
     expect(html.toLowerCase()).not.toContain("apy");

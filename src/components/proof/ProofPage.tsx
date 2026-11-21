@@ -232,11 +232,12 @@ export function ProofPage({ wallet }: { wallet: string }) {
           growth={growth}
           emptyLabel={
             historyUnavailable
-              ? "History unavailable"
+              ? "History unavailable — refresh to retry"
               : liveUnavailable
-                ? "Live value unavailable"
+                ? "Live value unavailable — refresh to retry"
                 : "No verified deposit yet"
           }
+          emptySuffix={historyUnavailable || liveUnavailable ? "" : undefined}
         />
         <div className="space-y-1">
           {narrative.map((line) => (
