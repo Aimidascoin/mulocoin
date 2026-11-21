@@ -56,6 +56,7 @@ still missing. It is updated after every stage.
 | 34 | SEO staking learning pages | DONE | Five static educational pages target high-intent Solana staking searches: how to stake SOL, mSOL vs JitoSOL, native vs liquid staking, is staking SOL safe, and rewards explained. Shared `LearningPage` emits Article + FAQPage JSON-LD from the visible content; a read-only live card uses `/api/liquid-staking/compare` for mainnet exchange rates and published provider settings. No APY, demo data, or projected gains. Every page links to `/staking`; FAQ and sitemap link to all five. Gates: tsc clean, lint 0 errors/8 warnings, 422 passed/12 skipped, build clean. Deployed `dpl_8EDQ7bv4ikxcVBiN5S6iAtZDcpNn`, READY, aliased to `www.mulocoin.online`. |
 | 31 | ONE simple growth graph from deposit | DONE | Replaced the Day/Week/Month/Year bars with a single graph per investment showing growth from the day the user deposited (inception-anchored), in % and SOL, auto-updating with the live balance. `src/lib/staking/inception-growth.ts` computes personal growth from verified on-chain deposits (sum of `depositedSol`, earliest `blockTimeMs`) with the saved basis as fallback, filtering daily snapshots to strictly after the deposit and appending the live point; a >25% mismatch between deposits and balance is treated as incomplete history (not a fake +100% gain) and shows 0. `src/components/staking/GrowthChart.tsx` renders one SVG line per investment. Applied to /staking (mSOL, JitoSOL, Native) and the liquid panel. Removed the CoinGecko rate-history API, `useLstRateHistory`, `rateGrowthPoints`, `GrowthBars` and the confusing earnings/APY/fee detail from the card. 14 new tests. Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 411 passed/12 skipped, build clean. Deployed `dpl_7PR8FFaWUBJAEnq87VN5tKHpK1rf`, READY, aliased to `www.mulocoin.online`. |
 | 35 | Direct on-chain referrals + real-data proof page | DONE | `?ref=<wallet>` pays 25% of the existing 0.10% deposit fee straight to the verified referrer inside the depositor's own wallet-signed transaction (public `MULO_REFERRAL:` memo — no custody, no later payout). Remaining 0.075% funds treasury/buyback; fee cap and no-exit-fee unchanged. `/proof` publishes real on-chain deposits, live provider positions and inception growth with explorer links, no projections. A pure, unit-tested availability guard makes failed reads show "Unavailable", never a verified zero. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF`, READY, aliased to `www.mulocoin.online`. |
+| 36 | Learning hub + long-tail SEO expansion | DONE | Added a `/learn` hub and eight more plain-English guides (13 total): epochs, validator vs stake pool, liquid staking safety, mSOL depeg, JitoSOL fees, unstaking, wallet safety, staking tax records. Shared `src/lib/learning-guides.ts` registry drives the hub, sitemap and cross-links. `LearningPage` now emits `datePublished` / `dateModified` plus `BreadcrumbList` JSON-LD and a visible breadcrumb; the hub emits `CollectionPage`. Sitemap gained `/learn` and `lastModified` only on pages actually changed. `/learn` is linked from the staking header and FAQ hero; every guide links back to the hub. Still real-data only: no APY, projections or invented numbers. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh`, READY, aliased to `www.mulocoin.online`. |
 ---
 
 ## Referral program + real-data proof page — 2026-11-21 (stage 35)
@@ -87,6 +88,37 @@ Status: DONE.
   links; a simulated 503 refresh showed "Unavailable" everywhere with no false
   zero. `/staking?ref=CjuMwb…QKn` showed the exact address and
   `≈ 0.000250000 SOL` with a clean `0.025% / 0.075%` split.
+
+
+## Learning hub + long-tail SEO expansion — 2026-11-21 (stage 36)
+
+Status: DONE.
+
+- `src/lib/learning-guides.ts` is the single source of truth for the hub, the
+  sitemap and cross-links: 13 guides in five categories plus shared freshness
+  dates (`LEARNING_PUBLISHED_AT` / `LEARNING_MODIFIED_AT`, 2026-11-21).
+- New `/learn` hub groups all 13 guides by category with `CollectionPage` and
+  `BreadcrumbList` JSON-LD. `LearningPage` now adds `datePublished`,
+  `dateModified` and `BreadcrumbList` to the existing Article + FAQPage JSON-LD,
+  a visible breadcrumb, and an automatic "All learning guides" link.
+- Eight new long-tail guides: `solana-staking-epochs-explained`,
+  `solana-validator-vs-stake-pool`, `is-liquid-staking-safe`, `msol-depeg-risk`,
+  `jitosol-fees`, `how-to-unstake-sol`, `solana-wallet-safety-staking` and
+  `solana-staking-tax-records`. Content uses live provider data (where relevant)
+  and published provider settings; the tax guide explicitly says it is not tax
+  advice. No APY, projected gains, demo data or invented numbers.
+- `app/sitemap.ts` now includes `/learn` and every guide, with `lastModified`
+  only on the pages actually changed (16 entries: `/staking`, `/proof`, `/learn`
+  and 13 guides). `/learn` is linked from the staking header and the FAQ hero;
+  each guide links back to the hub and to `/proof`.
+- Gates: tsc clean, ESLint 0 errors / 7 pre-existing warnings,
+  442 passed / 12 skipped, `npm run build` clean (all 14 learning routes
+  prerendered). Production verified on `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh`:
+  `/learn`, all 13 guides and `/sitemap.xml` HTTP 200; sitemap shows the
+  `lastmod` values; a new guide renders Article + FAQPage + BreadcrumbList with
+  dates and a correct canonical; the hub renders 13 cards with CollectionPage;
+  no browser console errors. Google Search Console submission and backlinks
+  remain user-side tasks — code alone cannot make pages rank.
 
 
 ## SEO staking learning pages - 2026-11-21 (stage 34)
@@ -602,15 +634,17 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF`
-  (`mulocoin-dashboard-90gvifw4u-herberts-projects-c74116c1.vercel.app`, READY, aliased to
-  `www.mulocoin.online`, 2026-11-21). Stage 35 final: failed proof reads can never render
-  as a verified zero. Verified live after deploy: `/`, `/staking`,
-  `/staking?ref=CjuMwbNp1fR2MKLiSFA1PqJJfYN6My3BkDHaj8zQLQKn`, `/proof`, all five `/learn/*`
-  pages and `/sitemap.xml` HTTP 200; `/proof` success and simulated-503 states both correct;
-  referral pre-sign disclosure shows the exact address and amount. Gates: tsc clean,
-  lint 0 errors / 7 pre-existing warnings, 442 passed / 12 skipped, build clean.
+- Latest production deployment: `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh`
+  (`mulocoin-dashboard-fxhmxwko2-herberts-projects-c74116c1.vercel.app`, READY, aliased to
+  `www.mulocoin.online`, 2026-11-21). Stage 36: `/learn` hub plus 13 guides with freshness
+  dates, breadcrumbs and sitemap `lastModified`. Verified live after deploy: `/learn`, all
+  13 `/learn/*` guides and `/sitemap.xml` HTTP 200; sitemap shows 16 `lastmod` entries;
+  hub renders 13 cards + CollectionPage; a guide renders Article + FAQPage +
+  BreadcrumbList with dates and correct canonical; no browser console errors.
+  Gates: tsc clean, lint 0 errors / 7 pre-existing warnings, 442 passed / 12 skipped,
+  build clean.
 - Previous production deployments in this sequence:
+  `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF` (stage 35 referrals + proof; failed reads never zero),
   `dpl_Ax6QGWUHXuDLKfDJHDnHn7CTYZ1i` (failed reads shown as unavailable, never zero),
   `dpl_9K9h7dX6jeQRhUNqSRFdKFHo3zip`, `dpl_7sYrDDqj28peCgv4iXrum3tiD3Cn`,
   `dpl_DK5DppvCDSmR635ipiYVreFMGLex`, `dpl_3Pi1ABM5PgvjUV1DuLio6EUhQLf8`
