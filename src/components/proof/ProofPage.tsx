@@ -95,9 +95,14 @@ export function ProofPage({ wallet }: { wallet: string }) {
   }, [load]);
 
   const positionsSol = positions.reduce((sum, p) => sum + p.solEquivalent, 0);
-  // The wallet snapshot is the authoritative live liquid-staking value; the
-  // position endpoints are shown separately for transparency.
-  const currentSol = snapshot?.liquidStakedSol ?? positionsSol;
+  // Both reads are live. The wallet snapshot can be partial when one provider's
+  // RPC times out, so prefer the position endpoints when they returned BOTH
+  // providers; otherwise fall back to the snapshot (or whatever read succeeded).
+  const hasBothPositions =
+    positions.length === 2 && positions.every((p) => p.solEquivalent > 0);
+  const currentSol = hasBothPositions
+    ? positionsSol
+    : (snapshot?.liquidStakedSol ?? positionsSol);
   const depositedSol = deposits.reduce((sum, d) => sum + d.depositedSol, 0);
   const growth = useMemo(
     () =>
