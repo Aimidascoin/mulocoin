@@ -3,6 +3,11 @@ import Link from "next/link";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SITE_NAME, absoluteUrl } from "@/lib/seo";
+import {
+  LEARN_HUB_PATH,
+  LEARNING_MODIFIED_AT,
+  LEARNING_PUBLISHED_AT,
+} from "@/lib/learning-guides";
 
 export interface LearningSection {
   heading: string;
@@ -56,6 +61,8 @@ export function LearningPage({
     description: summary,
     author: { "@type": "Organization", name: SITE_NAME },
     publisher: { "@type": "Organization", name: SITE_NAME },
+    datePublished: LEARNING_PUBLISHED_AT,
+    dateModified: LEARNING_MODIFIED_AT,
   };
 
   const faqJsonLd = {
@@ -68,9 +75,47 @@ export function LearningPage({
     })),
   };
 
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
+      { "@type": "ListItem", position: 2, name: "Learn", item: absoluteUrl(LEARN_HUB_PATH) },
+      { "@type": "ListItem", position: 3, name: title, item: absoluteUrl(path) },
+    ],
+  };
+
+  // Every guide links back to the hub, so a reader can always find the full
+  // index without relying on a menu or an external search result.
+  const allRelated = [
+    { label: "All learning guides", href: LEARN_HUB_PATH },
+    ...related,
+  ];
+
   return (
     <div className="space-y-12 md:space-y-16">
-      <JsonLd data={[articleJsonLd, faqJsonLd]} id="learning-page-jsonld" />
+      <JsonLd
+        data={[articleJsonLd, faqJsonLd, breadcrumbJsonLd]}
+        id="learning-page-jsonld"
+      />
+
+      <nav aria-label="Breadcrumb" className="text-[0.7rem] muted-text">
+        <ol className="flex flex-wrap items-center gap-1.5">
+          <li>
+            <Link href="/" className="hover:text-gold-strong">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link href={LEARN_HUB_PATH} className="hover:text-gold-strong">
+              Learn
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li className="text-foreground/80">{title}</li>
+        </ol>
+      </nav>
 
       <section className="text-center max-w-3xl mx-auto">
         <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] text-gold-strong">
@@ -161,7 +206,7 @@ export function LearningPage({
           Keep reading
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {related.map((item) => (
+          {allRelated.map((item) => (
             <Link
               key={item.href}
               href={item.href}

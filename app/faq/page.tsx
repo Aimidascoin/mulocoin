@@ -219,6 +219,12 @@ export default function FaqPage() {
           No hype, no vague marketing. If we can&apos;t back a claim, we say so
           — and we link the on-chain source for everything we do claim.
         </p>
+        <Link
+          href="/learn"
+          className="mt-3 inline-block text-xs font-semibold text-gold-strong hover:underline"
+        >
+          Browse all learning guides →
+        </Link>
       </section>
 
       {/* Groups */}

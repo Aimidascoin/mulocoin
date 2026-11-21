@@ -600,12 +600,20 @@ export function StakingPageClient({ referrer }: { referrer?: string | null }) {
           <p className="text-sm muted-text mt-1">
             Delegate SOL to a top validator. Non-custodial — your wallet signs every transaction.
           </p>
-          <a
-            href="/proof"
-            className="mt-2 inline-block text-xs font-semibold text-gold-strong hover:underline"
-          >
-            See real on-chain proof →
-          </a>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a
+              href="/proof"
+              className="text-xs font-semibold text-gold-strong hover:underline"
+            >
+              See real on-chain proof →
+            </a>
+            <a
+              href="/learn"
+              className="text-xs font-semibold text-gold-strong hover:underline"
+            >
+              Learn how staking works →
+            </a>
+          </div>
         </div>
         {connected && publicKey ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-400">
