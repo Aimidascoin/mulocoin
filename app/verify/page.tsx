@@ -46,6 +46,16 @@ const VERIFY_LINKS = [
     href: `https://dexscreener.com/solana/${MULOCOIN.mint}`,
     note: "Live chart, volume and liquidity",
   },
+  {
+    label: "GeckoTerminal — MULO/SOL pool",
+    href: "https://www.geckoterminal.com/solana/pools/BPbS4oFJEBP4kT3JrZWbQyJu3EgfQ7TpcRFsm4PsruuW",
+    note: "Pool, reserves and holder count",
+  },
+  {
+    label: "Bubblemaps — holder map",
+    href: `https://v2.bubblemaps.io/map?chain=solana&address=${MULOCOIN.mint}`,
+    note: "Holder distribution and wallet links",
+  },
 ];
 
 const OFFICIAL_CHANNELS = [
