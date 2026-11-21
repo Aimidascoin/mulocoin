@@ -81,6 +81,8 @@ Status: DONE (configuration values are public and set in Vercel).
 ### Verification
 - `tsc` clean; lint 0 errors / 8 pre-existing warnings; 422 passed / 12 skipped; build clean.
 - New tests: `platform-fee.test.ts` (9) and two deposit-history regression tests (fee excluded from basis, referral program accepted).
+- Deployed `dpl_9LCvVivN46S65oWWVEwAx3s5femg`, READY, production target aliased to `www.mulocoin.online`.
+- Live check: `/staking` HTTP 200 with the buyback card present; `/api/liquid-staking/fee-vault` HTTP 200 returning the real buyback wallet balance and threshold.
 
 ## DD/MM/YYYY dates, % axis and growth report - 2026-11-19 (stage 32)
 
