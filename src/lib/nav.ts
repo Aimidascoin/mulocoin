@@ -38,6 +38,7 @@ export const RESOURCES_NAV_ITEMS: NavItem[] = [
   { href: "/community", label: "Community", icon: UsersIcon },
   { href: "/download", label: "Get the App", icon: DownloadIcon, badge: "Android" },
   { href: "/about", label: "About", icon: InfoIcon },
+  { href: "/learn", label: "Learn", icon: InfoIcon },
   { href: "/launch", label: "Launch", icon: RocketIcon, badge: "Game 2" },
   { href: "/status", label: "Data Status", icon: AnalyticsIcon },
   { href: "/trust-receipt", label: "Trust Receipt", icon: ShieldIcon },
