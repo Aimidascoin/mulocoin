@@ -55,7 +55,39 @@ still missing. It is updated after every stage.
 | 33 | Staking revenue: fee, MULO buyback, referrals | DONE | A disclosed deposit-only platform fee (default 0.10%, hard cap 1%) is appended to the SAME wallet-signed transaction as a plain SOL transfer — 80% treasury / 20% MULO buyback wallet. No exit fee, no custody, no backend fund movement. `deposit-history.ts` subtracts those transfers so the growth basis stays truthful. Marinade referral code and Jito/SPL referral account are optional env config. New read-only buyback wallet panel on `/staking`. Gates: tsc clean, lint 0 errors/8 warnings, 422 passed/12 skipped, build clean. |
 | 34 | SEO staking learning pages | DONE | Five static educational pages target high-intent Solana staking searches: how to stake SOL, mSOL vs JitoSOL, native vs liquid staking, is staking SOL safe, and rewards explained. Shared `LearningPage` emits Article + FAQPage JSON-LD from the visible content; a read-only live card uses `/api/liquid-staking/compare` for mainnet exchange rates and published provider settings. No APY, demo data, or projected gains. Every page links to `/staking`; FAQ and sitemap link to all five. Gates: tsc clean, lint 0 errors/8 warnings, 422 passed/12 skipped, build clean. Deployed `dpl_8EDQ7bv4ikxcVBiN5S6iAtZDcpNn`, READY, aliased to `www.mulocoin.online`. |
 | 31 | ONE simple growth graph from deposit | DONE | Replaced the Day/Week/Month/Year bars with a single graph per investment showing growth from the day the user deposited (inception-anchored), in % and SOL, auto-updating with the live balance. `src/lib/staking/inception-growth.ts` computes personal growth from verified on-chain deposits (sum of `depositedSol`, earliest `blockTimeMs`) with the saved basis as fallback, filtering daily snapshots to strictly after the deposit and appending the live point; a >25% mismatch between deposits and balance is treated as incomplete history (not a fake +100% gain) and shows 0. `src/components/staking/GrowthChart.tsx` renders one SVG line per investment. Applied to /staking (mSOL, JitoSOL, Native) and the liquid panel. Removed the CoinGecko rate-history API, `useLstRateHistory`, `rateGrowthPoints`, `GrowthBars` and the confusing earnings/APY/fee detail from the card. 14 new tests. Gates: tsc clean, lint 0 errors/9 pre-existing warnings, 411 passed/12 skipped, build clean. Deployed `dpl_7PR8FFaWUBJAEnq87VN5tKHpK1rf`, READY, aliased to `www.mulocoin.online`. |
+| 35 | Direct on-chain referrals + real-data proof page | DONE | `?ref=<wallet>` pays 25% of the existing 0.10% deposit fee straight to the verified referrer inside the depositor's own wallet-signed transaction (public `MULO_REFERRAL:` memo — no custody, no later payout). Remaining 0.075% funds treasury/buyback; fee cap and no-exit-fee unchanged. `/proof` publishes real on-chain deposits, live provider positions and inception growth with explorer links, no projections. A pure, unit-tested availability guard makes failed reads show "Unavailable", never a verified zero. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF`, READY, aliased to `www.mulocoin.online`. |
 ---
+
+## Referral program + real-data proof page — 2026-11-21 (stage 35)
+
+Status: DONE.
+
+- The disclosed deposit fee stays 0.10% by default with a 1% hard cap; withdrawals
+  are never charged. With a verified referrer the split is 0.025% to the referrer
+  (paid directly in the depositor's signed transaction), 0.015% buyback, 0.06%
+  treasury. Without a referral the previous 80/20 treasury/buyback split applies.
+- `src/lib/liquid-staking/referral.ts` canonicalises and validates the `?ref=`
+  wallet (on-curve; self, treasury, provider programs, mints, pool/provider
+  accounts, system and memo programs are blocked). `/staking?ref=...` validates
+  the link, switches to the liquid panel, and shows the exact referrer address
+  plus the exact SOL amount before signing. The invite copy-link button appears
+  only for a connected wallet.
+- Marinade's referral program has been paused since 8 May 2026; no income is
+  assumed from it.
+- `/proof` reads only `CjuMwb…QKn`'s own signed deposits and live provider
+  positions. Baseline = sum of verified deposits; live point = current SOL value
+  of mSOL + JitoSOL. No saved snapshots, no APY, no projections. Both provider
+  positions are preferred over a possibly-partial wallet snapshot.
+- `src/lib/staking/proof-availability.ts` is a pure, unit-tested guard: a failed
+  deposit read, failed position read, or partial snapshot yields "Unavailable"
+  and never `0.000000 SOL` / "no deposits found". Growth is withheld until all
+  required reads succeed, and the chart never suggests depositing on a failed read.
+- Verified on the final deployment: `/proof` showed 0.180000 SOL real deposits,
+  0.180091 SOL live value, +0.0504% inception growth and both real explorer
+  links; a simulated 503 refresh showed "Unavailable" everywhere with no false
+  zero. `/staking?ref=CjuMwb…QKn` showed the exact address and
+  `≈ 0.000250000 SOL` with a clean `0.025% / 0.075%` split.
+
 
 ## SEO staking learning pages - 2026-11-21 (stage 34)
 
@@ -570,7 +602,20 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_FYCrkMWtD1Jr5rfUfcFFS7fx2Wn9`
+- Latest production deployment: `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF`
+  (`mulocoin-dashboard-90gvifw4u-herberts-projects-c74116c1.vercel.app`, READY, aliased to
+  `www.mulocoin.online`, 2026-11-21). Stage 35 final: failed proof reads can never render
+  as a verified zero. Verified live after deploy: `/`, `/staking`,
+  `/staking?ref=CjuMwbNp1fR2MKLiSFA1PqJJfYN6My3BkDHaj8zQLQKn`, `/proof`, all five `/learn/*`
+  pages and `/sitemap.xml` HTTP 200; `/proof` success and simulated-503 states both correct;
+  referral pre-sign disclosure shows the exact address and amount. Gates: tsc clean,
+  lint 0 errors / 7 pre-existing warnings, 442 passed / 12 skipped, build clean.
+- Previous production deployments in this sequence:
+  `dpl_Ax6QGWUHXuDLKfDJHDnHn7CTYZ1i` (failed reads shown as unavailable, never zero),
+  `dpl_9K9h7dX6jeQRhUNqSRFdKFHo3zip`, `dpl_7sYrDDqj28peCgv4iXrum3tiD3Cn`,
+  `dpl_DK5DppvCDSmR635ipiYVreFMGLex`, `dpl_3Pi1ABM5PgvjUV1DuLio6EUhQLf8`
+  (stage 35 referral program, proof page and rounding fixes).
+- Earlier production deployment: `dpl_FYCrkMWtD1Jr5rfUfcFFS7fx2Wn9`
   (`mulocoin-dashboard-53ulopyze-herberts-projects-c74116c1.vercel.app`, READY, aliased to
   `www.mulocoin.online`, 2026-11-19). Stage 29: fast wallet connect — all artificial waits
   removed from `WalletModal`; the real wallet request fires as soon as React commits the
