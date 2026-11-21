@@ -635,8 +635,8 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
 ## Production deployment
 
 - Host: Vercel project `mulocoin-dashboard`, alias `https://www.mulocoin.online`.
-- Latest production deployment: `dpl_33j4yZa1XX6croAu8Q1JwiX2Gzrj`
-  (`mulocoin-dashboard-1q1v0d7a7-herberts-projects-c74116c1.vercel.app`, READY, aliased to
+- Latest production deployment: `dpl_FfCvUkZQCNh72SvgmE1SeaQV5y9b`
+  (`mulocoin-dashboard-r21hk8fdo-herberts-projects-c74116c1.vercel.app`, READY, aliased to
   `www.mulocoin.online`, 2026-11-21). Stage 37: `/creator` removed from public nav (private
   admin page stays disallowed, noindexed and out of the sitemap), `/learn` added to the
   Resources menu and turned into a visible button on `/staking`, and the AI-overview FAQ
@@ -647,6 +647,7 @@ Status: DONE (server services, adapter connections, test). Read-only, non-custod
   Gates: tsc clean, lint 0 errors / 7 pre-existing warnings, 442 passed / 12 skipped,
   build clean.
 - Previous production deployments in this sequence:
+  `dpl_33j4yZa1XX6croAu8Q1JwiX2Gzrj` (stage 37 Learn menu + shortcut, creator nav, first FAQ wording),
   `dpl_EeiGq6crT8WeSwAJ5zYTQS9cAsfh` (stage 36 learning hub + 13 guides),
   `dpl_EszBLvxbvzRYRi5Dhc7JQiAFrMHF` (stage 35 referrals + proof; failed reads never zero),
   `dpl_Ax6QGWUHXuDLKfDJHDnHn7CTYZ1i` (failed reads shown as unavailable, never zero),
