@@ -55,7 +55,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
 
     async function sync() {
       try {
-        const res = await fetch("/api/market", { cache: "no-store" });
+        const res = await fetch("/api/market");
         if (!res.ok) {
           if (!cancelled) setPrices((p) => ({ ...p, status: "unavailable" }));
           return;

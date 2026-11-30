@@ -18,7 +18,7 @@ export function useTokenMetadata() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin", { cache: "no-store" });
+      const res = await fetch("/api/mulocoin");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: TokenMetadata;

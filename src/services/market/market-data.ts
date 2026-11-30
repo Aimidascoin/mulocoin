@@ -37,7 +37,7 @@ interface PublicMarketResponse {
 
 export async function fetchMarketData(): Promise<MarketData> {
   try {
-    const res = await fetch("/api/market", { cache: "no-store" });
+    const res = await fetch("/api/market");
     const json = (await res.json().catch(() => null)) as {
       success?: boolean;
       data?: PublicMarketResponse;

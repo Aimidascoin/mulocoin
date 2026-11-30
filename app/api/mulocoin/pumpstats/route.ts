@@ -224,7 +224,7 @@ export async function GET() {
           solUsd,
         },
       },
-      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(60, { maxAge: 0 }) }
     );
   } catch (err) {
     console.error("pumpstats failed:", err);
@@ -249,7 +249,7 @@ export async function GET() {
           error: err instanceof Error ? err.message : String(err),
         },
       },
-      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(60, { maxAge: 0 }) }
     );
   }
 }

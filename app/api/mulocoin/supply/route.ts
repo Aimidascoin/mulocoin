@@ -4,6 +4,7 @@ import { MULOCOIN } from "@/lib/mulocoin";
 import { bondingCurvePda } from "@/lib/trading/pumpfun/constants";
 import { getServerConnection } from "@/services/solana/server";
 import { fromBaseUnits } from "@/lib/formatting";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,9 +44,8 @@ export async function GET() {
       mint: MULOCOIN.mint,
     },
     {
-      headers: {
-        "Cache-Control": "no-store, max-age=0, must-revalidate",
-      },
+      // Polled every 60s; a 30s CDN window serves most polls from the edge.
+      headers: cdnCacheHeaders(90, { maxAge: 0 }),
     }
   );
 }

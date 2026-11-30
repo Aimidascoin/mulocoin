@@ -79,7 +79,7 @@ export function ClientVerifiedStatusStrip() {
 
     async function load() {
       try {
-        const res = await fetch("/api/mulocoin/snapshot", { cache: "no-store" });
+        const res = await fetch("/api/mulocoin/snapshot");
         const json = (await res.json().catch(() => null)) as {
           success?: boolean;
           data?: Snapshot | null;

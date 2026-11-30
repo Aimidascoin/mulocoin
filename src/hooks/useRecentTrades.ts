@@ -33,7 +33,7 @@ export function useRecentTrades(refreshMs = 15_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/trades", { cache: "no-store" });
+      const res = await fetch("/api/mulocoin/trades");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: TradesResult;

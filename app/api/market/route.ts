@@ -8,5 +8,5 @@ export async function GET() {
   const data = await fetchPublicMarketData();
   // The 3-second chart refresh needs sub-30s granularity; a short CDN cache
   // still coalesces bursts without serving stale data.
-  return NextResponse.json({ success: true, data }, { headers: cdnCacheHeaders(3, { maxAge: 0, stale: 3 }) });
+  return NextResponse.json({ success: true, data }, { headers: cdnCacheHeaders(45, { maxAge: 0 }) });
 }

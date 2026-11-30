@@ -25,7 +25,7 @@ export function useSupply(refreshMs = 60_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/supply", { cache: "no-store" });
+      const res = await fetch("/api/mulocoin/supply");
       const json = (await res.json().catch(() => null)) as {
         total_supply?: number;
         circulating_supply?: number;

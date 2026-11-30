@@ -25,7 +25,6 @@ export function useBondingCurve() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/mulocoin/bonding-curve", {
-        cache: "no-store",
       });
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;

@@ -40,7 +40,7 @@ export function useMuvaMarket(refreshMs = 10_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/muva/market", { cache: "no-store" });
+      const res = await fetch("/api/muva/market");
       const json = (await res.json()) as {
         success: boolean;
         data: MuvaMarketSnapshot;

@@ -28,9 +28,7 @@ export function useBuybackVault(refreshMs = 30_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/creator-vault", {
-        cache: "no-store",
-      });
+      const res = await fetch("/api/mulocoin/creator-vault");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: { status?: string; balanceSol?: number | null };

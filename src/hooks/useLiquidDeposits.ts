@@ -27,7 +27,7 @@ async function fetchDeposits(wallet: string, force: boolean): Promise<LiquidDepo
   const promise = (async () => {
     const res = await fetch(
       `/api/liquid-staking/deposits?wallet=${wallet}${force ? "&refresh=1" : ""}`,
-      { cache: "no-store" }
+      force ? { cache: "no-store" } : undefined
     );
     const json = await res.json();
     if (!res.ok || !json?.success) {

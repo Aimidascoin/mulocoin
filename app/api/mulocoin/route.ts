@@ -4,6 +4,7 @@ import { MULOCOIN } from "@/lib/mulocoin";
 import { getServerConnection } from "@/services/solana/server";
 import { getHeliusRpcUrl } from "@/services/helius/server";
 import { fromBaseUnits } from "@/lib/formatting";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 
@@ -119,5 +120,5 @@ export async function GET() {
       mintAuthority: mintInfo.mintAuthority,
       freezeAuthority: mintInfo.freezeAuthority,
     },
-  });
+  }, { headers: cdnCacheHeaders(60, { maxAge: 0 }) });
 }

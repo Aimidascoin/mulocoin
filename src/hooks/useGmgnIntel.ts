@@ -20,9 +20,7 @@ export function useGmgnIntel(refreshMs = 60_000): UseGmgnIntelResult {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/gmgn-intel", {
-        cache: "no-store",
-      });
+      const res = await fetch("/api/mulocoin/gmgn-intel");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: GmgnIntel;

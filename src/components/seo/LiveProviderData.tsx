@@ -59,9 +59,7 @@ export function LiveProviderData() {
 
     async function load() {
       try {
-        const response = await fetch("/api/liquid-staking/compare", {
-          cache: "no-store",
-        });
+        const response = await fetch("/api/liquid-staking/compare");
         if (!response.ok) throw new Error(`Request failed (${response.status}).`);
         const json = (await response.json()) as CompareResponse;
         if (!json.success || !json.data) {

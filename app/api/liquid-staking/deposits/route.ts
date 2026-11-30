@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { fetchLiquidDeposits } from "@/services/liquid-staking/deposit-history";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,15 @@ export async function GET(request: Request) {
 
   try {
     const deposits = await fetchLiquidDeposits({ wallet, network, force });
-    return NextResponse.json({ success: true, error: null, data: { deposits } });
+    // An explicit refresh is a user-triggered bypass: never let an edge or
+    // browser cache answer it. Ordinary reads can be edge-cached briefly.
+    const headers = force
+      ? { "Cache-Control": "no-store, max-age=0, must-revalidate" }
+      : cdnCacheHeaders(60, { maxAge: 0 });
+    return NextResponse.json(
+      { success: true, error: null, data: { deposits } },
+      { headers }
+    );
   } catch (err) {
     return NextResponse.json(
       {

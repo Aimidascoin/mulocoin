@@ -29,7 +29,7 @@ export async function GET() {
             error: "Bonding curve account not found on mainnet.",
           },
         },
-        { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+        { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
       );
     }
 
@@ -48,7 +48,7 @@ export async function GET() {
             market.realSolReserves >= 0 ? market.realSolReserves : null,
         },
       },
-      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
     );
   } catch (err) {
     console.error("Bonding curve fetch failed:", err);
@@ -64,7 +64,7 @@ export async function GET() {
           error: "Bonding curve data unavailable.",
         },
       },
-      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
     );
   }
 }

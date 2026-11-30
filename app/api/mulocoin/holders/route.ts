@@ -71,7 +71,7 @@ export async function GET() {
           ),
         },
       },
-      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(90, { maxAge: 0 }) }
     );
   } catch (err) {
     console.error(

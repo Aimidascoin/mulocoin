@@ -8,6 +8,6 @@ export async function GET() {
   const result = await fetchRecentTrades();
   return NextResponse.json(
     { success: true, data: result },
-    { headers: cdnCacheHeaders(15, { maxAge: 0 }) }
+    { headers: cdnCacheHeaders(25, { maxAge: 0 }) }
   );
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLiquidStakingAdapter } from "@/services/liquid-staking";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,12 @@ export async function GET(request: Request) {
   try {
     const adapter = getLiquidStakingAdapter(providerId);
     const position = await adapter.getPosition({ network, wallet });
-    return NextResponse.json({ success: true, error: null, data: position });
+    // Per-wallet position, polled by the staking page; a short CDN window
+    // coalesces repeat reads without showing a stale stake for long.
+    return NextResponse.json(
+      { success: true, error: null, data: position },
+      { headers: cdnCacheHeaders(15, { maxAge: 0 }) }
+    );
   } catch (err) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : "Position lookup failed.", data: null },

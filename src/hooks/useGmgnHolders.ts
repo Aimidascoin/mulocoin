@@ -20,9 +20,7 @@ export function useGmgnHolders(refreshMs = 90_000): UseGmgnHoldersResult {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/gmgn-holders", {
-        cache: "no-store",
-      });
+      const res = await fetch("/api/mulocoin/gmgn-holders");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: GmgnHoldersSnapshot;

@@ -10,15 +10,12 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      {
-        source: "/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-store, max-age=0, must-revalidate",
-          },
-        ],
-      },
+      // No blanket Cache-Control here: a global `no-store` on `/:path*`
+      // overrode Next's per-route CDN headers and forced every page and API
+      // hit to invoke a serverless function, which is what burned the
+      // Vercel Fluid CPU allowance. Next now sets the right header per route
+      // (static pages get a long s-maxage, dynamic routes stay no-store),
+      // and read-only API routes opt into `cdnCacheHeaders()` themselves.
       {
         source: "/_next/static/:path*",
         headers: [

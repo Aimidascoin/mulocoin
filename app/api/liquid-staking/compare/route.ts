@@ -6,6 +6,7 @@ import {
   type ProviderScoreInput,
 } from "@/lib/liquid-staking/provider-score";
 import type { LiquidStakingProviderId } from "@/lib/liquid-staking/types";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,19 +69,22 @@ export async function GET(request: Request) {
     return Math.max(latest, entry.rate.lastUpdated);
   }, 0);
 
-  return NextResponse.json({
-    success: true,
-    error: null,
-    data: {
-      network,
-      amountSol,
-      recommended: comparison.recommended,
-      providers: comparison.providers,
-      margin: comparison.margin,
-      headline: comparison.headline,
-      unavailable,
-      lastUpdated,
-      dataSource: "on-chain stake pool account (totalLamports / poolTokenSupply)",
+  return NextResponse.json(
+    {
+      success: true,
+      error: null,
+      data: {
+        network,
+        amountSol,
+        recommended: comparison.recommended,
+        providers: comparison.providers,
+        margin: comparison.margin,
+        headline: comparison.headline,
+        unavailable,
+        lastUpdated,
+        dataSource: "on-chain stake pool account (totalLamports / poolTokenSupply)",
+      },
     },
-  });
+    { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+  );
 }

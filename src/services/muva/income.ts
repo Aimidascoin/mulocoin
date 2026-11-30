@@ -72,7 +72,7 @@ export async function fetchMuvaCreatorIncome(
   // unreadable, not as zero.
   let reserveMulo: number | null = null;
   try {
-    const res = await fetch("/api/mulocoin/treasury", { cache: "no-store" });
+    const res = await fetch("/api/mulocoin/treasury");
     if (res.ok) {
       const json = (await res.json().catch(() => null)) as {
         data?: { treasury?: { mulo?: unknown } };

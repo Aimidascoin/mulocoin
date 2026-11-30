@@ -17,7 +17,7 @@ const EMPTY: TradingIntegrationConfig = {
 
 export async function fetchTradingConfig(): Promise<TradingIntegrationStatus> {
   try {
-    const res = await fetch("/api/trading/config", { cache: "no-store" });
+    const res = await fetch("/api/trading/config");
     const json = (await res.json().catch(() => null)) as {
       success?: boolean;
       data?: TradingIntegrationConfig;

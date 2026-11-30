@@ -46,7 +46,7 @@ describe("fetchVerifiedPrices", () => {
       },
     });
     const result = await fetchVerifiedPrices();
-    expect(fetchMock).toHaveBeenCalledWith("/api/market", { cache: "no-store" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/market");
     expect(result.solUsd).toBe(0.00123 / 0.000000789);
     expect(result.muloUsd).toBe(0.00123);
   });

@@ -28,7 +28,7 @@ export async function fetchVerifiedPrices(): Promise<VerifiedPrices> {
     return { solUsd: reference, muloUsd: null };
   }
   try {
-    const res = await fetch("/api/market", { cache: "no-store" });
+    const res = await fetch("/api/market");
     if (!res.ok) return { solUsd: reference, muloUsd: null };
     const json = (await res.json()) as MarketPayload;
     const market = json?.data?.market;

@@ -8,6 +8,6 @@ export async function GET() {
   const snapshot = await fetchVerifiedSnapshot();
   return NextResponse.json(
     { success: true, data: snapshot },
-    { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
+    { headers: cdnCacheHeaders(60, { maxAge: 0 }) }
   );
 }

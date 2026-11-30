@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLiquidStakingAdapter } from "@/services/liquid-staking";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
         exchangeRate: rate,
         minDepositSol: minDeposit,
       },
-    });
+    }, { headers: cdnCacheHeaders(30, { maxAge: 0 }) });
   } catch (err) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : "Provider unavailable.", data: null },

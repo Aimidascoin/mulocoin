@@ -41,7 +41,7 @@ export function ShareSnapshotCard() {
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/mulocoin/snapshot", { cache: "no-store" })
+    fetch("/api/mulocoin/snapshot")
       .then((res) => res.json().catch(() => null) as Promise<{ success: boolean; data?: SnapshotNumbers } | null>)
       .then((json) => {
         if (json?.success && json.data) setPostText(buildPostText(json.data));

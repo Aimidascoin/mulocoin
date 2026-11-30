@@ -310,8 +310,7 @@ export function StakingPageClient({ referrer }: { referrer?: string | null }) {
         ids.map(async (meta) => {
           try {
             const r = await fetch(
-              `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=mainnet-beta&provider=${meta.id}`,
-              { cache: "no-store" }
+              `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=mainnet-beta&provider=${meta.id}`
             );
             const json = r.ok ? await r.json() : null;
             return {
@@ -337,13 +336,14 @@ export function StakingPageClient({ referrer }: { referrer?: string | null }) {
     return () => clearTimeout(t);
   }, [loadLiquidPositions, liquidRefreshKey]);
 
-  // Both native and liquid positions refresh every 3 seconds while connected.
+  // Both native and liquid positions refresh every 10 seconds while connected.
+  // (Slowed from 3s to stay inside the Vercel free-tier CPU budget.)
   useEffect(() => {
     if (!connected) return;
     const t = setInterval(() => {
       void loadPositions(true);
       void loadLiquidPositions(true);
-    }, 3000);
+    }, 10_000);
     return () => clearInterval(t);
   }, [connected, loadPositions, loadLiquidPositions]);
 

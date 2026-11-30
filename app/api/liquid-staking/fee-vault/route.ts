@@ -3,6 +3,7 @@ import { LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { getServerConnection } from "@/services/solana/server";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { cdnCacheHeaders } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function GET() {
         status: balanceSol >= thresholdSol ? "threshold_reached" : "accumulating",
         lastUpdated: Date.now(),
       },
-    });
+    }, { headers: cdnCacheHeaders(45, { maxAge: 0 }) });
   } catch (err) {
     return NextResponse.json(
       {

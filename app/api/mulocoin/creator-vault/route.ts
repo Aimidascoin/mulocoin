@@ -24,7 +24,7 @@ export async function GET() {
           partnerFeeEnabled: config.feesEnabled,
         },
       },
-      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
     );
   } catch (err) {
     console.error("Creator vault fetch failed:", err);
@@ -40,7 +40,7 @@ export async function GET() {
           error: "Creator wallet balance unavailable.",
         },
       },
-      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+      { headers: cdnCacheHeaders(45, { maxAge: 0 }) }
     );
   }
 }

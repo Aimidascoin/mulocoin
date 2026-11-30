@@ -58,7 +58,7 @@ export function usePumpfunStats(refreshMs = 45_000): UsePumpfunStatsResult {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/pumpstats", { cache: "no-store" });
+      const res = await fetch("/api/mulocoin/pumpstats");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: PumpfunStatsData;

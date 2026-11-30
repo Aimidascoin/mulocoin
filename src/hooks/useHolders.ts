@@ -25,7 +25,7 @@ export function useHolders(refreshMs = 60_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/holders", { cache: "no-store" });
+      const res = await fetch("/api/mulocoin/holders");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: HoldersResult;

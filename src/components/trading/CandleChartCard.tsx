@@ -121,9 +121,7 @@ export function CandleChartCard() {
       if (fetchInFlightRef.current) return;
       fetchInFlightRef.current = true;
       try {
-        const res = await fetch(`/api/mulocoin/candles?interval=${iv}`, {
-          cache: "no-store",
-        });
+        const res = await fetch(`/api/mulocoin/candles?interval=${iv}`);
         const json = (await res.json().catch(() => null)) as {
           success?: boolean;
           data?: { status?: string; candles?: CandleTick[] } | null;
@@ -158,10 +156,12 @@ export function CandleChartCard() {
     return () => window.clearTimeout(t);
   }, [intervalId, loadCandles]);
 
-  // Live charts refresh every 3 seconds. There is no demo/simulation path —
+  // Live charts refresh every 10 seconds. There is no demo/simulation path —
   // when the feed is empty the card shows an explicit empty state instead.
+  // (3s polling was replaced to stay inside the Vercel free-tier CPU budget;
+  // the 10s cadence matches the CDN cache window on /api/mulocoin/candles.)
   useEffect(() => {
-    const t = setInterval(() => loadCandles(intervalId), 3000);
+    const t = setInterval(() => loadCandles(intervalId), 10_000);
     return () => clearInterval(t);
   }, [intervalId, loadCandles]);
 

@@ -163,7 +163,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
 
   const loadProvider = useCallback(async () => {
     try {
-      const res = await fetch(`/api/liquid-staking/provider?network=${network}&provider=${providerId}`, { cache: "no-store" });
+      const res = await fetch(`/api/liquid-staking/provider?network=${network}&provider=${providerId}`);
       const json = await res.json();
       if (json?.success) {
         setProvider(json.data.provider);
@@ -224,8 +224,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
     setCompareLoading(true);
     try {
       const res = await fetch(
-        `/api/liquid-staking/compare?network=${network}&amountSol=${amountSolNum}`,
-        { cache: "no-store" }
+        `/api/liquid-staking/compare?network=${network}&amountSol=${amountSolNum}`
       );
       const json = await res.json();
       if (json?.success) setCompare(json.data);
@@ -256,8 +255,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
     setPositionLoading(true);
     try {
       const res = await fetch(
-        `/api/liquid-staking/position?wallet=${wallet}&network=${network}&provider=${providerId}`,
-        { cache: "no-store" }
+        `/api/liquid-staking/position?wallet=${wallet}&network=${network}&provider=${providerId}`
       );
       const json = await res.json();
       if (requestId !== positionRequestRef.current) return;
@@ -299,8 +297,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
         const meta = providerMeta(id);
         try {
           const res = await fetch(
-            `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=${network}&provider=${id}`,
-            { cache: "no-store" }
+            `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=${network}&provider=${id}`
           );
           const json = await res.json();
           return { id, ...meta, position: json?.success ? (json.data as PositionData) : null };
