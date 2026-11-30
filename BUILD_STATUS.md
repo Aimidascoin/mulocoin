@@ -62,8 +62,36 @@ still missing. It is updated after every stage.
 | 41 | Photon added; verify checklist + score caveat | DONE | Added Photon as a seventh independent source on `/verify` (real MULO pair confirmed live: mint/freeze disabled, LP burned 100%, top-10 0.79%, 0 security issues). GeckoTerminal and Photon URLs now derive from the shared `MULO_BONDING_CURVE` constant instead of a hardcoded pool address. Added an explicit note that these tools are independent sources, not endorsements/audits/paid listings, that scores differ by methodology, and that no referral or tracking parameters are used; plus a three-step "check the contract yourself" checklist. The user's `gmgn.ai/sol/token/solscan_…?utm_source=solscan` URL was deliberately not used: the site already links the canonical GMGN URL without the `solscan_` partner prefix or tracking parameter. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_7seWSjyf5Cpi1ok12rxxLSwysHHm`, READY, aliased to `www.mulocoin.online`. |
 | 40 | GeckoTerminal + Bubblemaps added to /verify | DONE | Added two more independently verifiable third-party sources to `/verify`: GeckoTerminal using the real MULO/SOL bonding-curve address `BPbS4oFJEBP4kT3JrZWbQyJu3EgfQ7TpcRFsm4PsruuW` (confirmed live: pool, reserves, holder count, mint/freeze disabled, 100% locked liquidity) and Bubblemaps using the canonical mint URL with `chain=solana` (confirmed HTTP 200; Solana is a supported chain). Stripped all `utm_source=solscan` tracking parameters. DEXTools was deliberately NOT added: its server returns 403 to automated checks and its `pair-explorer` path expects a pair address, so the submitted mint URL could not be confirmed. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_5HyxVnDYZ82eJQV1UMYcCpnn1KMX`, READY, aliased to `www.mulocoin.online`. |
 | 39 | DexScreener added to /verify | DONE | Added DexScreener to the `VERIFY_LINKS` list on `/verify` using the clean canonical URL (no `utm_source` tracking parameter) for the confirmed MULO mint `CrW8SUAiL7hvCTkKL4esWyTE5XiqANZZo5sW3GXQpump`. No new index submission is needed or possible for a third-party domain: Google crawls dexscreener.com independently; our job is only to link to it from our own pages (already done on `/tokenomics`, `/status`, `/rug-check`, the verify strip and the risk card). Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_CUAXkXg3HUtR3seG36PKd3iZXmVE`, READY, aliased to `www.mulocoin.online`. |
+| 42 | Maturity hardening (CI, security, ops, portfolio) | DONE | Added GitHub Actions CI + E2E, server-side delegation gate, edge rate limiting, durable-store adapter, structured logs + webhook alerts, admin audit log, coverage floor, and full `/portfolio` staking integration. Gates: tsc clean, lint 0 errors/0 warnings, 478 passed/12 skipped, coverage 52.56% statements, build clean, E2E 12 passed. Deployed `dpl_4s6XbG72pTiwg8agKXCF8hATyAQv`, READY, aliased to `www.mulocoin.online`. |
 | 38 | Rewards mechanics explained concretely | DONE | `/rewards` now publishes a five-step "How rewards work" section built from the real `src/lib/rewards/quests.ts` rules: three quests (daily check-in 100, hold 100K MULO 150/day verified on-chain, first buy 300 once with an on-chain-verified tx proof), 500 pts/wallet/day and 10,000 pts/global/day caps, one-time message signature with replay protection (never a transaction or token approval), optional 200-pt locked referrer, and graduation-gated treasury redemption with a live rate from the API and automatic refund on cancellation. Added a "What this is not" section making clear it is not yield/mining, not a token, not an automatic on-chain payout, and that no points exist until the ledger connects. Replaced the vague "Opening soon" paragraph with the exact configuration gate. No rate, payout or points invented. Gates: tsc clean, lint 0 errors/7 warnings, 442 passed/12 skipped, build clean. Deployed `dpl_FX61WyKt5phRH7Y4qW9Rh5wU3ZXK`, READY, aliased to `www.mulocoin.online`. |
 ---
+
+## Maturity hardening — 2026-11-30 (stage 42)
+
+Status: DONE. Deployed `dpl_4s6XbG72pTiwg8agKXCF8hATyAQv`, READY, production
+target aliased to `https://www.mulocoin.online`.
+
+- Native delegation is now built server-side by `/api/staking/delegate/prepare`:
+  fresh eligibility verification, live minimum/rent reads, reuse protection,
+  client-generated stake keypair (public key only). The wallet stays the only signer.
+- `proxy.ts` rate-limits public APIs at the edge (120/60/30 req/min tiers) with
+  `X-RateLimit-*` and `Retry-After` headers.
+- Intelligence history has a durable Upstash Redis adapter behind the existing
+  interface; local JSON remains the dev fallback. Admin actions are audited.
+- Structured JSON logs, optional webhook alerts, enriched `/api/health`, V8
+  coverage floor, Playwright smoke tests and a documented manual wallet runbook.
+- `/portfolio` now includes native stake accounts, mSOL/JitoSOL equivalents,
+  total USD and four-way allocation with honest "Unavailable" states.
+- Docs reconciled under the MuloCoin name, with SOLMINER documented as the
+  embedded validator-intelligence engine.
+
+Live checks: `/`, `/staking`, `/portfolio`, `/api/health`, `/api/market` all
+HTTP 200; `/api/health` reported `status=ok`, `tradingEnabled=true`,
+`logFormat=json`; `/api/market` returned `X-RateLimit-Limit: 120`; the
+delegation prepare endpoint rejected an invalid body with HTTP 400.
+Operator follow-ups: provision `UPSTASH_REDIS_REST_URL`/`TOKEN` (production
+currently reports `durableStore=false`) and `OPS_ALERT_WEBHOOK_URL`; engage a
+reviewer using `docs/SECURITY_REVIEW_SCOPE.md`.
 
 ## Referral program + real-data proof page — 2026-11-21 (stage 35)
 
