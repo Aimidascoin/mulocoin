@@ -9,7 +9,8 @@ export type LearningCategory =
   | "Liquid staking"
   | "Fees & exits"
   | "Safety"
-  | "Records";
+  | "Records"
+  | "Tokens & trading";
 
 export interface LearningGuide {
   path: string;
@@ -22,7 +23,7 @@ export const LEARN_HUB_PATH = "/learn";
 
 /** ISO timestamps shared by Article structured data and the sitemap lastmod. */
 export const LEARNING_PUBLISHED_AT = "2026-11-21T00:00:00Z";
-export const LEARNING_MODIFIED_AT = "2026-11-21T00:00:00Z";
+export const LEARNING_MODIFIED_AT = "2026-11-30T00:00:00Z";
 
 export const LEARNING_GUIDES: LearningGuide[] = [
   {
@@ -103,6 +104,36 @@ export const LEARNING_GUIDES: LearningGuide[] = [
     description: "Which real records to keep for deposits, rewards and exits. Jurisdiction rules vary; this is not tax advice.",
     category: "Records",
   },
+  {
+    path: "/learn/what-is-mulocoin",
+    title: "What is MuloCoin?",
+    description: "A plain answer about MULO, its Solana contract, the dashboard and what is — and is not — verified.",
+    category: "Tokens & trading",
+  },
+  {
+    path: "/learn/how-to-buy-mulo",
+    title: "How to buy MULO",
+    description: "Connect a wallet, read the live quote, check the fees and sign the transaction yourself. No custody, no shortcuts.",
+    category: "Tokens & trading",
+  },
+  {
+    path: "/learn/solana-bonding-curve-explained",
+    title: "Solana bonding curves explained",
+    description: "How a pump.fun bonding curve prices a new token, what the real progress number means and why it can change.",
+    category: "Tokens & trading",
+  },
+  {
+    path: "/learn/pumpfun-graduation-pumpswap",
+    title: "Pump.fun graduation and PumpSwap",
+    description: "What graduation means, what happens to liquidity, and how the MuloCoin trading route switches when it happens.",
+    category: "Tokens & trading",
+  },
+  {
+    path: "/learn/how-to-check-token-safety",
+    title: "How to check a Solana token's safety",
+    description: "A practical checklist: contract, mint and freeze authority, liquidity, holders, independent tools and honest limits.",
+    category: "Safety",
+  },
 ];
 
 export const LEARNING_CATEGORIES: LearningCategory[] = [
@@ -111,6 +142,7 @@ export const LEARNING_CATEGORIES: LearningCategory[] = [
   "Fees & exits",
   "Safety",
   "Records",
+  "Tokens & trading",
 ];
 
 export function guideCount(): number {

@@ -143,5 +143,13 @@ mainnet simulation; the real signature is always the user's.
 - `src/components/` — UI primitives, dashboard widgets, trading terminal, page clients
 - `src/hooks/` — wallet + data hooks
 - `src/services/` — Helius/Solana server + client services
-- `src/lib/` — token config, formatting, trading rules, demo data, pure business logic
+- `src/lib/` — token config, formatting, trading rules, pure business logic (no demo data)
 - `src/types/` — shared TypeScript contracts
+
+## Growth & discovery
+
+- `docs/GOOGLE_READINESS.md` — live technical SEO audit and the human steps left in Google
+- `docs/GOOGLE_ADS_PACK.md` — ready-to-publish campaign keywords and copy (nothing is live)
+- `docs/TESTING.md` — test layers and the manual wallet runbook
+- `docs/OBSERVABILITY.md` — logs, alerts and health monitoring
+- `docs/SECURITY_REVIEW_SCOPE.md` — scope and threat model for an outside reviewer

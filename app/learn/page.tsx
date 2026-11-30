@@ -15,7 +15,7 @@ const PATH = LEARN_HUB_PATH;
 export const metadata: Metadata = buildPageMetadata({
   title: "Solana Staking Learning Hub | MuloCoin",
   description:
-    "Plain-English Solana staking guides: how to stake and unstake SOL, native vs liquid staking, mSOL vs JitoSOL, wallet safety, fees, depeg risk and the records you need. Live data only — no APY projections.",
+    "Plain-English Solana guides: how to stake and unstake SOL, native vs liquid staking, mSOL vs JitoSOL, wallet safety, bonding curves, graduation, token safety and how to buy MULO. Live data only — no APY projections.",
   path: PATH,
   keywords: [
     "Solana staking guides",

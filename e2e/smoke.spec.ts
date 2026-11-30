@@ -10,6 +10,11 @@ const PUBLIC_PAGES = [
   "/proof",
   "/rewards",
   "/faq",
+  "/learn/what-is-mulocoin",
+  "/learn/how-to-buy-mulo",
+  "/learn/solana-bonding-curve-explained",
+  "/learn/pumpfun-graduation-pumpswap",
+  "/learn/how-to-check-token-safety",
 ];
 
 test("home page renders with the expected title", async ({ page }) => {
