@@ -45,15 +45,16 @@ import {
 } from "@/lib/staking/growth-history";
 import {
   DEFAULT_MIN_DELEGATION_SOL,
-  buildDelegationTransaction,
   buildDeactivateTransaction,
   buildWithdrawTransaction,
   STAKE_RENT_RESERVE_SOL,
 } from "@/lib/staking/delegation";
 import {
+  Keypair,
   PublicKey,
   LAMPORTS_PER_SOL,
   StakeProgram,
+  Transaction,
 } from "@solana/web3.js";
 
 interface Validator {
@@ -371,41 +372,51 @@ export function StakingPageClient({ referrer }: { referrer?: string | null }) {
       return;
     }
     setTxLoading(true);
-    setStatus("Verifying validator on Solana mainnet…");
+    setStatus("Verifying validator and preparing transaction on Solana mainnet…");
     try {
-      const verifyRes = await fetch("/api/ai/eligibility", {
+      // The stake account key is generated here and never leaves the browser.
+      // The server only receives its public key, re-verifies eligibility and
+      // builds the unsigned transaction — a caller cannot skip that gate.
+      const stakeAccount = Keypair.generate();
+      const prepareRes = await fetch("/api/staking/delegate/prepare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           votePubkey: selected.votePubkey,
-          expectedVotePubkey: selected.votePubkey,
+          wallet: publicKey.toBase58(),
+          stakeAccountPubkey: stakeAccount.publicKey.toBase58(),
+          amountSol: amountSolNum,
+          network: "mainnet-beta",
         }),
       });
-      const verifyJson = await verifyRes.json().catch(() => null);
-      const eligibility = verifyJson?.data as
-        | { verified?: boolean; reason?: string | null; commission?: number | null }
-        | null;
-      if (!verifyRes.ok || !verifyJson?.success || !eligibility?.verified) {
+      const prepareJson = await prepareRes.json().catch(() => null);
+      if (!prepareRes.ok || !prepareJson?.success) {
         throw new Error(
-          eligibility?.reason ??
-            verifyJson?.error ??
-            "Validator failed independent mainnet eligibility verification."
+          prepareJson?.error ?? "Validator failed mainnet eligibility verification."
+        );
+      }
+      const prepared = prepareJson.data as {
+        transaction?: string;
+        votePubkey?: string;
+        stakeAccountPubkey?: string;
+        eligibility?: { verified?: boolean };
+      };
+      if (
+        typeof prepared?.transaction !== "string" ||
+        prepared.votePubkey !== selected.votePubkey ||
+        prepared.stakeAccountPubkey !== stakeAccount.publicKey.toBase58() ||
+        prepared.eligibility?.verified !== true
+      ) {
+        throw new Error(
+          "The prepared transaction does not match the selected validator and stake account."
         );
       }
 
-      setStatus("Building transaction…");
-      const rentExempt = await connection.getMinimumBalanceForRentExemption(StakeProgram.space);
-      const { transaction: tx, stakeAccount } = buildDelegationTransaction({
-        fromPubkey: publicKey,
-        votePubkey: new PublicKey(selected.votePubkey),
-        amountLamports,
-        rentExemptLamports: rentExempt,
-      });
-      tx.feePayer = publicKey;
-      const { blockhash } = await connection.getLatestBlockhash("confirmed");
-      tx.recentBlockhash = blockhash;
-
       setStatus("Awaiting wallet signature…");
+      const bytes = Uint8Array.from(atob(prepared.transaction), (c) =>
+        c.charCodeAt(0)
+      );
+      const tx = Transaction.from(bytes);
       const sig = await sendTransaction(tx, connection, { signers: [stakeAccount] });
       setStatus("Confirming on-chain…");
       await connection.confirmTransaction(sig, "confirmed");
@@ -429,6 +440,8 @@ export function StakingPageClient({ referrer }: { referrer?: string | null }) {
     connected,
     publicKey,
     selected,
+    amountSolNum,
+    solPrice,
     amountLamports,
     minDelegationSol,
     minDelegationLamports,

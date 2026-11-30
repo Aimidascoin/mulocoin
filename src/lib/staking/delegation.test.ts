@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Keypair, PublicKey, StakeProgram, SystemProgram } from "@solana/web3.js";
 import {
+  buildDelegationInstructions,
   buildDelegationTransaction,
   DEFAULT_MIN_DELEGATION_SOL,
   isBelowMinimumDelegation,
@@ -18,6 +19,42 @@ function builders() {
 }
 
 describe("delegation transaction builder", () => {
+  it("builds from a client-supplied stake pubkey without needing its keypair", () => {
+    const { wallet, vote } = builders();
+    const stakePubkey = Keypair.generate().publicKey;
+    const instructions = buildDelegationInstructions({
+      fromPubkey: wallet,
+      stakePubkey,
+      votePubkey: vote,
+      amountLamports: solToLamports(1),
+      rentExemptLamports: RENT,
+    });
+
+    expect(instructions).toHaveLength(3);
+    expect(instructions[0].programId.equals(SystemProgram.programId)).toBe(true);
+    expect(instructions[1].programId.equals(StakeProgram.programId)).toBe(true);
+    expect(instructions[2].programId.equals(StakeProgram.programId)).toBe(true);
+    expect(
+      instructions[0].keys.some((k) => k.pubkey.equals(stakePubkey) && k.isSigner)
+    ).toBe(true);
+    expect(
+      instructions[2].keys.some((k) => k.pubkey.equals(vote) && !k.isSigner)
+    ).toBe(true);
+  });
+
+  it("rejects a non-positive stake amount in the shared instruction builder", () => {
+    const { wallet, vote } = builders();
+    expect(() =>
+      buildDelegationInstructions({
+        fromPubkey: wallet,
+        stakePubkey: Keypair.generate().publicKey,
+        votePubkey: vote,
+        amountLamports: 0,
+        rentExemptLamports: RENT,
+      })
+    ).toThrow(/greater than zero/);
+  });
+
   it("creates and delegates in one transaction", () => {
     const { wallet, vote } = builders();
     const { transaction, stakeAccount } = buildDelegationTransaction({

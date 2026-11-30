@@ -1,4 +1,7 @@
-# SOLMINER AI — API Documentation
+# MuloCoin — SOLMINER API Documentation
+
+> API reference for the validator-intelligence engine embedded in the MuloCoin
+> Dashboard.
 
 Base path: `/api/ai`. All routes run on the Node.js runtime and are dynamic.
 Responses use `{ success: boolean, data: T | null, error?: string }`.

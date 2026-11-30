@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyAdminSignature } from "@/lib/security/admin-auth";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { recordAudit } from "@/services/audit/audit-log";
 
 export const runtime = "nodejs";
 
@@ -15,8 +16,22 @@ export async function POST(request: Request) {
   }
   const auth = verifyAdminSignature(body as { address: string; nonce: string; signature: string });
   if (!auth.ok) {
+    await recordAudit({
+      action: "admin.config",
+      actor: body.address,
+      status: "denied",
+      detail: auth.reason,
+      request,
+    });
     return NextResponse.json({ success: false, error: auth.reason }, { status: 403 });
   }
+
+  await recordAudit({
+    action: "admin.config",
+    actor: body.address,
+    status: "success",
+    request,
+  });
 
   return NextResponse.json({
     success: true,

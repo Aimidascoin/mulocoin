@@ -1,4 +1,7 @@
-# SOLMINER AI — Security
+# MuloCoin — Security
+
+> Covers the MuloCoin Dashboard and its SOLMINER validator-intelligence engine.
+> All staking flows are non-custodial: the wallet is the only signer.
 
 ## Non-negotiable guarantees
 
@@ -36,13 +39,16 @@ Where this is enforced:
 - The **Delegate** button performs a second verification immediately before
   transaction construction and aborts on failure.
 
-### Known limitation
+### Server-side enforcement
 
-The existing staking flow builds the transaction in the browser. The backend
-verification is an enforced API gate used by the UI, but a caller who bypasses
-the UI could construct a delegation directly. Closing that gap requires a
-server-side transaction-building endpoint; that is documented as remaining
-work rather than claimed as done.
+`POST /api/staking/delegate/prepare` re-verifies validator eligibility on
+mainnet and builds the delegation transaction server-side. A caller who bypasses
+the UI cannot construct a delegation against an unverified validator: the
+server validates every address and amount, re-reads the vote account, reads the
+live protocol minimum and rent reserve, refuses to reuse an existing stake
+account, and returns only an unsigned transaction. The client generates the
+stake-account keypair locally and sends only its public key, so no private key
+ever reaches the server. The wallet remains the only signer.
 
 ## Administrator authentication
 
@@ -104,11 +110,34 @@ No endpoint returns private keys, user identity, or wallet balances.
 - JSON store trims to bounded sizes (snapshots, alerts, recommendations,
   source health).
 - Monitoring cannot be triggered anonymously.
+- `proxy.ts` (Next.js 16 Edge Proxy) rate-limits public `/api/*` traffic before
+  it reaches RPC-backed handlers: 120/min for ordinary reads, 60/min for
+  expensive reads (`/api/ai/*`, candles, analytics), 30/min for state-changing
+  endpoints. Health, config and authenticated cron/admin routes are exempt.
+  Responses carry `X-RateLimit-*` headers and `Retry-After` on a 429.
+
+### Caveat
+
+The limiter store is per edge instance and in-memory. On a multi-instance
+serverless deployment the effective limit is per instance, not global, and
+counters reset on cold starts. A shared Redis-backed store is the upgrade path
+when a durable rate-limit backend is configured.
+
+The intelligence history store *is* durable when `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` are configured: writes are version-checked with a
+Lua compare-and-set, so concurrent instances cannot silently overwrite each
+other. Without those variables it falls back to a local JSON file (dev only).
+
+### Administrator audit log
+
+`src/services/audit/audit-log.ts` records every authenticated admin interaction
+and every rejected attempt with actor, source IP, user agent and outcome. It
+uses a bounded Redis list when configured, a local JSON file otherwise, and
+never throws into the request path. The read-only feed `POST /api/admin/audit`
+requires the creator wallet signature. Instrumented actions: admin dashboard,
+admin config, AI admin, monitoring runs (wallet and cron), nonce issuance, and
+reward redemption submit/refund.
 
 ## Remaining hardening work
 
-- Rate-limit public `/api/ai/*` reads at the edge.
-- Move the store to a durable database with access controls and backups.
-- Add audit logging for administrator actions beyond signature verification.
-- Add a server-side transaction builder if strict backend enforcement is
-  required.
+- Replace the per-instance rate-limit store with a shared Redis-backed store.

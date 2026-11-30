@@ -1,4 +1,4 @@
-# SOLMINER — Provider Comparison: JitoSOL vs mSOL (Stage 2)
+# MuloCoin — Provider Comparison: JitoSOL vs mSOL (Stage 2)
 
 **Date:** 2026-11-16
 **Status:** Research complete. Marinade (mSOL) shipped as provider #1; JitoSOL shipped as provider #2 (implementation completed 2026-11-16).

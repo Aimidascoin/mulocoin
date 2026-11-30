@@ -1,8 +1,9 @@
-# SOLMINER — Build Status
+# MuloCoin — Build Status
 
 Last updated: 2026-11-21
 
-**Project:** SOLMINER — Non-Custodial Solana Staking Discovery Platform.
+**Project:** MuloCoin Dashboard — non-custodial Solana token dashboard with
+native + liquid staking and the embedded SOLMINER validator-intelligence engine.
 **Current initiative:** Dual-pathway staking (native validator staking + liquid staking) per `docs/STAGE0_AUDIT.md`.
 
 This file records what is actually implemented, what is partial, and what is
@@ -27,7 +28,7 @@ still missing. It is updated after every stage.
 | 4 | Liquid staking backend (Marinade + Jito) | DONE | `src/services/liquid-staking/providers/marinade/adapter.ts` + `src/services/liquid-staking/providers/jito/adapter.ts` + service registry. API: `/api/liquid-staking/{provider,quote,deposit/prepare,deposit/verify,position,exit/quote}` — all accept `provider=marinade|jito`. |
 | 5 | Liquid staking frontend | DONE | `src/components/liquid-staking/LiquidStakingPanel.tsx` wired into `/staking` Liquid tab. |
 | 6 | Intelligent recommendation engine | DONE | `src/lib/liquid-staking/recommendation.ts` + `/api/liquid-staking/recommend`. Preference toggles + comparison card on `/staking`. |
-| 7 | Unified dashboard | DONE (partial) | Combined positions summary card on `/staking` (native + liquid). Full `/portfolio` integration pending. |
+| 7 | Unified dashboard | DONE | Combined positions summary card on `/staking` and full `/portfolio` integration: liquid SOL, native stake accounts, mSOL/JitoSOL SOL equivalents, MULO, total USD and four-way allocation, with honest "Unavailable" states. |
 | 8 | Exit & withdrawal | DONE (partial) | Liquid: instant + delayed unstake (prepare/quote/verify routes + panel UI). Native: deactivate + withdraw builders + per-position buttons. |
 | 9 | Security & testing | DONE | `src/lib/liquid-staking/security.ts` + tests (allowlists, staleness). Security review: allowlisted addresses, no client-trusted rates, fail-closed. |
 | 10 | Production readiness | DONE | Deployed `dpl_3hyhguBN8Bfmhi4qCJomXtvoMmU5`. All routes verified on production. |
@@ -302,7 +303,7 @@ Status: DONE (lib, components, tests, docs). Non-custodial and read-only.
   never share a basis. A saved amount >25% away from the live balance is flagged in amber as a
   possible old record or a deposit made with a different wallet — the wording never assumes a
   withdrawal.
-- The SOLMINER AI validator panel no longer renders its "Estimated rewards for $X staked" weekly /
+- The SOLMINER validator panel no longer renders its "Estimated rewards for $X staked" weekly /
   monthly / annual projection card. (The advisory `estimateRewards` lib and `/api/ai/rewards` remain
   as a documented API, but no projected profit figure is shown in the UI.)
 - Tests: `growth-history.test.ts` (8: daily dedupe, invalid balances, all-locked fresh deposit,
@@ -476,11 +477,11 @@ Status: DONE (backend, frontend, recommendation, tests, docs). Deployed to produ
 - One real JitoSOL mainnet deposit has been executed through the app and verified on-chain
   (0.09 SOL → 0.068595283 JitoSOL). No real JitoSOL exit (instant or delayed) has been exercised yet.
 
-## SOLMINER AI (existing, preserved) — Build Status
+## SOLMINER engine (existing, preserved) — Build Status
 
 Last updated: 2026-11-15
 
-### Stage summary (SOLMINER AI)
+### Stage summary (SOLMINER engine)
 
 | Stage | Area | Status | Notes |
 |---|---|---|---|

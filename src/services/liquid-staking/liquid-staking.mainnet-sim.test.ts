@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { Connection, PublicKey } from "@solana/web3.js";
 import { getLiquidStakingAdapter } from "@/services/liquid-staking";
 
 const live = process.env.RUN_LIVE_TESTS === "1";
@@ -7,7 +6,7 @@ const live = process.env.RUN_LIVE_TESTS === "1";
 // Well-known funded mainnet System account used as a simulated fee payer.
 const FUNDED_PAYER = "5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9";
 
-async function simulateBase64(txBase64: string, payer: string): Promise<{ err: unknown; logs: string[] | null }> {
+async function simulateBase64(txBase64: string): Promise<{ err: unknown; logs: string[] | null }> {
   const urls = [
     process.env.HELIUS_API_KEY
       ? `https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(process.env.HELIUS_API_KEY)}`
@@ -46,7 +45,7 @@ describe.skipIf(!live)("liquid staking deposit — mainnet simulation", () => {
       wallet: FUNDED_PAYER,
       amountLamports: 100_000_000, // 0.1 SOL
     });
-    const sim = await simulateBase64(result.transaction, FUNDED_PAYER);
+    const sim = await simulateBase64(result.transaction);
     console.log("deposit sim err:", JSON.stringify(sim.err));
     console.log("deposit sim logs tail:", (sim.logs ?? []).slice(-8));
     if (sim.err) {
@@ -69,7 +68,7 @@ describe.skipIf(!live)("liquid staking deposit — mainnet simulation", () => {
       wallet: FUNDED_PAYER,
       amountLamports: 100_000_000, // 0.1 SOL
     });
-    const sim = await simulateBase64(result.transaction, FUNDED_PAYER);
+    const sim = await simulateBase64(result.transaction);
     console.log("jito deposit sim err:", JSON.stringify(sim.err));
     console.log("jito deposit sim logs tail:", (sim.logs ?? []).slice(-8));
     if (sim.err) {

@@ -1,4 +1,7 @@
-# SOLMINER AI — Data Sources
+# MuloCoin — SOLMINER Data Sources
+
+> Data policy for the validator-intelligence engine embedded in the MuloCoin
+> Dashboard.
 
 ## Principle
 

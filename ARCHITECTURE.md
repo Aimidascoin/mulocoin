@@ -1,9 +1,12 @@
-# SOLMINER AI — Architecture
+# MuloCoin — SOLMINER Validator Intelligence Architecture
+
+> This document describes the SOLMINER engine inside the MuloCoin Dashboard
+> (`www.mulocoin.online`), not a separate product.
 
 ## Overview
 
-SOLMINER AI is a validator intelligence layer added to the existing Next.js
-application. It keeps the existing staking console and wallet flow and adds:
+SOLMINER is the validator-intelligence engine of the MuloCoin staking console.
+It keeps the existing staking console and wallet flow and adds:
 
 1. a live validator data engine,
 2. a deterministic, versioned scoring engine,
@@ -117,14 +120,21 @@ Profile score → ranked recommendation
 - `appendRecommendation`, `getRecommendations`
 - `getStatus`, `reset`
 
-Current adapter: JSON file (default `/tmp/solminer-intelligence.json`,
-overridable with `SOLMINER_INTELLIGENCE_STORE`) plus an in-memory cache and a
-serialised write queue.
+Adapters (`src/services/validator-intelligence/history-persistence.ts`):
 
-**Production migration:** replace the adapter body with a durable database.
-The rest of the system only depends on the interface, so no caller changes are
-needed. The JSON adapter is explicitly not a durable multi-instance store on
-serverless hosting.
+- **Default (development):** JSON file at `/tmp/solminer-intelligence.json`
+  (overridable with `SOLMINER_INTELLIGENCE_STORE`), plus an in-memory cache and
+  a serialised write queue. Explicitly **not** durable on serverless hosting.
+- **Production:** Upstash Redis REST (same `UPSTASH_REDIS_REST_URL` /
+  `UPSTASH_REDIS_REST_TOKEN` credentials as the rewards ledger). The document
+  carries a `casVersion` and writes use a Lua compare-and-set with retry, so
+  concurrent serverless instances cannot silently overwrite each other. Redis
+  provides token authentication, replication and backups. The optional
+  `SOLMINER_INTELLIGENCE_REDIS_KEY` overrides the default key.
+
+`history-store.ts` holds all store logic and calls `persistence.read()` /
+`persistence.mutate()`. No caller changes are needed to switch backends, and
+the admin status card reports the active backend via `storePath`.
 
 ## Scheduling
 

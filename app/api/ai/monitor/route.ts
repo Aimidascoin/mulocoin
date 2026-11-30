@@ -4,6 +4,7 @@ import {
   getMonitoringStatus,
   runMonitoring,
 } from "@/services/validator-intelligence/monitoring-service";
+import { recordAudit } from "@/services/audit/audit-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,10 +50,25 @@ export async function GET(request: Request) {
   }
 
   // Scheduled invocations must authenticate. Never allow anonymous runs.
-  if (!isAuthorizedCron(request)) return unauthorized();
+  if (!isAuthorizedCron(request)) {
+    await recordAudit({
+      action: "ai.monitor.run",
+      actor: "cron",
+      status: "denied",
+      detail: "Invalid or missing CRON_SECRET.",
+      request,
+    });
+    return unauthorized();
+  }
 
   try {
     const summary = await runMonitoring();
+    await recordAudit({
+      action: "ai.monitor.run",
+      actor: "cron",
+      status: "success",
+      request,
+    });
     return NextResponse.json({ success: true, data: summary });
   } catch (err) {
     console.error("[ai/monitor] failed:", err);
@@ -90,7 +106,23 @@ export async function POST(request: Request) {
     nonce: body.nonce,
     signature: body.signature,
   });
-  if (!auth.ok) return unauthorized();
+  if (!auth.ok) {
+    await recordAudit({
+      action: "ai.monitor.run",
+      actor: body.address,
+      status: "denied",
+      detail: auth.reason,
+      request,
+    });
+    return unauthorized();
+  }
+
+  await recordAudit({
+    action: "ai.monitor.run",
+    actor: body.address,
+    status: "success",
+    request,
+  });
 
   try {
     const summary = await runMonitoring();

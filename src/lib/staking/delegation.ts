@@ -1,4 +1,10 @@
-import { Keypair, PublicKey, StakeProgram, Transaction } from "@solana/web3.js";
+import {
+  Keypair,
+  PublicKey,
+  StakeProgram,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
 
 /**
  * Rent-exempt reserve held back on top of the stake amount. Covers the stake
@@ -51,6 +57,58 @@ export interface DelegationTransaction {
   stakeAccount: Keypair;
 }
 
+export interface DelegationInstructionParams {
+  /** Wallet paying for the stake account and the fee. */
+  fromPubkey: PublicKey;
+  /** New stake account. The caller keeps its keypair; the server only sees the pubkey. */
+  stakePubkey: PublicKey;
+  /** Validator vote account the stake is delegated to. */
+  votePubkey: PublicKey;
+  /** Amount delegated, excluding rent. */
+  amountLamports: number;
+  /** Rent exemption for `StakeProgram.space`, from the cluster. */
+  rentExemptLamports: number;
+}
+
+/**
+ * The exact instructions used to create and delegate a native stake account.
+ *
+ * Pure and keypair-free: the server-side prepare endpoint uses this with a
+ * client-generated stake pubkey, so no private key ever reaches the server.
+ * The client-side builder reuses it for its regression tests.
+ */
+export function buildDelegationInstructions({
+  fromPubkey,
+  stakePubkey,
+  votePubkey,
+  amountLamports,
+  rentExemptLamports,
+}: DelegationInstructionParams): TransactionInstruction[] {
+  if (!Number.isFinite(amountLamports) || amountLamports <= 0) {
+    throw new Error("Stake amount must be greater than zero.");
+  }
+  if (!Number.isFinite(rentExemptLamports) || rentExemptLamports < 0) {
+    throw new Error("Rent-exempt reserve must not be negative.");
+  }
+
+  const createTransaction = StakeProgram.createAccount({
+    fromPubkey,
+    stakePubkey,
+    authorized: { staker: fromPubkey, withdrawer: fromPubkey },
+    lamports: amountLamports + rentExemptLamports,
+  });
+  const delegateTransaction = StakeProgram.delegate({
+    stakePubkey,
+    authorizedPubkey: fromPubkey,
+    votePubkey,
+  });
+
+  return [
+    ...createTransaction.instructions,
+    ...delegateTransaction.instructions,
+  ];
+}
+
 /**
  * Build the exact transaction the staking console sends: create and initialize
  * a stake account owned by the wallet, then delegate it to a vote account.
@@ -65,31 +123,17 @@ export function buildDelegationTransaction({
   rentExemptLamports,
   stakeAccount: providedStakeAccount,
 }: DelegationParams): DelegationTransaction {
-  if (!Number.isFinite(amountLamports) || amountLamports <= 0) {
-    throw new Error("Stake amount must be greater than zero.");
-  }
-  if (!Number.isFinite(rentExemptLamports) || rentExemptLamports < 0) {
-    throw new Error("Rent-exempt reserve must not be negative.");
-  }
-
   const stakeAccount = providedStakeAccount ?? Keypair.generate();
-
-  const createTransaction = StakeProgram.createAccount({
-    fromPubkey,
-    stakePubkey: stakeAccount.publicKey,
-    authorized: { staker: fromPubkey, withdrawer: fromPubkey },
-    lamports: amountLamports + rentExemptLamports,
-  });
-  const delegateTransaction = StakeProgram.delegate({
-    stakePubkey: stakeAccount.publicKey,
-    authorizedPubkey: fromPubkey,
-    votePubkey,
-  });
 
   const transaction = new Transaction();
   transaction.add(
-    ...createTransaction.instructions,
-    ...delegateTransaction.instructions
+    ...buildDelegationInstructions({
+      fromPubkey,
+      stakePubkey: stakeAccount.publicKey,
+      votePubkey,
+      amountLamports,
+      rentExemptLamports,
+    })
   );
 
   return { transaction, stakeAccount };

@@ -1,4 +1,4 @@
-# SOLMINER — Stage 0: Complete Repository Audit
+# MuloCoin — Stage 0: Complete Repository Audit (SOLMINER engine)
 
 **Date:** 2026-11-16
 **Repository:** `C:\Users\mulon\Documents\Desktop\MULOCOIN` (local `master`, no remote configured)

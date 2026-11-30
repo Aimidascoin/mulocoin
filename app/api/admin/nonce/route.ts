@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { generateAdminNonce } from "@/lib/security/admin-auth";
+import { recordAudit } from "@/services/audit/audit-log";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,13 @@ export async function POST(request: Request) {
     );
   }
   const challenge = generateAdminNonce(address);
+  await recordAudit({
+    action: "admin.nonce-issued",
+    actor: address,
+    status: "info",
+    detail: `expires ${new Date(challenge.expiresAt).toISOString()}`,
+    request,
+  });
   return NextResponse.json({ success: true, data: challenge });
 }
 

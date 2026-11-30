@@ -3,6 +3,7 @@ import { verifyAdminSignature } from "@/lib/security/admin-auth";
 import { scoredValidators } from "@/services/validator-intelligence/recommendation-service";
 import { getMonitoringStatus } from "@/services/validator-intelligence/monitoring-service";
 import { intelligenceStore } from "@/services/validator-intelligence/history-store";
+import { recordAudit } from "@/services/audit/audit-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,23 @@ export async function POST(request: Request) {
     nonce: body.nonce,
     signature: body.signature,
   });
-  if (!auth.ok) return unauthorized();
+  if (!auth.ok) {
+    await recordAudit({
+      action: "ai.admin",
+      actor: body.address,
+      status: "denied",
+      detail: auth.reason,
+      request,
+    });
+    return unauthorized();
+  }
+
+  await recordAudit({
+    action: "ai.admin",
+    actor: body.address,
+    status: "success",
+    request,
+  });
 
   try {
     const [validators, monitoring, recommendations] = await Promise.all([

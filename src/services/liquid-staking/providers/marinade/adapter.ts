@@ -208,7 +208,7 @@ export class MarinadeAdapter implements ProviderAdapter {
     const walletPk = new PublicKey(params.wallet);
     const ata = await findMSolAta(connection, walletPk);
     const balance = ata ? await getTokenBalance(connection, ata) : 0;
-    const { mSolPerSol, solPerMSol } = await this.getExchangeRate(params.network);
+    const { solPerMSol } = await this.getExchangeRate(params.network);
     const solEquivalent = balance * solPerMSol;
     return {
       wallet: params.wallet,

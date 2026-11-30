@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep file tracing inside this repo even when a parent directory has its
+  // own package-lock.json (otherwise Next emits a noisy warning on `start`).
+  outputFileTracingRoot: __dirname,
   serverExternalPackages: ["@resvg/resvg-js"],
   images: {
     unoptimized: true,

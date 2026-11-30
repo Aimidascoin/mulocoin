@@ -1,4 +1,4 @@
-# SOLMINER — Native Staking (Technical Reference)
+# MuloCoin — Native Staking (Technical Reference)
 
 **Status:** Preserved first-class feature. Do not break during liquid-staking work.
 

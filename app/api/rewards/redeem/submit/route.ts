@@ -9,6 +9,7 @@ import { CREATOR_WALLET, EXPLORER_BASE_URL } from "@/lib/constants";
 import { verifyAdminSignature } from "@/lib/security/admin-auth";
 import { getServerConnection } from "@/services/solana/server";
 import { messageHashOf } from "@/lib/rewards/payout";
+import { recordAudit } from "@/services/audit/audit-log";
 import {
   del,
   getJson,
@@ -76,6 +77,13 @@ export async function POST(request: Request) {
     body as { address: string; nonce: string; signature: string }
   );
   if (!auth.ok) {
+    await recordAudit({
+      action: "rewards.redeem.submit",
+      actor: body.address,
+      status: "denied",
+      detail: auth.reason,
+      request,
+    });
     return NextResponse.json({ success: false, error: auth.reason }, { status: 403 });
   }
   if (body.address !== CREATOR_WALLET) {
@@ -144,6 +152,14 @@ export async function POST(request: Request) {
     await setJson(rewardKeys.redeem(record.id), record, YEAR_SECONDS);
     await del(rewardKeys.redeemOpen(record.wallet));
     await incrBy(rewardKeys.redeemedTotal(), Number(record.muloBaseUnits));
+
+    await recordAudit({
+      action: "rewards.redeem.submit",
+      actor: body.address,
+      status: "success",
+      detail: `${record.id} → ${signature}`,
+      request,
+    });
 
     return NextResponse.json({
       success: true,

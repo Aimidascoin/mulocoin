@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { CREATOR_WALLET } from "@/lib/constants";
 import { verifyAdminSignature } from "@/lib/security/admin-auth";
+import { recordAudit } from "@/services/audit/audit-log";
 import {
   del,
   getJson,
@@ -29,6 +30,13 @@ export async function POST(request: Request) {
     body as { address: string; nonce: string; signature: string }
   );
   if (!auth.ok) {
+    await recordAudit({
+      action: "rewards.redeem.refund",
+      actor: body.address,
+      status: "denied",
+      detail: auth.reason,
+      request,
+    });
     return NextResponse.json({ success: false, error: auth.reason }, { status: 403 });
   }
   if (body.address !== CREATOR_WALLET) {
@@ -56,6 +64,13 @@ export async function POST(request: Request) {
     await setJson(rewardKeys.redeem(record.id), record, YEAR_SECONDS);
     await incrBy(rewardKeys.balance(record.wallet), record.points);
     await del(rewardKeys.redeemOpen(record.wallet));
+    await recordAudit({
+      action: "rewards.redeem.refund",
+      actor: body.address,
+      status: "success",
+      detail: record.id,
+      request,
+    });
     return NextResponse.json({
       success: true,
       data: { id: record.id, status: "cancelled", pointsRefunded: record.points },

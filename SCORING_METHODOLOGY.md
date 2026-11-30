@@ -1,4 +1,7 @@
-# SOLMINER Validator Intelligence Score — Methodology
+# MuloCoin — SOLMINER Validator Intelligence Score Methodology
+
+> Scoring engine used by the validator intelligence panel on MuloCoin's
+> `/staking` page. It is one subsystem of the MuloCoin Dashboard.
 
 Version: **SOLMINER-SCORE-1.0**
 

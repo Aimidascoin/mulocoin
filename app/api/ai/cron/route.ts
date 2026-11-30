@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { runMonitoring } from "@/services/validator-intelligence/monitoring-service";
+import { sendOpsAlert } from "@/lib/ops/alerts";
+import { log } from "@/lib/ops/logger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,9 +35,21 @@ export async function GET(request: Request) {
 
   try {
     const summary = await runMonitoring();
+    log("info", "ai/cron", "Monitoring run completed", {
+      alerts: Array.isArray(summary?.alerts) ? summary.alerts.length : null,
+      snapshotsAdded: summary?.snapshotsAdded ?? null,
+      validators: summary?.validators ?? null,
+    });
     return NextResponse.json({ success: true, data: summary });
   } catch (err) {
-    console.error("[ai/cron] failed:", err);
+    const message = err instanceof Error ? err.message : "Monitoring run failed.";
+    log("error", "ai/cron", "Monitoring run failed", { error: message });
+    void sendOpsAlert({
+      severity: "critical",
+      title: "Validator monitoring run failed",
+      detail: message.slice(0, 300),
+      dedupeKey: "cron:monitoring-failed",
+    });
     return NextResponse.json(
       {
         success: false,

@@ -3,6 +3,7 @@ import { verifyAdminSignature } from "@/lib/security/admin-auth";
 import { buildProviderVerification, tradingEnabled } from "@/lib/trading/provider";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { CREATOR_WALLET, MULO_MINT, TARGET_NETWORK } from "@/lib/constants";
+import { recordAudit } from "@/services/audit/audit-log";
 
 export const runtime = "nodejs";
 
@@ -26,9 +27,22 @@ export async function POST(request: Request) {
     signature: body.signature,
   });
   if (!auth.ok) {
+    await recordAudit({
+      action: "admin.dashboard",
+      actor: body.address,
+      status: "denied",
+      detail: auth.reason,
+      request,
+    });
     return NextResponse.json({ success: false, error: auth.reason }, { status: 403 });
   }
 
+  await recordAudit({
+    action: "admin.dashboard",
+    actor: body.address,
+    status: "success",
+    request,
+  });
   const verification = await buildProviderVerification();
 
   return NextResponse.json({

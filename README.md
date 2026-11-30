@@ -76,6 +76,7 @@ The default is zero-fee until you decide otherwise.
 | `POST /api/admin/nonce` | Issue SIWS challenge for the creator wallet |
 | `POST /api/admin/dashboard` | Signature-verified admin read-only dashboard |
 | `POST /api/admin/config` | Signature-authorized admin read of on-chain trading parameters |
+| `POST /api/admin/audit` | Signature-authorized, read-only administrator action audit feed |
 | `GET /api/mulocoin/treasury` | Treasury wallet, fee earnings, curve progress, rewards liability + payout feed |
 | `POST /api/rewards/nonce` | Issue wallet challenge for rewards claims |
 | `GET /api/rewards/balance?address=` | Points balance, daily caps, quest states (`configured:false` until Upstash) |
@@ -115,7 +116,7 @@ and decimal→percent slippage conversion for the gateway.
 `src/lib/security/admin-auth.test.ts` covers nonce issuance, encoding, mismatch, nonce replay, and
 signature failures.
 
-## SOLMINER AI Validator Intelligence
+## Validator intelligence (SOLMINER engine)
 
 A server-side intelligence layer analyses live Solana mainnet validators, scores them with an
 independent versioned methodology (`SOLMINER-SCORE-1.0`), recommends a validator per user profile,
