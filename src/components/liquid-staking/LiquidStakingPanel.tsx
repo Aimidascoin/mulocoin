@@ -21,6 +21,7 @@ import {
 } from "@/lib/staking/growth-history";
 import { confirmSentTransaction } from "@/lib/wallet/transaction-confirmation";
 import { Transaction } from "@solana/web3.js";
+import { sharedGet } from "@/lib/http/shared-get";
 
 type ProviderId = "marinade" | "jito";
 
@@ -163,7 +164,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
 
   const loadProvider = useCallback(async () => {
     try {
-      const res = await fetch(`/api/liquid-staking/provider?network=${network}&provider=${providerId}`);
+      const res = await sharedGet(`/api/liquid-staking/provider?network=${network}&provider=${providerId}`);
       const json = await res.json();
       if (json?.success) {
         setProvider(json.data.provider);
@@ -223,7 +224,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
   const loadCompare = useCallback(async () => {
     setCompareLoading(true);
     try {
-      const res = await fetch(
+      const res = await sharedGet(
         `/api/liquid-staking/compare?network=${network}&amountSol=${amountSolNum}`
       );
       const json = await res.json();
@@ -254,7 +255,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
     }
     setPositionLoading(true);
     try {
-      const res = await fetch(
+      const res = await sharedGet(
         `/api/liquid-staking/position?wallet=${wallet}&network=${network}&provider=${providerId}`
       );
       const json = await res.json();
@@ -296,7 +297,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
       PROVIDER_IDS.map(async (id) => {
         const meta = providerMeta(id);
         try {
-          const res = await fetch(
+          const res = await sharedGet(
             `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=${network}&provider=${id}`
           );
           const json = await res.json();

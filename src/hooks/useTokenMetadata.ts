@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { TokenMetadata } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const LOADING: TokenMetadata = {
   status: "loading",
@@ -18,7 +19,7 @@ export function useTokenMetadata() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin");
+      const res = await sharedGet("/api/mulocoin");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: TokenMetadata;

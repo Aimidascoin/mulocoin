@@ -5,6 +5,7 @@ import { useToast } from "@/components/ui/toast";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const CARD_PATH = "/api/mulocoin/share-card";
 const SITE_URL = "https://www.mulocoin.online";
@@ -41,7 +42,7 @@ export function ShareSnapshotCard() {
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/mulocoin/snapshot")
+    sharedGet("/api/mulocoin/snapshot")
       .then((res) => res.json().catch(() => null) as Promise<{ success: boolean; data?: SnapshotNumbers } | null>)
       .then((json) => {
         if (json?.success && json.data) setPostText(buildPostText(json.data));

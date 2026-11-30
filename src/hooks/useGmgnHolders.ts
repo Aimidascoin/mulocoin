@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { GmgnHoldersSnapshot } from "@/services/gmgn/holders";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export interface GmgnHoldersData {
   status: "ready" | "unavailable";
@@ -20,7 +21,7 @@ export function useGmgnHolders(refreshMs = 90_000): UseGmgnHoldersResult {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/gmgn-holders");
+      const res = await sharedGet("/api/mulocoin/gmgn-holders");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: GmgnHoldersSnapshot;

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { DataStatus } from "@/types";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const REFRESH_MS = 30_000;
 
@@ -55,7 +56,7 @@ export function PriceProvider({ children }: { children: ReactNode }) {
 
     async function sync() {
       try {
-        const res = await fetch("/api/market");
+        const res = await sharedGet("/api/market");
         if (!res.ok) {
           if (!cancelled) setPrices((p) => ({ ...p, status: "unavailable" }));
           return;

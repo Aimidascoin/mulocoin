@@ -8,6 +8,7 @@ import {
   formatCompact,
 } from "@/lib/formatting";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { sharedGet } from "@/lib/http/shared-get";
 import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
 
 interface Snapshot {
@@ -79,7 +80,7 @@ export function ClientVerifiedStatusStrip() {
 
     async function load() {
       try {
-        const res = await fetch("/api/mulocoin/snapshot");
+        const res = await sharedGet("/api/mulocoin/snapshot");
         const json = (await res.json().catch(() => null)) as {
           success?: boolean;
           data?: Snapshot | null;

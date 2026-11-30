@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export interface StakingBuybackVault {
   address: string;
@@ -23,7 +24,7 @@ export function useStakingBuybackVault(refreshMs = 30_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/liquid-staking/fee-vault");
+      const res = await sharedGet("/api/liquid-staking/fee-vault");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         error?: string | null;

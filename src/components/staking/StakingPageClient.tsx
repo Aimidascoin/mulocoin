@@ -19,6 +19,7 @@ import { GrowthReport } from "@/components/staking/GrowthReport";
 import { StakingRevenueCard } from "@/components/staking/StakingRevenueCard";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
+import { sharedGet } from "@/lib/http/shared-get";
 import {
   saveNativeRecord,
   removeNativeRecord,
@@ -309,7 +310,7 @@ export function StakingPageClient({ referrer }: { referrer?: string | null }) {
       const rows = await Promise.all(
         ids.map(async (meta) => {
           try {
-            const r = await fetch(
+            const r = await sharedGet(
               `/api/liquid-staking/position?wallet=${publicKey.toBase58()}&network=mainnet-beta&provider=${meta.id}`
             );
             const json = r.ok ? await r.json() : null;

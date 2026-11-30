@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { TrustPack } from "@/types";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export interface TrustPackResult {
   status: "loading" | "ready" | "error" | "unavailable";
@@ -16,7 +17,7 @@ export function useTrustPack(refreshMs = 60_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/trust");
+      const res = await sharedGet("/api/mulocoin/trust");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: TrustPack;

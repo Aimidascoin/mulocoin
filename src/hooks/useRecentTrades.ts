@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Trade } from "@/types";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export const TRADE_EVENT = "mulocoin:new-trade";
 
@@ -33,7 +34,7 @@ export function useRecentTrades(refreshMs = 15_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/trades");
+      const res = await sharedGet("/api/mulocoin/trades");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: TradesResult;

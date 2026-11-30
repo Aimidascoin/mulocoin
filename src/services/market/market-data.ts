@@ -1,4 +1,5 @@
 import type { MarketData } from "@/types";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const UNAVAILABLE: MarketData = {
   status: "unavailable",
@@ -37,7 +38,7 @@ interface PublicMarketResponse {
 
 export async function fetchMarketData(): Promise<MarketData> {
   try {
-    const res = await fetch("/api/market");
+    const res = await sharedGet("/api/market");
     const json = (await res.json().catch(() => null)) as {
       success?: boolean;
       data?: PublicMarketResponse;

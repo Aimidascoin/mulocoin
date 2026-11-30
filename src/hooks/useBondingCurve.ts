@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { BondingCurveState } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { TRADE_EVENT } from "@/hooks/useRecentTrades";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const NOT_AVAILABLE: BondingCurveState = {
   status: "unavailable",
@@ -24,8 +25,7 @@ export function useBondingCurve() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/bonding-curve", {
-      });
+      const res = await sharedGet("/api/mulocoin/bonding-curve");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: BondingCurveState;

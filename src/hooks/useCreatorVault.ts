@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CreatorVault } from "@/types";
 import { MULOCOIN } from "@/lib/mulocoin";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const NOT_AVAILABLE: CreatorVault = {
   status: "unavailable",
@@ -22,7 +23,7 @@ export function useCreatorVault(refreshMs = 30_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/creator-vault");
+      const res = await sharedGet("/api/mulocoin/creator-vault");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: CreatorVault;

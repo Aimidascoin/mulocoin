@@ -1,4 +1,5 @@
 import { SOL_USD_REFERENCE } from "@/lib/constants";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export interface VerifiedPrices {
   solUsd: number | null;
@@ -28,7 +29,7 @@ export async function fetchVerifiedPrices(): Promise<VerifiedPrices> {
     return { solUsd: reference, muloUsd: null };
   }
   try {
-    const res = await fetch("/api/market");
+    const res = await sharedGet("/api/market");
     if (!res.ok) return { solUsd: reference, muloUsd: null };
     const json = (await res.json()) as MarketPayload;
     const market = json?.data?.market;

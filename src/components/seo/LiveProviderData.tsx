@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { formatNumber } from "@/lib/formatting";
+import { sharedGet } from "@/lib/http/shared-get";
 
 type ProviderId = "marinade" | "jito";
 
@@ -59,7 +60,7 @@ export function LiveProviderData() {
 
     async function load() {
       try {
-        const response = await fetch("/api/liquid-staking/compare");
+        const response = await sharedGet("/api/liquid-staking/compare");
         if (!response.ok) throw new Error(`Request failed (${response.status}).`);
         const json = (await response.json()) as CompareResponse;
         if (!json.success || !json.data) {

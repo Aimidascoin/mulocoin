@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { MuvaMarketSnapshot } from "@/services/muva/market";
+import { sharedGet } from "@/lib/http/shared-get";
 
 const INITIAL: MuvaMarketSnapshot = {
   status: "unavailable",
@@ -40,7 +41,7 @@ export function useMuvaMarket(refreshMs = 10_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/muva/market");
+      const res = await sharedGet("/api/muva/market");
       const json = (await res.json()) as {
         success: boolean;
         data: MuvaMarketSnapshot;

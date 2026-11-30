@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { GmgnIntel } from "@/services/gmgn/intel-types";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export interface GmgnIntelData {
   status: "ready" | "unavailable";
@@ -20,7 +21,7 @@ export function useGmgnIntel(refreshMs = 60_000): UseGmgnIntelResult {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/gmgn-intel");
+      const res = await sharedGet("/api/mulocoin/gmgn-intel");
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         data?: GmgnIntel;

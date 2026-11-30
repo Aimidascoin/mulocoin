@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DataStatus } from "@/types";
+import { sharedGet } from "@/lib/http/shared-get";
 
 export interface SupplyData {
   totalSupply: number;
@@ -25,7 +26,7 @@ export function useSupply(refreshMs = 60_000) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/mulocoin/supply");
+      const res = await sharedGet("/api/mulocoin/supply");
       const json = (await res.json().catch(() => null)) as {
         total_supply?: number;
         circulating_supply?: number;
