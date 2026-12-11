@@ -20,6 +20,7 @@ import {
 } from "@/lib/wallet/connect-helpers";
 import { useToast } from "@/components/ui/toast";
 import { useAppPlatform } from "@/hooks/useAppPlatform";
+import { trackFunnelEvent } from "@/lib/ops/track-client";
 
 const WALLETS: Array<{ name: string; url: string }> = [
   { name: "Phantom", url: "https://phantom.app/" },
@@ -376,6 +377,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           stage: "connect-success",
           error: null,
         });
+        trackFunnelEvent("wallet_connect");
       } catch (err) {
         const raw = err instanceof Error ? err.message : String(err);
         const errorName = getErrorName(err);
@@ -395,6 +397,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
             error: raw,
             errorName,
           });
+          trackFunnelEvent("wallet_connect");
           return;
         }
 
@@ -412,6 +415,7 @@ export function WalletModal({ open, onClose }: WalletModalProps) {
           raw,
           errorName,
         });
+        trackFunnelEvent("wallet_connect_failed");
       } finally {
         setPendingName(null);
       }

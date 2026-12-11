@@ -77,6 +77,8 @@ The default is zero-fee until you decide otherwise.
 | `POST /api/admin/dashboard` | Signature-verified admin read-only dashboard |
 | `POST /api/admin/config` | Signature-authorized admin read of on-chain trading parameters |
 | `POST /api/admin/audit` | Signature-authorized, read-only administrator action audit feed |
+| `POST /api/admin/brief` | Owner Daily Brief (OWNER-BRIEF-1.0): health, funnel, rewards liability, anomalies |
+| `POST /api/telemetry/funnel` | Privacy-light aggregate funnel intake (allowlisted counters only, no wallets/IPs) |
 | `GET /api/mulocoin/treasury` | Treasury wallet, fee earnings, curve progress, rewards liability + payout feed |
 | `POST /api/rewards/nonce` | Issue wallet challenge for rewards claims |
 | `GET /api/rewards/balance?address=` | Points balance, daily caps, quest states (`configured:false` until Upstash) |
@@ -125,6 +127,7 @@ and re-verifies vote-account eligibility on mainnet immediately before a stake i
 - User panel: `/staking` (`ValidatorIntelligencePanel`)
 - Admin panel: `/admin` (`IntelligenceAdminSection`, creator-wallet signature)
 - API: `/api/ai/*` — see `API_DOCUMENTATION.md`
+- Backend intelligence (owner-only): `docs/BACKEND_INTELLIGENCE.md` — privacy-light funnel aggregates + Owner Daily Brief, invisible to visitors
 - Design: `ARCHITECTURE.md`, `SCORING_METHODOLOGY.md`, `DATA_SOURCES.md`, `SECURITY.md`
 - Status and known limitations: `BUILD_STATUS.md`
 

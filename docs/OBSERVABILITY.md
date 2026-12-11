@@ -73,3 +73,8 @@ No APM tracing, no browser session replay, no third-party analytics script.
 Those would add client-side weight and privacy surface. The app's "real data
 only" rule applies to observability too: missing configuration reports
 `alertsConfigured: false` rather than pretending alerts are active.
+
+First-party funnel aggregates (daily event/page counters only — no wallets,
+IPs, or query strings) feed the owner-only Owner Daily Brief; see
+`docs/BACKEND_INTELLIGENCE.md`. That is server-side aggregation of
+allowlisted events, not a third-party analytics script.

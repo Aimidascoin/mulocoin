@@ -18,6 +18,11 @@ export const metadata: Metadata = buildPageMetadata({
   ],
 });
 
+// Client-only widgets: the shell has no request-time data, so prerender it
+// once and let the CDN serve every visitor instead of running React on each
+// request.
+export const dynamic = "force-static";
+
 export default function TradePage() {
   return (
     <div className="space-y-4">

@@ -22,6 +22,7 @@ import {
 import { confirmSentTransaction } from "@/lib/wallet/transaction-confirmation";
 import { Transaction } from "@solana/web3.js";
 import { sharedGet } from "@/lib/http/shared-get";
+import { trackFunnelEvent } from "@/lib/ops/track-client";
 
 type ProviderId = "marinade" | "jito";
 
@@ -502,6 +503,7 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
       }
 
       setStatus("Awaiting wallet signature…");
+      trackFunnelEvent("stake_prepare", "/staking");
       const sig = await sendTransaction(tx, connection);
       txSent = true;
       setStatus("Confirming on-chain…");
@@ -514,6 +516,8 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
           `Deposit was sent but is not confirmed yet. Check signature ${sig.slice(0, 8)}… in your wallet before retrying — do not send a second deposit.`
         );
       }
+
+      trackFunnelEvent("stake_confirmed", "/staking");
 
       // Signature is final: record the basis before any optional balance check.
       // A verify hiccup must never lose the deposit record or make a settled

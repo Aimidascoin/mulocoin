@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { SOCIAL_LINKS } from "@/lib/constants";
 import { SITE_URL, isValidUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { FunnelBeacon } from "@/components/ops/FunnelBeacon";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -104,6 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ToastProvider>
           <WalletProviders>
             <DashboardShell>{children}</DashboardShell>
+            <FunnelBeacon />
           </WalletProviders>
         </ToastProvider>
       </body>

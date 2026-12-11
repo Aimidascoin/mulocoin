@@ -1,0 +1,205 @@
+/**
+ * Owner Daily Brief assembly (server-only).
+ *
+ * Gathers live evidence — provider verification, intelligence store status,
+ * funnel aggregates, rewards liability, treasury/curve reads — and feeds it
+ * to the pure detector in `src/lib/ops/owner-brief.ts`. Every read fails
+ * soft to `null` (unknown), never to an invented zero.
+ */
+
+import { assertServerOnly } from "@/lib/server-safe";
+import { LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import { buildProviderVerification, tradingEnabled } from "@/lib/trading/provider";
+import { intelligenceStore } from "@/services/validator-intelligence/history-store";
+import { funnelStore } from "./funnel-store";
+import { buildOwnerBrief, type OwnerBrief } from "@/lib/ops/owner-brief";
+import { alertsConfigured } from "@/lib/ops/alerts";
+import { redisConfigured } from "@/lib/redis-rest";
+import { getServerConnection } from "@/services/solana/server";
+import { CREATOR_WALLET, MULO_MINT } from "@/lib/constants";
+import { MULOCOIN } from "@/lib/mulocoin";
+import { readBondingCurve, buildPumpFunMarket } from "@/lib/trading/pumpfun/curve";
+import { getMuloBalanceUi } from "@/lib/rewards/verify";
+import {
+  DAILY_POOL_CAP,
+  muloPerPoint,
+  utcDay,
+} from "@/lib/rewards/quests";
+import {
+  getJson,
+  getNumber,
+  listRedemptionIds,
+  rewardKeys,
+  rewardsConfigured,
+  type RedemptionRecord,
+} from "@/lib/rewards/store";
+import type { FunnelSummary } from "@/lib/ops/funnel";
+
+assertServerOnly();
+
+export interface OwnerBriefReport extends OwnerBrief {
+  funnel7d: FunnelSummary | null;
+  funnel30d: FunnelSummary | null;
+  rewards: {
+    configured: boolean;
+    poolUsedToday: number | null;
+    poolCap: number;
+    totalIssuedPoints: number | null;
+    outstandingMulo: number | null;
+    pendingRedemptions: number | null;
+    pendingLiabilityMulo: number | null;
+    treasuryMulo: number | null;
+    treasurySol: number | null;
+  };
+  curveProgressPct: number | null;
+  intelligence: {
+    snapshots: number;
+    validatorsTracked: number;
+    alerts: number;
+    lastRun: number | null;
+    runs: number;
+    storePath: string;
+  } | null;
+  ops: {
+    durableStore: boolean;
+    redisConfigured: boolean;
+    alertsConfigured: boolean;
+    cronSecretConfigured: boolean;
+  };
+  fees: {
+    stakingDepositFeeBps: number;
+    tradingPartnerFeeRatioConfigured: boolean;
+  };
+}
+
+async function readRewardsSummary(treasuryMulo: number | null) {
+  const empty = {
+    configured: false,
+    poolUsedToday: null as number | null,
+    poolCap: DAILY_POOL_CAP,
+    totalIssuedPoints: null as number | null,
+    outstandingMulo: null as number | null,
+    pendingRedemptions: null as number | null,
+    pendingLiabilityMulo: null as number | null,
+    treasuryMulo,
+  };
+  if (!rewardsConfigured()) return empty;
+  try {
+    const day = utcDay();
+    const [poolUsed, issuedTotal, redeemedBase, redeemIds] = await Promise.all([
+      getNumber(rewardKeys.pool(day)),
+      getNumber(rewardKeys.issuedTotal()),
+      getNumber(rewardKeys.redeemedTotal()),
+      listRedemptionIds(100),
+    ]);
+    let pendingRedemptions = 0;
+    let pendingLiabilityMulo = 0;
+    for (const rid of redeemIds) {
+      const rec = await getJson<RedemptionRecord>(rewardKeys.redeem(rid)).catch(() => null);
+      if (rec?.status === "pending") {
+        pendingRedemptions += 1;
+        pendingLiabilityMulo += Number(rec.muloBaseUnits) / 10 ** MULOCOIN.decimals;
+      }
+    }
+    const redeemedMulo = redeemedBase / 10 ** MULOCOIN.decimals;
+    const outstandingMulo = Math.max(0, issuedTotal * muloPerPoint() - redeemedMulo);
+    return {
+      configured: true,
+      poolUsedToday: poolUsed,
+      poolCap: DAILY_POOL_CAP,
+      totalIssuedPoints: issuedTotal,
+      outstandingMulo,
+      pendingRedemptions,
+      pendingLiabilityMulo,
+      treasuryMulo,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export async function buildOwnerBriefReport(now: number = Date.now()): Promise<OwnerBriefReport> {
+  const connection = getServerConnection();
+  const creator = new PublicKey(CREATOR_WALLET);
+
+  const [verification, storeStatus, funnel7d, funnel30d, treasuryMulo, treasurySol, curveProgressPct] =
+    await Promise.all([
+      buildProviderVerification().catch(() => null),
+      intelligenceStore.getStatus().catch(() => null),
+      funnelStore.getSummary(7, now),
+      funnelStore.getSummary(30, now),
+      getMuloBalanceUi(creator).catch(() => null),
+      connection
+        .getBalance(creator)
+        .then((l) => l / LAMPORTS_PER_SOL)
+        .catch(() => null),
+      readBondingCurve(connection, new PublicKey(MULO_MINT))
+        .then((c) => {
+          if (!c.state) return null;
+          const market = buildPumpFunMarket(c.state, MULO_MINT, c.bondingCurve);
+          return Math.min(
+            100,
+            (market.realSolReserves / MULOCOIN.graduationTargetSol) * 100
+          );
+        })
+        .catch(() => null),
+    ]);
+
+  const rewards = await readRewardsSummary(treasuryMulo);
+  const enabled = verification ? tradingEnabled(verification) : false;
+  const feeBpsRaw = Number(process.env.NEXT_PUBLIC_LIQUID_STAKING_FEE_BPS ?? "");
+  const stakingDepositFeeBps = Number.isFinite(feeBpsRaw) && feeBpsRaw >= 0 ? Math.min(100, feeBpsRaw) : 10;
+
+  const brief = buildOwnerBrief({
+    now,
+    tradingEnabled: enabled,
+    sourceHealth: storeStatus?.sourceHealth ?? [],
+    intelligenceLastRun: storeStatus?.lastRun ?? null,
+    intelligenceAlerts: storeStatus?.alerts ?? 0,
+    durableStore: redisConfigured(),
+    redisConfigured: redisConfigured(),
+    alertsConfigured: alertsConfigured(),
+    cronSecretConfigured: Boolean(process.env.CRON_SECRET?.trim()),
+    funnel7d,
+    funnel30d,
+    rewards: {
+      configured: rewards.configured,
+      poolUsedToday: rewards.poolUsedToday,
+      poolCap: rewards.poolCap,
+      outstandingMulo: rewards.outstandingMulo,
+      pendingRedemptions: rewards.pendingRedemptions,
+      treasuryMulo: rewards.treasuryMulo,
+    },
+    curveProgressPct,
+  });
+
+  return {
+    ...brief,
+    funnel7d,
+    funnel30d,
+    rewards: { ...rewards, treasurySol },
+    curveProgressPct,
+    intelligence: storeStatus
+      ? {
+          snapshots: storeStatus.snapshots,
+          validatorsTracked: storeStatus.validatorsTracked,
+          alerts: storeStatus.alerts,
+          lastRun: storeStatus.lastRun,
+          runs: storeStatus.runs,
+          storePath: storeStatus.storePath,
+        }
+      : null,
+    ops: {
+      durableStore: redisConfigured(),
+      redisConfigured: redisConfigured(),
+      alertsConfigured: alertsConfigured(),
+      cronSecretConfigured: Boolean(process.env.CRON_SECRET?.trim()),
+    },
+    fees: {
+      stakingDepositFeeBps,
+      tradingPartnerFeeRatioConfigured: Boolean(
+        process.env.PUMPAPI_PARTNER_FEE_RATIO?.trim()
+      ),
+    },
+  };
+}

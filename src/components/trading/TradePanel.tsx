@@ -29,6 +29,7 @@ import {
 import { MULOCOIN } from "@/lib/mulocoin";
 import { buildTradePreview } from "@/lib/trading";
 import { MULO_MINT } from "@/lib/constants";
+import { trackFunnelEvent } from "@/lib/ops/track-client";
 
 type Side = "buy" | "sell";
 
@@ -195,6 +196,7 @@ export function TradePanel() {
     }
 
     setTxLoading(true);
+    trackFunnelEvent("trade_prepare", "/trade");
     try {
       const result = await executeTradeWithTimeout({
         side,
@@ -228,6 +230,7 @@ export function TradePanel() {
         broadcast: result.broadcast,
         url: typeof window !== "undefined" ? window.location.href : null,
       });
+      if (result.confirmed) trackFunnelEvent("trade_confirmed", "/trade");
       const shortSig = result.signature.slice(0, 8);
       notify({
         title: result.confirmed

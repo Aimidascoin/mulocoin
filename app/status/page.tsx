@@ -12,7 +12,10 @@ export const metadata: Metadata = buildPageMetadata({
 
 });
 
-export const dynamic = "force-dynamic";
+// Regenerate at most once a minute. The page probes six of our own read-only
+// routes, so rendering it per visit multiplied that cost by every visitor.
+// With ISR the probes run on a revalidation, not on a page view.
+export const revalidate = 60;
 
 const BASE =
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.mulocoin.online";
@@ -66,7 +69,7 @@ async function probe(
   const started = Date.now();
   try {
     const res = await fetch(`${BASE}${path}`, {
-      cache: "no-store",
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(10_000),
     });
     const latencyMs = Date.now() - started;

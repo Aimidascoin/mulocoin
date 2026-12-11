@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { useLiquidDeposits } from "@/hooks/useLiquidDeposits";
@@ -74,12 +74,22 @@ interface Validator {
 const PRESET_SOL = [1, 2, 5, 10, 25, 50, 100];
 const BASE_YIELD = 7.0; // approximate Solana base staking yield %
 
-export function StakingPageClient({ referrer }: { referrer?: string | null }) {
+export function StakingPageClient() {
   const { connected, publicKey, sendTransaction } = useWallet();
   const { connection } = useConnection();
   const { walletState } = useWalletConnection();
   const { prices } = usePrices();
   const { notify } = useToast();
+  // Read ?ref= from the URL store so the page shell can be prerendered once
+  // (server snapshot is null; the client snapshot reads the real query).
+  const referrer = useSyncExternalStore(
+    () => () => undefined,
+    () =>
+      typeof window === "undefined"
+        ? null
+        : new URLSearchParams(window.location.search).get("ref"),
+    () => null
+  );
 
   const [fallbackSol, setFallbackSol] = useState<number>(150);
   useEffect(() => {

@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { detectAnomalies, buildOwnerBrief, type OwnerBriefInput } from "./owner-brief";
+import { summarizeFunnel, EMPTY_FUNNEL_DOC } from "./funnel";
+
+const NOW = Date.UTC(2026, 10, 29, 12, 0, 0);
+
+function baseInput(overrides: Partial<OwnerBriefInput> = {}): OwnerBriefInput {
+  return {
+    now: NOW,
+    tradingEnabled: true,
+    sourceHealth: [{ source: "rpc", ok: true, at: NOW }],
+    intelligenceLastRun: NOW - 12 * 60 * 60 * 1000,
+    intelligenceAlerts: 0,
+    durableStore: true,
+    redisConfigured: true,
+    alertsConfigured: true,
+    cronSecretConfigured: true,
+    funnel7d: summarizeFunnel({ ...EMPTY_FUNNEL_DOC, days: {} }, NOW, 7),
+    funnel30d: summarizeFunnel({ ...EMPTY_FUNNEL_DOC, days: {} }, NOW, 30),
+    rewards: {
+      configured: true,
+      poolUsedToday: 100,
+      poolCap: 10_000,
+      outstandingMulo: 1_000,
+      pendingRedemptions: 0,
+      treasuryMulo: 4_590_000,
+    },
+    curveProgressPct: 12.5,
+    ...overrides,
+  };
+}
+
+describe("detectAnomalies", () => {
+  it("reports nothing for a healthy baseline with no traffic yet", () => {
+    // Empty funnel (0 page views) must not trigger conversion warnings.
+    expect(detectAnomalies(baseInput())).toEqual([]);
+  });
+
+  it("flags disabled trading as critical and sorts it first", () => {
+    const anomalies = detectAnomalies(
+      baseInput({
+        tradingEnabled: false,
+        alertsConfigured: false,
+      })
+    );
+    expect(anomalies[0].code).toBe("TRADING_DISABLED");
+    expect(anomalies[0].severity).toBe("critical");
+    expect(anomalies.map((a) => a.code)).toContain("ALERTS_NOT_CONFIGURED");
+  });
+
+  it("flags missing durable storage and cron secret", () => {
+    const codes = detectAnomalies(
+      baseInput({ durableStore: false, redisConfigured: false, cronSecretConfigured: false })
+    ).map((a) => a.code);
+    expect(codes).toContain("STORE_NOT_DURABLE");
+    expect(codes).toContain("CRON_SECRET_MISSING");
+  });
+
+  it("flags stale monitoring and never-run monitoring", () => {
+    expect(
+      detectAnomalies(baseInput({ intelligenceLastRun: NOW - 4 * 24 * 60 * 60 * 1000 }))[0].code
+    ).toBe("MONITORING_STALE");
+    expect(detectAnomalies(baseInput({ intelligenceLastRun: null }))[0].code).toBe(
+      "MONITORING_NEVER_RUN"
+    );
+  });
+
+  it("uses only the latest health entry per source", () => {
+    const anomalies = detectAnomalies(
+      baseInput({
+        sourceHealth: [
+          { source: "stakewiz", ok: false, at: NOW - 3_600_000 },
+          { source: "stakewiz", ok: true, at: NOW },
+          { source: "rpc", ok: false, at: NOW - 3_600_000 },
+          { source: "rpc", ok: true, at: NOW },
+        ],
+      })
+    );
+    expect(anomalies).toEqual([]);
+  });
+
+  it("flags rewards liability above 80% of treasury as critical", () => {
+    const anomalies = detectAnomalies(
+      baseInput({
+        rewards: {
+          configured: true,
+          poolUsedToday: 0,
+          poolCap: 10_000,
+          outstandingMulo: 4_000_000,
+          pendingRedemptions: 2,
+          treasuryMulo: 4_590_000,
+        },
+      })
+    );
+    expect(anomalies.map((a) => a.code)).toContain("REWARDS_LIABILITY_HIGH");
+    expect(anomalies.map((a) => a.code)).toContain("PENDING_REDEMPTIONS");
+  });
+
+  it("flags low wallet conversion only with enough traffic", () => {
+    const busy = summarizeFunnel(
+      {
+        version: 1,
+        updatedAt: NOW,
+        days: {
+          "2026-11-29": { events: { page_view: 100 }, pages: { "/": 100 }, hasReferral: 0 },
+        },
+      },
+      NOW,
+      7
+    );
+    const codes = detectAnomalies(baseInput({ funnel7d: busy })).map((a) => a.code);
+    expect(codes).toContain("LOW_WALLET_CONVERSION");
+    expect(codes).toContain("NO_STAKE_CONFIRMATIONS");
+  });
+});
+
+describe("buildOwnerBrief", () => {
+  it("creates a versioned brief with counts and a next action", () => {
+    const brief = buildOwnerBrief(baseInput({ tradingEnabled: false }));
+    expect(brief.methodology).toBe("OWNER-BRIEF-1.0");
+    expect(brief.counts.critical).toBe(1);
+    expect(brief.recommendations.length).toBeGreaterThan(0);
+  });
+});
