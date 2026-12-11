@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/Badge";
 import { TokenLogo } from "@/components/ui/TokenLogo";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 import { DownloadAppButton } from "@/components/dashboard/DownloadAppButton";
-import { MULOCOIN } from "@/lib/mulocoin";
 
 function MobileMenuLink({
   item,
@@ -183,21 +182,6 @@ export function MobileMenu({ pathname }: { pathname: string }) {
               </nav>
 
               <div className="pt-4 mt-4 border-t border-white/5 space-y-3">
-                <Link
-                  href="/verify"
-                  onClick={close}
-                  className="block rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] px-3 py-2.5 transition-colors hover:border-emerald-500/50"
-                >
-                  <p className="text-[0.58rem] font-bold uppercase tracking-[0.18em] text-emerald-400">
-                    Official mint
-                  </p>
-                  <p className="mt-1 break-all font-mono text-[0.55rem] text-foreground/80 leading-relaxed">
-                    {MULOCOIN.mint}
-                  </p>
-                  <p className="mt-1 text-[0.58rem] text-emerald-400">
-                    Verify official sources →
-                  </p>
-                </Link>
                 <Badge variant="green" pulse>
                   Solana Mainnet
                 </Badge>

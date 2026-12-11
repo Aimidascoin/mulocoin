@@ -99,9 +99,7 @@ export function Footer() {
       </div>
 
       <div className="max-w-7xl mx-auto mt-4 text-[0.65rem] muted-text border-t border-white/5 pt-4 flex flex-col gap-1">
-        <p>
-          BUILD 2026.09.11-K4 · &copy; 2026 MuloCoin.
-        </p>
+        <p>&copy; 2026 MuloCoin.</p>
         {INFRASTRUCTURE_ATTRIBUTION.length > 0 && (
           <p>{INFRASTRUCTURE_ATTRIBUTION}</p>
         )}
