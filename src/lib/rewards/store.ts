@@ -1,4 +1,5 @@
 import { assertServerOnly } from "@/lib/server-safe";
+import { resolveRedisConfig } from "@/lib/redis-rest";
 
 assertServerOnly();
 
@@ -6,9 +7,11 @@ assertServerOnly();
  * Minimal Upstash Redis client over the REST API (plain fetch, zero new
  * dependencies). Serverless-safe: no persistent connections.
  *
- * Required env (server only):
- *   UPSTASH_REDIS_REST_URL   e.g. https://xxx.upstash.io
- *   UPSTASH_REDIS_REST_TOKEN
+ * Required env (server only): one complete credential pair, resolved by
+ * `resolveRedisConfig` in `@/lib/redis-rest` —
+ *   UPSTASH_REDIS_REST_URL   e.g. https://xxx.upstash.io  (manual setup), or
+ *   KV_REST_API_URL / KV_REST_API_TOKEN                    (Vercel
+ *     Marketplace Upstash install)
  *
  * Every route degrades to `{ configured: false }` (HTTP 503 with
  * status "not-configured") when the env is missing, so the site ships and
@@ -27,10 +30,9 @@ interface StoreConfig {
 type StoreState = StoreConfig | { configured: false };
 
 function config(): StoreState {
-  const base = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (!base || !token) return { configured: false };
-  return { configured: true, base, token };
+  const redis = resolveRedisConfig();
+  if (!redis) return { configured: false };
+  return { configured: true, base: redis.base, token: redis.token };
 }
 
 export function rewardsConfigured(): boolean {

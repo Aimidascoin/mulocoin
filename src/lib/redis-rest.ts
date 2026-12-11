@@ -14,10 +14,35 @@ interface RedisConfig {
   token: string;
 }
 
-function config(): RedisConfig | null {
-  const base = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+function pair(
+  env: { [key: string]: string | undefined },
+  urlKey: string,
+  tokenKey: string
+): RedisConfig | null {
+  const base = env[urlKey]?.trim().replace(/\/+$/, "");
+  const token = env[tokenKey]?.trim();
   return base && token ? { base, token } : null;
+}
+
+/**
+ * Resolve Redis credentials as a matched pair. Primary: the app's own
+ * `UPSTASH_REDIS_REST_*` names (manual provisioning). Fallback: the
+ * `KV_REST_API_*` pair the Vercel Marketplace Upstash install creates.
+ * Pairs are never mixed across sources — a URL from one database with a
+ * token from another would only fail auth at runtime. The marketplace's
+ * `KV_REST_API_READ_ONLY_TOKEN` is deliberately unused: it cannot write.
+ */
+export function resolveRedisConfig(
+  env: { [key: string]: string | undefined } = process.env
+): RedisConfig | null {
+  return (
+    pair(env, "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN") ??
+    pair(env, "KV_REST_API_URL", "KV_REST_API_TOKEN")
+  );
+}
+
+function config(): RedisConfig | null {
+  return resolveRedisConfig();
 }
 
 export function redisConfigured(): boolean {
