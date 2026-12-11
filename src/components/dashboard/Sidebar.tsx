@@ -6,6 +6,7 @@ import {
   RESOURCES_NAV_ITEMS,
   LEGAL_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
+  ADMIN_NAV_ITEM,
   isActive,
   scrollToNavAnchor,
 } from "@/lib/nav";
@@ -93,8 +94,9 @@ export function Sidebar({ pathname }: { pathname: string }) {
           </div>
         </div>
 
-        <div className="border-t border-white/5 pt-4">
+        <div className="border-t border-white/5 pt-4 space-y-0.5">
           <NavLink item={SETTINGS_NAV_ITEM} pathname={pathname} />
+          <NavLink item={ADMIN_NAV_ITEM} pathname={pathname} />
         </div>
       </nav>
 

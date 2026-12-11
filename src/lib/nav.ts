@@ -67,7 +67,7 @@ export const CREATOR_NAV_ITEM: NavItem = {
 export const ADMIN_NAV_ITEM: NavItem = {
   href: "/admin",
   label: "Admin",
-  icon: SettingsIcon,
+  icon: ShieldIcon,
 };
 
 export const ALL_NAV_ITEMS: NavItem[] = [

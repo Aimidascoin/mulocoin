@@ -8,6 +8,7 @@ import {
   PRIMARY_NAV_ITEMS,
   RESOURCES_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
+  ADMIN_NAV_ITEM,
   isActive,
   scrollToNavAnchor,
   type NavItem,
@@ -172,9 +173,14 @@ export function MobileMenu({ pathname }: { pathname: string }) {
                   pathname={pathname}
                   onNavigate={close}
                 />
-                <div className="border-t border-white/5 pt-4">
+                <div className="border-t border-white/5 pt-4 space-y-0.5">
                   <MobileMenuLink
                     item={SETTINGS_NAV_ITEM}
+                    pathname={pathname}
+                    onNavigate={close}
+                  />
+                  <MobileMenuLink
+                    item={ADMIN_NAV_ITEM}
                     pathname={pathname}
                     onNavigate={close}
                   />
