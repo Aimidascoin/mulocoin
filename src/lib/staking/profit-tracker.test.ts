@@ -126,17 +126,28 @@ describe("migration of old browser records", () => {
   });
 
   it("adopts an unattributed legacy record only when it is the sole funded provider", () => {
-    storage.setItem(LEGACY_KEY, JSON.stringify({ initialSol: 0.18, initialUsd: null, date: 1 }));
+    storage.setItem(LEGACY_KEY, JSON.stringify({ initialSol: 0.09, initialUsd: null, date: 1 }));
 
     migrateLegacyLiquidRecords(WALLET_A, { marinade: 0, jito: 0.09 });
 
-    expect(loadLiquidRecord(WALLET_A, "jito")?.initialSol).toBe(0.18);
+    expect(loadLiquidRecord(WALLET_A, "jito")?.initialSol).toBe(0.09);
     expect(loadLiquidRecord(WALLET_A, "marinade")).toBeNull();
 
     // A different wallet with both providers funded must not guess.
     storage.removeItem(MIGRATED_KEY);
     migrateLegacyLiquidRecords(WALLET_B, { marinade: 1, jito: 0.09 });
     expect(loadLiquidRecords(WALLET_B)).toEqual({});
+  });
+
+  it("does not adopt a legacy record whose amount disagrees with the sole funded balance", () => {
+    // Regression: a partial balance load can make one provider look sole-
+    // funded while the legacy basis actually belongs to the other provider's
+    // deposit. Charging it across manufactures a phantom loss.
+    storage.setItem(LEGACY_KEY, JSON.stringify({ initialSol: 0.18, initialUsd: null, date: 1 }));
+
+    migrateLegacyLiquidRecords(WALLET_A, { marinade: 0.09, jito: 0 });
+
+    expect(loadLiquidRecords(WALLET_A)).toEqual({});
   });
 
   it("waits for balances instead of marking the wallet migrated too early", () => {

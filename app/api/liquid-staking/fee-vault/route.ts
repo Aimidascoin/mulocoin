@@ -28,7 +28,11 @@ export async function GET() {
         address: wallet.toBase58(),
         balanceSol,
         thresholdSol,
-        buybackFeePct: config.enabled ? config.feePct * config.buybackShare : 0,
+        // Rounded: raw float multiplication (0.1 * 0.2) otherwise surfaces
+        // in the UI as 0.020000000000000004% of each deposit.
+        buybackFeePct: config.enabled
+          ? Number((config.feePct * config.buybackShare).toFixed(4))
+          : 0,
         status: balanceSol >= thresholdSol ? "threshold_reached" : "accumulating",
         lastUpdated: Date.now(),
       },

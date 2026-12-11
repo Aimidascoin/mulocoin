@@ -257,7 +257,7 @@ export function narrateGrowth(label: string, growth: InceptionGrowth): string[] 
   } else {
     out.push(
       `${label}: your investment went ${direction} ${formatPct(Math.abs(growth.growthPct))} since ${since} ` +
-        `(${growth.growthSol > 0 ? "+" : ""}${formatSolShort2(growth.growthSol)} SOL).`
+        `(${growth.growthSol > 0 ? "+" : ""}${formatSolShort2(growth.growthSol)}).`
     );
   }
   for (const w of growth.windows) {
@@ -270,7 +270,7 @@ export function narrateGrowth(label: string, growth: InceptionGrowth): string[] 
     if (w.pct === 0) {
       out.push(`${label}: flat over the last ${w.label}.`);
     } else {
-      out.push(`${label}: ${dir} ${pctStr} over the last ${w.label} (${w.sol > 0 ? "+" : ""}${formatSolShort2(w.sol)} SOL).`);
+      out.push(`${label}: ${dir} ${pctStr} over the last ${w.label} (${w.sol > 0 ? "+" : ""}${formatSolShort2(w.sol)}).`);
     }
   }
   return out;

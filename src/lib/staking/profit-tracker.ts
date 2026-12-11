@@ -307,7 +307,20 @@ export function migrateLegacyLiquidRecords(
 
     const legacy = readLegacySingle();
     if (legacy && !legacy.provider && funded.length === 1 && !recs[funded[0]]) {
-      recs[funded[0]] = { ...legacy, provider: funded[0] };
+      // Sole-funded can be a partial-load illusion (the other provider's
+      // balance not fetched yet), so also require the legacy amount to agree
+      // with this provider's live balance — the same 25% rule chain restore
+      // uses. A mismatched legacy basis would charge one provider's deposit
+      // to another and look like a phantom loss; chain restore rebuilds the
+      // correct basis instead.
+      const basis = balances[funded[0]] ?? 0;
+      const agrees =
+        basis > 0 &&
+        legacy.initialSol > 0 &&
+        Math.abs(basis - legacy.initialSol) / legacy.initialSol <= 0.25;
+      if (agrees) {
+        recs[funded[0]] = { ...legacy, provider: funded[0] };
+      }
     }
 
     map[walletPubkey] = recs;
