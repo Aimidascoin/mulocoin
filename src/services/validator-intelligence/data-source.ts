@@ -10,6 +10,12 @@ import { PublicKey } from "@solana/web3.js";
 import { getServerConnection } from "@/services/solana/server";
 import { assertServerOnly } from "@/lib/server-safe";
 import type { ValidatorRawData } from "@/lib/intelligence/types";
+import {
+  computeSourceDivergence,
+  DIVERGENCE_CRITICAL_RATE,
+  DIVERGENCE_MIN_COMPARED,
+  type SourceDivergenceStats,
+} from "@/lib/intelligence/divergence";
 
 assertServerOnly();
 
@@ -52,6 +58,9 @@ interface StakewizValidator {
 
 interface Enrichment {
   name?: string;
+  /** StakeWiz-reported commission — kept for divergence measurement only;
+   * scoring always uses the RPC commission. */
+  commissionPct?: number;
   uptimePct?: number;
   skipRatePct?: number;
   estimatedApyPct?: number;
@@ -87,6 +96,8 @@ async function fetchEnrichment(): Promise<{
       if (!vote) continue;
       map.set(vote, {
         name: item.name,
+        commissionPct:
+          typeof item.commission === "number" ? item.commission : undefined,
         uptimePct: typeof item.uptime === "number" ? item.uptime : undefined,
         skipRatePct:
           typeof item.skip_rate === "number" ? item.skip_rate : undefined,
@@ -115,6 +126,8 @@ export interface LiveValidatorsResult {
   source: string;
   enrichmentOk: boolean;
   warnings: string[];
+  /** RPC-vs-StakeWiz commission divergence for this fetch (data-quality guard). */
+  divergence: SourceDivergenceStats;
 }
 
 /**
@@ -182,6 +195,22 @@ export async function fetchLiveValidators(): Promise<LiveValidatorsResult> {
     0
   );
 
+  // Data-quality guard: measure (never act on) StakeWiz-vs-RPC commission
+  // disagreement over the enriched top set. RPC stays authoritative.
+  const divergence = computeSourceDivergence({
+    rpcValidators: voteList,
+    topVotePubkeys: topByStake,
+    enrichmentByVote: enrichment.map,
+  });
+  if (
+    divergence.compared >= DIVERGENCE_MIN_COMPARED &&
+    divergence.rate > DIVERGENCE_CRITICAL_RATE
+  ) {
+    warnings.push(
+      `StakeWiz commission diverges from RPC on ${(divergence.rate * 100).toFixed(1)}% of ${divergence.compared} compared top validators; RPC remains authoritative, enrichment confidence reduced.`
+    );
+  }
+
   return {
     validators,
     networkStakeLamports,
@@ -189,6 +218,7 @@ export async function fetchLiveValidators(): Promise<LiveValidatorsResult> {
     source: enrichment.ok ? "rpc+stakewiz" : "rpc",
     enrichmentOk: enrichment.ok,
     warnings,
+    divergence,
   };
 }
 

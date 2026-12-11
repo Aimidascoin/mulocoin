@@ -35,6 +35,7 @@ import {
 } from "@/lib/rewards/store";
 import type { FunnelSummary } from "@/lib/ops/funnel";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
+import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 
 assertServerOnly();
 
@@ -60,6 +61,7 @@ export interface OwnerBriefReport extends OwnerBrief {
     lastRun: number | null;
     runs: number;
     storePath: string;
+    sourceDivergence: SourceDivergenceStats | null;
   } | null;
   ops: {
     durableStore: boolean;
@@ -152,10 +154,21 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
   // the brief can never disagree with what the staking UI actually charges.
   const stakingDepositFeeBps = getLiquidStakingRevenueConfig().feeBps;
 
+  // Latest measured RPC-vs-StakeWiz divergence (data-quality guard input).
+  let sourceDivergence: SourceDivergenceStats | null = null;
+  let sourceDivergenceAt = -1;
+  for (const entry of storeStatus?.sourceHealth ?? []) {
+    if (entry.divergence && entry.at > sourceDivergenceAt) {
+      sourceDivergence = entry.divergence;
+      sourceDivergenceAt = entry.at;
+    }
+  }
+
   const brief = buildOwnerBrief({
     now,
     tradingEnabled: enabled,
     sourceHealth: storeStatus?.sourceHealth ?? [],
+    sourceDivergence,
     intelligenceLastRun: storeStatus?.lastRun ?? null,
     intelligenceAlerts: storeStatus?.alerts ?? 0,
     durableStore: redisConfigured(),
@@ -189,6 +202,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
           lastRun: storeStatus.lastRun,
           runs: storeStatus.runs,
           storePath: storeStatus.storePath,
+          sourceDivergence,
         }
       : null,
     ops: {

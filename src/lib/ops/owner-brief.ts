@@ -9,6 +9,12 @@
  */
 
 import type { FunnelSummary } from "./funnel";
+import {
+  DIVERGENCE_CRITICAL_RATE,
+  DIVERGENCE_MIN_COMPARED,
+  DIVERGENCE_WARNING_RATE,
+  type SourceDivergenceStats,
+} from "@/lib/intelligence/divergence";
 
 export type BriefSeverity = "critical" | "warning" | "info";
 
@@ -25,6 +31,8 @@ export interface OwnerBriefInput {
   tradingEnabled: boolean;
   /** Latest per-source health from the intelligence store, newest entries. */
   sourceHealth: Array<{ source: string; ok: boolean; at: number; message?: string }>;
+  /** Latest run's RPC-vs-StakeWiz divergence; absent/null when never measured. */
+  sourceDivergence?: SourceDivergenceStats | null;
   intelligenceLastRun: number | null;
   intelligenceAlerts: number;
   durableStore: boolean;
@@ -133,6 +141,28 @@ export function detectAnomalies(input: OwnerBriefInput): BriefAnomaly[] {
         action: "Check that source's credentials/endpoint; scoring continues with lower confidence meanwhile.",
       });
     }
+  }
+
+  // Data-quality guard: enrichment source disagreeing with RPC on many top
+  // validators means its uptime/skip/APY signals are suspect (RPC scoring
+  // values themselves are unaffected). Small samples are ignored as noise.
+  const divergence = input.sourceDivergence;
+  if (
+    divergence &&
+    divergence.compared >= DIVERGENCE_MIN_COMPARED &&
+    divergence.rate > DIVERGENCE_WARNING_RATE
+  ) {
+    push({
+      severity: divergence.rate > DIVERGENCE_CRITICAL_RATE ? "critical" : "warning",
+      code: "SOURCE_DIVERGENCE",
+      title: "Enrichment source disagrees with RPC on commissions",
+      detail:
+        `${divergence.divergent} of ${divergence.compared} compared top validators differ by at least 1pt ` +
+        `between StakeWiz and RPC (${(divergence.rate * 100).toFixed(1)}%; max ${divergence.maxDeltaPct} pts; ` +
+        `enrichment coverage ${(divergence.coverage * 100).toFixed(0)}%).`,
+      action:
+        "RPC stays authoritative for scoring. Check the StakeWiz endpoint; if divergence persists, treat its enrichment signals as lower confidence.",
+    });
   }
 
   const funnel = input.funnel7d;

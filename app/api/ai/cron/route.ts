@@ -40,6 +40,8 @@ export async function GET(request: Request) {
       alerts: Array.isArray(summary?.alerts) ? summary.alerts.length : null,
       snapshotsAdded: summary?.snapshotsAdded ?? null,
       validators: summary?.validators ?? null,
+      sourceDivergenceRate: summary?.sourceDivergence?.rate ?? null,
+      sourceDivergenceCompared: summary?.sourceDivergence?.compared ?? null,
     });
 
     // Owner Daily Brief digest (backend intelligence): best-effort — a

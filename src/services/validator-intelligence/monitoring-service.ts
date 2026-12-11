@@ -14,6 +14,7 @@ import {
   type ValidatorAlert,
   type ValidatorSnapshot,
 } from "@/lib/intelligence/types";
+import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import { fetchLiveValidators } from "./data-source";
 import { intelligenceStore } from "./history-store";
 import { enrichWithHistory } from "./recommendation-service";
@@ -29,6 +30,8 @@ export interface MonitoringSummary {
   warnings: string[];
   eligible: number;
   averageScore: number;
+  /** RPC-vs-StakeWiz divergence measured on this run. */
+  sourceDivergence: SourceDivergenceStats;
 }
 
 export async function runMonitoring(): Promise<MonitoringSummary> {
@@ -85,6 +88,7 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
     source: live.source,
     sourceOk: live.enrichmentOk,
     message: live.warnings[0],
+    divergence: live.divergence,
   });
   await intelligenceStore.appendAlerts(alerts);
 
@@ -98,6 +102,7 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
     eligible,
     averageScore:
       snapshots.length > 0 ? scoreSum / snapshots.length : 0,
+    sourceDivergence: live.divergence,
   };
 }
 

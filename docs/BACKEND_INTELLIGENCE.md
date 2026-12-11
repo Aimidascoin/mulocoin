@@ -42,6 +42,12 @@ memory and are lost on cold start; the brief reports
 - Trading verification passing (`TRADING_DISABLED`, critical).
 - Monitoring freshness (never run / stale > 36h against the daily cron).
 - Latest per-source health from the intelligence store.
+- Source divergence (data-quality guard): each monitoring run measures
+  RPC-vs-StakeWiz commission disagreement over the enriched top set (RPC
+  stays authoritative for scoring). >5% of compared validators differing by
+  >=1pt warns, >20% is critical (`SOURCE_DIVERGENCE`). Stats ride on the
+  run's source-health entry; aggregate counts are also exposed in the
+  public recommendation payload. Small samples (<50 compared) are ignored.
 - Setup checklist: durable Redis, `OPS_ALERT_WEBHOOK_URL`, `CRON_SECRET`,
   rewards ledger configured.
 - Funnel conversions (7d vs previous 7d): page views, wallet-connect rate,

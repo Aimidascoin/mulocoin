@@ -112,6 +112,45 @@ describe("detectAnomalies", () => {
     expect(codes).toContain("LOW_WALLET_CONVERSION");
     expect(codes).toContain("NO_STAKE_CONFIRMATIONS");
   });
+
+  it("warns above 5% source divergence and escalates above 20%", () => {
+    const stats = {
+      compared: 200,
+      divergent: 30,
+      rate: 0.15,
+      maxDeltaPct: 5,
+      coverage: 0.98,
+      stakewizReturned: 900,
+    };
+    const warning = detectAnomalies(baseInput({ sourceDivergence: stats })).find(
+      (a) => a.code === "SOURCE_DIVERGENCE"
+    );
+    expect(warning?.severity).toBe("warning");
+
+    const critical = detectAnomalies(
+      baseInput({ sourceDivergence: { ...stats, divergent: 60, rate: 0.3 } })
+    ).find((a) => a.code === "SOURCE_DIVERGENCE");
+    expect(critical?.severity).toBe("critical");
+  });
+
+  it("ignores divergence on too-small samples and when unmeasured", () => {
+    const small = {
+      compared: 10,
+      divergent: 10,
+      rate: 1,
+      maxDeltaPct: 50,
+      coverage: 1,
+      stakewizReturned: 10,
+    };
+    expect(
+      detectAnomalies(baseInput({ sourceDivergence: small })).map((a) => a.code)
+    ).not.toContain("SOURCE_DIVERGENCE");
+    expect(
+      detectAnomalies(baseInput({ sourceDivergence: null })).map((a) => a.code)
+    ).not.toContain("SOURCE_DIVERGENCE");
+    // Healthy baseline stays clean when divergence is unmeasured (undefined).
+    expect(detectAnomalies(baseInput())).toEqual([]);
+  });
 });
 
 describe("buildOwnerBrief", () => {

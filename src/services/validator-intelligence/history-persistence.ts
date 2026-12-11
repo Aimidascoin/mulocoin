@@ -20,6 +20,7 @@ import type {
   ValidatorAlert,
   ValidatorSnapshot,
 } from "@/lib/intelligence/types";
+import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 
 export interface StoredRecommendation {
   id: string;
@@ -39,6 +40,8 @@ export interface SourceHealth {
   ok: boolean;
   at: number;
   message?: string;
+  /** RPC-vs-StakeWiz divergence measured on this run (data-quality guard). */
+  divergence?: SourceDivergenceStats;
 }
 
 export interface StoreData {

@@ -10,6 +10,7 @@ import type {
   ValidatorAlert,
   ValidatorSnapshot,
 } from "@/lib/intelligence/types";
+import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import {
   createDefaultPersistence,
   type SourceHealth,
@@ -32,7 +33,13 @@ function trim<T>(items: T[], max: number): T[] {
 export const intelligenceStore = {
   async appendSnapshots(
     snapshots: ValidatorSnapshot[],
-    meta: { runAt: number; source: string; sourceOk: boolean; message?: string }
+    meta: {
+      runAt: number;
+      source: string;
+      sourceOk: boolean;
+      message?: string;
+      divergence?: SourceDivergenceStats;
+    }
   ): Promise<{ added: number }> {
     return persistence.mutate((data) => {
       const lastByVote = new Map<string, number>();
@@ -55,6 +62,7 @@ export const intelligenceStore = {
             ok: meta.sourceOk,
             at: meta.runAt,
             message: meta.message,
+            divergence: meta.divergence,
           },
         ],
         MAX_SOURCE_HEALTH

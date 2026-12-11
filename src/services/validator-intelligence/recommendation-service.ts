@@ -17,6 +17,7 @@ import {
   type SnapshotHistoryPoint,
   type ValidatorRawData,
 } from "@/lib/intelligence/types";
+import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import {
   fetchLiveValidators,
   fetchVoteAccountEvidence,
@@ -34,6 +35,7 @@ interface LiveCache {
   source: string;
   stale: boolean;
   warnings: string[];
+  divergence: SourceDivergenceStats;
 }
 
 let liveCache: LiveCache | null = null;
@@ -50,6 +52,7 @@ export async function getLiveValidators(force = false): Promise<LiveCache> {
     source: result.source,
     stale: false,
     warnings: result.warnings,
+    divergence: result.divergence,
   };
   return liveCache;
 }
@@ -90,6 +93,8 @@ export async function enrichWithHistory(validators: ValidatorRawData[]): Promise
 export interface RecommendationResult extends Recommendation {
   warnings: string[];
   historyCoverage: number;
+  /** RPC-vs-StakeWiz divergence on the live fetch behind this result. */
+  sourceDivergence: SourceDivergenceStats;
 }
 
 export async function recommend(
@@ -130,6 +135,7 @@ export async function recommend(
     ...recommendation,
     warnings: live.warnings,
     historyCoverage,
+    sourceDivergence: live.divergence,
   };
 }
 
@@ -149,6 +155,7 @@ export async function scoredValidators(opts: { force?: boolean } = {}) {
     stale: Date.now() - live.at > 10 * 60 * 1000,
     warnings: live.warnings,
     historyCoverage,
+    sourceDivergence: live.divergence,
     networkStakeLamports: live.networkStakeLamports,
   };
 }
