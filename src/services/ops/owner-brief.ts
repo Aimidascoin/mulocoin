@@ -34,6 +34,7 @@ import {
   type RedemptionRecord,
 } from "@/lib/rewards/store";
 import type { FunnelSummary } from "@/lib/ops/funnel";
+import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
 
 assertServerOnly();
 
@@ -147,8 +148,9 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
 
   const rewards = await readRewardsSummary(treasuryMulo);
   const enabled = verification ? tradingEnabled(verification) : false;
-  const feeBpsRaw = Number(process.env.NEXT_PUBLIC_LIQUID_STAKING_FEE_BPS ?? "");
-  const stakingDepositFeeBps = Number.isFinite(feeBpsRaw) && feeBpsRaw >= 0 ? Math.min(100, feeBpsRaw) : 10;
+  // Reuse the canonical fee config (default 10 bps = 0.10% when unset) so
+  // the brief can never disagree with what the staking UI actually charges.
+  const stakingDepositFeeBps = getLiquidStakingRevenueConfig().feeBps;
 
   const brief = buildOwnerBrief({
     now,

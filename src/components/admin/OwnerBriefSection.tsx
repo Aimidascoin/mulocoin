@@ -148,17 +148,17 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
             <Stat label="Trading" value={data.health.tradingEnabled ? "Enabled ✓" : "Disabled ✗"} />
             <Stat
               label="Page views (7d)"
-              value={`${formatNumber(f?.pageViews ?? 0)}${change !== null && change !== undefined ? ` (${change > 0 ? "+" : ""}${change}%)` : ""}`}
+              value={`${formatNumber(f?.pageViews ?? 0, 0)}${change !== null && change !== undefined ? ` (${change > 0 ? "+" : ""}${change}%)` : ""}`}
             />
-            <Stat label="Wallet connects (7d)" value={formatNumber(f?.totals.wallet_connect ?? 0)} />
-            <Stat label="Stake confirmed (7d)" value={formatNumber(f?.totals.stake_confirmed ?? 0)} />
+            <Stat label="Wallet connects (7d)" value={formatNumber(f?.totals.wallet_connect ?? 0, 0)} />
+            <Stat label="Stake confirmed (7d)" value={formatNumber(f?.totals.stake_confirmed ?? 0, 0)} />
             <Stat label="Connect rate" value={pct(f?.rates.walletConnectPerPageView ?? null)} />
             <Stat label="Trade intent" value={pct(f?.rates.tradeIntentPerPageView ?? null)} />
             <Stat
               label="Rewards outstanding"
               value={
                 data.rewards.configured && data.rewards.outstandingMulo !== null
-                  ? `~${formatNumber(Math.round(data.rewards.outstandingMulo))} MULO`
+                  ? `~${formatNumber(Math.round(data.rewards.outstandingMulo), 0)} MULO`
                   : "Not configured"
               }
             />
@@ -175,7 +175,7 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
                 {f.topPages.map((page) => (
                   <div key={page.path} className="flex items-center justify-between text-xs py-1 border-b border-white/5 last:border-0">
                     <span className="font-mono text-foreground">{page.path}</span>
-                    <span className="muted-text tabular-nums">{formatNumber(page.views)}</span>
+                    <span className="muted-text tabular-nums">{formatNumber(page.views, 0)}</span>
                   </div>
                 ))}
               </div>
@@ -233,14 +233,14 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
               ok={data.intelligence !== null && data.intelligence.lastRun !== null}
               detail={
                 data.intelligence
-                  ? `${formatNumber(data.intelligence.validatorsTracked)} validators · ${formatNumber(data.intelligence.runs)} runs`
+                  ? `${formatNumber(data.intelligence.validatorsTracked, 0)} validators · ${formatNumber(data.intelligence.runs, 0)} runs`
                   : "Store unreadable"
               }
             />
             <p className="muted-text text-xs mt-3">
               Staking deposit fee: {(data.fees.stakingDepositFeeBps / 100).toFixed(2)}% · Trading partner
               fee: {data.fees.tradingPartnerFeeRatioConfigured ? "configured" : "not configured"} · Referral
-              landings (7d): {formatNumber(f?.totals.referral_landing ?? 0)}
+              landings (7d): {formatNumber(f?.totals.referral_landing ?? 0, 0)}
             </p>
             <p className="muted-text text-[0.65rem] mt-2">
               Generated {new Date(data.generatedAt).toISOString()} · {data.methodology}
