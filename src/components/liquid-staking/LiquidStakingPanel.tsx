@@ -998,30 +998,30 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
           <div className="flex justify-between"><span className="muted-text">Gain</span><span className="text-foreground">{formatNumber(position.solEquivalent - liquidRecord.initialSol, 6)} SOL ({profitPct(liquidRecord.initialSol, position.solEquivalent)?.toFixed(2) ?? "—"}%)</span></div>
           <div className="flex justify-between"><span className="muted-text">Days staked</span><span className="text-foreground">{daysSince(liquidRecord.date).toFixed(1)}</span></div>
           {staleBasis && (
-            <div className="text-amber-300/90 text-[0.6rem] space-y-1">
-              <div>
-                ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
-                to another wallet or be an old record; this gain reading may be wrong.
-              </div>
-              <button
-                type="button"
-                title="Clears only this browser's saved deposit amount. Your tokens on the blockchain are untouched."
-                onClick={() => {
-                  if (!walletKey) return;
-                  clearLiquidRecord(walletKey, providerId);
-                  setLiquidRecord(null);
-                  notify({
-                    variant: "info",
-                    title: "Saved record cleared",
-                    message: "Only this browser's deposit note was removed. Your staked tokens are unchanged.",
-                  });
-                }}
-                className="rounded-lg border border-amber-300/30 px-2 py-1 font-semibold hover:border-amber-300/60"
-              >
-                Forget saved record
-              </button>
+            <div className="text-amber-300/90 text-[0.6rem]">
+              ⚠ Saved deposit amount doesn&rsquo;t match this wallet&rsquo;s balance. It may belong
+              to another wallet or be an old record; this gain reading may be wrong.
             </div>
           )}
+          {/* Always offered with the tracker (not only when stale) so a wrong
+              browser-saved basis can be cleared without hunting for a warning. */}
+          <button
+            type="button"
+            title="Clears only this browser's saved deposit amount. Your tokens on the blockchain are untouched."
+            onClick={() => {
+              if (!walletKey) return;
+              clearLiquidRecord(walletKey, providerId);
+              setLiquidRecord(null);
+              notify({
+                variant: "info",
+                title: "Saved record cleared",
+                message: "Only this browser's deposit note was removed. Your staked tokens are unchanged.",
+              });
+            }}
+            className="rounded-lg border border-amber-300/30 px-2 py-1 font-semibold text-amber-200/90 hover:border-amber-300/60"
+          >
+            Forget saved record
+          </button>
           <div className="text-[0.6rem] muted-text italic">Measured from the local record + live exchange rate. Not an accounting statement.</div>
         </div>
       )}
