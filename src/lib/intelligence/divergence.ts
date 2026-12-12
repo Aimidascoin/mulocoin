@@ -27,6 +27,23 @@ export interface SourceDivergenceStats {
   stakewizReturned: number;
 }
 
+/**
+ * StakeWiz reports `commission` in basis points (verified against RPC
+ * 2026-12-12: SW 700 == RPC 7%, SW 10000 == RPC 100%). Convert at ingestion
+ * so every comparison below is percent-vs-percent.
+ */
+export function stakewizCommissionToPct(bps: number): number {
+  return bps / 100;
+}
+
+/**
+ * A percent-vs-percent commission delta cannot exceed 100 points. A larger
+ * recorded delta means the measurement itself was unit-corrupted (e.g. a
+ * pre-fix run that compared raw bps), so the brief ignores it as unmeasured
+ * instead of alarming on impossible evidence.
+ */
+export const MAX_PLAUSIBLE_DELTA_PCT = 100;
+
 /** Below this many compared validators the rate is noise, not signal. */
 export const DIVERGENCE_MIN_COMPARED = 50;
 /** Divergence rate above which the brief warns. */

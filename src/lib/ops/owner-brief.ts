@@ -13,6 +13,7 @@ import {
   DIVERGENCE_CRITICAL_RATE,
   DIVERGENCE_MIN_COMPARED,
   DIVERGENCE_WARNING_RATE,
+  MAX_PLAUSIBLE_DELTA_PCT,
   type SourceDivergenceStats,
 } from "@/lib/intelligence/divergence";
 
@@ -150,7 +151,10 @@ export function detectAnomalies(input: OwnerBriefInput): BriefAnomaly[] {
   if (
     divergence &&
     divergence.compared >= DIVERGENCE_MIN_COMPARED &&
-    divergence.rate > DIVERGENCE_WARNING_RATE
+    divergence.rate > DIVERGENCE_WARNING_RATE &&
+    // Impossible percent delta (e.g. a pre-fix run that compared raw bps):
+    // the measurement is unit-corrupted, so treat it as unmeasured.
+    divergence.maxDeltaPct <= MAX_PLAUSIBLE_DELTA_PCT
   ) {
     push({
       severity: divergence.rate > DIVERGENCE_CRITICAL_RATE ? "critical" : "warning",

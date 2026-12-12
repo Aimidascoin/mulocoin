@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { computeSourceDivergence } from "./divergence";
+import {
+  computeSourceDivergence,
+  stakewizCommissionToPct,
+} from "./divergence";
 
 const rpc = [
   { votePubkey: "A", commission: 5 },
@@ -8,6 +11,17 @@ const rpc = [
   { votePubkey: "C", commission: 0 },
   { votePubkey: "D", commission: 7 },
 ];
+
+describe("stakewizCommissionToPct", () => {
+  // Verified against RPC on mainnet: StakeWiz 700 == RPC 7%, 10000 == 100%.
+  it("converts basis points to percent", () => {
+    expect(stakewizCommissionToPct(0)).toBe(0);
+    expect(stakewizCommissionToPct(700)).toBe(7);
+    expect(stakewizCommissionToPct(1000)).toBe(10);
+    expect(stakewizCommissionToPct(10000)).toBe(100);
+    expect(stakewizCommissionToPct(550)).toBe(5.5);
+  });
+});
 
 describe("computeSourceDivergence", () => {
   it("returns zeros when nothing was compared", () => {

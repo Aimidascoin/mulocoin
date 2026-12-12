@@ -150,6 +150,14 @@ describe("detectAnomalies", () => {
     ).not.toContain("SOURCE_DIVERGENCE");
     // Healthy baseline stays clean when divergence is unmeasured (undefined).
     expect(detectAnomalies(baseInput())).toEqual([]);
+    // Impossible delta (unit-corrupted pre-fix measurement) is ignored.
+    expect(
+      detectAnomalies(
+        baseInput({
+          sourceDivergence: { ...small, compared: 247, divergent: 156, rate: 0.63, maxDeltaPct: 9900 },
+        })
+      ).map((a) => a.code)
+    ).not.toContain("SOURCE_DIVERGENCE");
   });
 });
 

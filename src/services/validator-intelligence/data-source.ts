@@ -12,6 +12,7 @@ import { assertServerOnly } from "@/lib/server-safe";
 import type { ValidatorRawData } from "@/lib/intelligence/types";
 import {
   computeSourceDivergence,
+  stakewizCommissionToPct,
   DIVERGENCE_CRITICAL_RATE,
   DIVERGENCE_MIN_COMPARED,
   type SourceDivergenceStats,
@@ -96,8 +97,12 @@ async function fetchEnrichment(): Promise<{
       if (!vote) continue;
       map.set(vote, {
         name: item.name,
+        // StakeWiz commission is basis points (700 == 7%); convert to the
+        // percent unit the divergence guard and RPC both use.
         commissionPct:
-          typeof item.commission === "number" ? item.commission : undefined,
+          typeof item.commission === "number"
+            ? stakewizCommissionToPct(item.commission)
+            : undefined,
         uptimePct: typeof item.uptime === "number" ? item.uptime : undefined,
         skipRatePct:
           typeof item.skip_rate === "number" ? item.skip_rate : undefined,
