@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatNumber } from "@/lib/formatting";
+import { MAX_PLAUSIBLE_DELTA_PCT } from "@/lib/intelligence/divergence";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import type { RunCostStats } from "@/lib/intelligence/run-cost";
 import type { RewardsReconciliation } from "@/lib/rewards/reconcile";
@@ -130,8 +131,16 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
   const f = data?.funnel7d;
   const change = f?.previous.pageViewChangePct;
   const divergence = data?.intelligence?.sourceDivergence ?? null;
+  // Mirror the detector: an impossible delta (>100pt) means the persisted
+  // measurement was unit-corrupted (pre-fix bps run) — treat as unmeasured,
+  // not as divergence, until the next run supersedes it.
+  const divergenceStale =
+    divergence !== null && divergence.maxDeltaPct > MAX_PLAUSIBLE_DELTA_PCT;
   const divergenceOk =
-    !divergence || divergence.compared < 50 || divergence.rate <= 0.05;
+    !divergence ||
+    divergenceStale ||
+    divergence.compared < 50 ||
+    divergence.rate <= 0.05;
   const runCost = data?.intelligence?.latestRunCost ?? null;
 
   return (
@@ -266,9 +275,11 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
               label="Source divergence (RPC vs StakeWiz)"
               ok={divergenceOk}
               detail={
-                divergence
-                  ? `${divergence.divergent}/${divergence.compared} divergent (${(divergence.rate * 100).toFixed(1)}%) · coverage ${(divergence.coverage * 100).toFixed(0)}%`
-                  : "not measured yet"
+                divergenceStale
+                  ? "stale pre-fix measurement (unit error) — superseded next run"
+                  : divergence
+                    ? `${divergence.divergent}/${divergence.compared} divergent (${(divergence.rate * 100).toFixed(1)}%) · coverage ${(divergence.coverage * 100).toFixed(0)}%`
+                    : "not measured yet"
               }
             />
             <CheckRow

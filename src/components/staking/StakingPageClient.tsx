@@ -432,7 +432,12 @@ export function StakingPageClient() {
       trackFunnelEvent("stake_prepare", "/staking");
       const sig = await sendTransaction(tx, connection, { signers: [stakeAccount] });
       setStatus("Confirming on-chain…");
-      await connection.confirmTransaction(sig, "confirmed");
+      const confirmation = await connection.confirmTransaction(sig, "confirmed");
+      if (confirmation.value.err) {
+        throw new Error(
+          `Delegation transaction failed on-chain. Tx: ${sig.slice(0, 8)}…`
+        );
+      }
       trackFunnelEvent("stake_confirmed", "/staking");
       notify({ variant: "success", title: "Delegated", message: `Stake account created. Tx: ${sig.slice(0, 8)}…` });
       setStatus(`Success. Signature: ${sig}`);
@@ -477,7 +482,10 @@ export function StakingPageClient() {
       const { blockhash } = await connection.getLatestBlockhash("confirmed");
       tx.recentBlockhash = blockhash;
       const sig = await sendTransaction(tx, connection);
-      await connection.confirmTransaction(sig, "confirmed");
+      const confirmation = await connection.confirmTransaction(sig, "confirmed");
+      if (confirmation.value.err) {
+        throw new Error(`Deactivation transaction failed on-chain. Tx: ${sig.slice(0, 8)}…`);
+      }
       notify({ variant: "success", title: "Deactivated", message: `Stake deactivating. Tx: ${sig.slice(0, 8)}…` });
       await loadPositions();
     } catch (e) {
@@ -496,7 +504,10 @@ export function StakingPageClient() {
       const { blockhash } = await connection.getLatestBlockhash("confirmed");
       tx.recentBlockhash = blockhash;
       const sig = await sendTransaction(tx, connection);
-      await connection.confirmTransaction(sig, "confirmed");
+      const confirmation = await connection.confirmTransaction(sig, "confirmed");
+      if (confirmation.value.err) {
+        throw new Error(`Withdraw transaction failed on-chain. Tx: ${sig.slice(0, 8)}…`);
+      }
       notify({ variant: "success", title: "Withdrawn", message: `SOL returned to wallet. Tx: ${sig.slice(0, 8)}…` });
       removeNativeRecord(stakePubkey);
       await loadPositions();
