@@ -11,6 +11,7 @@ import type {
   ValidatorSnapshot,
 } from "@/lib/intelligence/types";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
+import type { RunCostStats } from "@/lib/intelligence/run-cost";
 import {
   createDefaultPersistence,
   type SourceHealth,
@@ -39,6 +40,7 @@ export const intelligenceStore = {
       sourceOk: boolean;
       message?: string;
       divergence?: SourceDivergenceStats;
+      cost?: RunCostStats;
     }
   ): Promise<{ added: number }> {
     return persistence.mutate((data) => {
@@ -63,6 +65,7 @@ export const intelligenceStore = {
             at: meta.runAt,
             message: meta.message,
             divergence: meta.divergence,
+            cost: meta.cost,
           },
         ],
         MAX_SOURCE_HEALTH

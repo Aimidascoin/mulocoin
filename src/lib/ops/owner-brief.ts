@@ -17,6 +17,10 @@ import {
   MAX_PLAUSIBLE_DELTA_PCT,
   type SourceDivergenceStats,
 } from "@/lib/intelligence/divergence";
+import {
+  COST_SPIKE_RATIO,
+  type CostTrend,
+} from "@/lib/intelligence/run-cost";
 
 export type BriefSeverity = "critical" | "warning" | "info";
 
@@ -37,6 +41,8 @@ export interface OwnerBriefInput {
   sourceDivergence?: SourceDivergenceStats | null;
   /** Latest rewards-ledger reconciliation; absent/null when unconfigured. */
   rewardsReconciliation?: RewardsReconciliation | null;
+  /** Monitoring run-cost trend vs trailing median; absent until measured. */
+  runCostTrend?: CostTrend | null;
   intelligenceLastRun: number | null;
   intelligenceAlerts: number;
   durableStore: boolean;
@@ -169,6 +175,25 @@ export function detectAnomalies(input: OwnerBriefInput): BriefAnomaly[] {
         `enrichment coverage ${(divergence.coverage * 100).toFixed(0)}%).`,
       action:
         "RPC stays authoritative for scoring. Check the StakeWiz endpoint; if divergence persists, treat its enrichment signals as lower confidence.",
+    });
+  }
+
+  // Cost optimizer guard: latest monitoring run far slower than its own
+  // trailing median (RPC/StakeWiz latency, validator-set or store growth).
+  const costTrend = input.runCostTrend;
+  if (
+    costTrend &&
+    costTrend.medianDurationMs !== null &&
+    costTrend.ratio !== null &&
+    costTrend.ratio > COST_SPIKE_RATIO
+  ) {
+    push({
+      severity: "warning",
+      code: "COST_SPIKE",
+      title: "Monitoring run cost spiked",
+      detail: `Latest monitoring run took ${Math.round(costTrend.latestDurationMs)}ms vs a median of ${Math.round(costTrend.medianDurationMs)}ms over the prior ${costTrend.priorSamples} runs (${costTrend.ratio.toFixed(1)}x).`,
+      action:
+        "Check RPC/StakeWiz latency and intelligence-store growth in the cron logs; sustained spikes mean the daily intelligence run is getting expensive.",
     });
   }
 

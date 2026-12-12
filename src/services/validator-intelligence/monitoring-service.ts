@@ -15,6 +15,7 @@ import {
   type ValidatorSnapshot,
 } from "@/lib/intelligence/types";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
+import type { RunCostStats } from "@/lib/intelligence/run-cost";
 import { fetchLiveValidators } from "./data-source";
 import { intelligenceStore } from "./history-store";
 import { enrichWithHistory } from "./recommendation-service";
@@ -32,9 +33,12 @@ export interface MonitoringSummary {
   averageScore: number;
   /** RPC-vs-StakeWiz divergence measured on this run. */
   sourceDivergence: SourceDivergenceStats;
+  /** Cost measurement for this run (persisted on the source-health entry). */
+  cost: RunCostStats;
 }
 
 export async function runMonitoring(): Promise<MonitoringSummary> {
+  const startedAt = Date.now();
   const live = await fetchLiveValidators();
   const { enriched } = await enrichWithHistory(live.validators);
   const ctx = {
@@ -83,12 +87,22 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
     );
   }
 
+  // Cost measured over fetch+score (before persistence writes, so runs stay
+  // comparable); persisted on the run's source-health entry for trending.
+  const cost: RunCostStats = {
+    durationMs: Date.now() - startedAt,
+    rpcCalls: live.rpcCalls,
+    enrichmentBytes: live.enrichmentBytes,
+    validatorsAnalysed: snapshots.length,
+  };
+
   const { added } = await intelligenceStore.appendSnapshots(snapshots, {
     runAt: live.fetchedAt,
     source: live.source,
     sourceOk: live.enrichmentOk,
     message: live.warnings[0],
     divergence: live.divergence,
+    cost,
   });
   await intelligenceStore.appendAlerts(alerts);
 
@@ -103,6 +117,7 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
     averageScore:
       snapshots.length > 0 ? scoreSum / snapshots.length : 0,
     sourceDivergence: live.divergence,
+    cost,
   };
 }
 

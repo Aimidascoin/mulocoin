@@ -74,6 +74,8 @@ async function fetchEnrichment(): Promise<{
   map: Map<string, Enrichment>;
   ok: boolean;
   message?: string;
+  /** JSON payload bytes received (0 when nothing was read). */
+  bytes: number;
 }> {
   const map = new Map<string, Enrichment>();
   try {
@@ -86,11 +88,12 @@ async function fetchEnrichment(): Promise<{
     });
     clearTimeout(timer);
     if (!res.ok) {
-      return { map, ok: false, message: `stakewiz HTTP ${res.status}` };
+      return { map, ok: false, message: `stakewiz HTTP ${res.status}`, bytes: 0 };
     }
-    const json = (await res.json()) as StakewizValidator[];
+    const text = await res.text();
+    const json = JSON.parse(text) as StakewizValidator[];
     if (!Array.isArray(json)) {
-      return { map, ok: false, message: "stakewiz returned non-array payload" };
+      return { map, ok: false, message: "stakewiz returned non-array payload", bytes: text.length };
     }
     for (const item of json) {
       const vote = item.vote_identity;
@@ -114,12 +117,13 @@ async function fetchEnrichment(): Promise<{
         source: "stakewiz",
       });
     }
-    return { map, ok: true };
+    return { map, ok: true, bytes: text.length };
   } catch (err) {
     return {
       map,
       ok: false,
       message: err instanceof Error ? err.message : String(err),
+      bytes: 0,
     };
   }
 }
@@ -133,6 +137,10 @@ export interface LiveValidatorsResult {
   warnings: string[];
   /** RPC-vs-StakeWiz commission divergence for this fetch (data-quality guard). */
   divergence: SourceDivergenceStats;
+  /** Logical Solana RPC calls issued by this fetch (cost accounting). */
+  rpcCalls: number;
+  /** StakeWiz JSON payload bytes received (0 when enrichment unavailable). */
+  enrichmentBytes: number;
 }
 
 /**
@@ -144,6 +152,8 @@ export async function fetchLiveValidators(): Promise<LiveValidatorsResult> {
   const fetchedAt = Date.now();
   const warnings: string[] = [];
 
+  let rpcCalls = 0;
+  rpcCalls += 1; // getVoteAccounts below — currently the fetch's only RPC call
   const [voteAccounts, enrichment] = await Promise.all([
     connection.getVoteAccounts(),
     fetchEnrichment(),
@@ -224,6 +234,8 @@ export async function fetchLiveValidators(): Promise<LiveValidatorsResult> {
     enrichmentOk: enrichment.ok,
     warnings,
     divergence,
+    rpcCalls,
+    enrichmentBytes: enrichment.bytes,
   };
 }
 

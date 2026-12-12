@@ -41,6 +41,10 @@ import {
 import type { FunnelSummary } from "@/lib/ops/funnel";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
+import {
+  computeCostTrend,
+  type RunCostStats,
+} from "@/lib/intelligence/run-cost";
 
 assertServerOnly();
 
@@ -68,6 +72,7 @@ export interface OwnerBriefReport extends OwnerBrief {
     runs: number;
     storePath: string;
     sourceDivergence: SourceDivergenceStats | null;
+    latestRunCost: RunCostStats | null;
   } | null;
   ops: {
     durableStore: boolean;
@@ -191,15 +196,27 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
   // the brief can never disagree with what the staking UI actually charges.
   const stakingDepositFeeBps = getLiquidStakingRevenueConfig().feeBps;
 
-  // Latest measured RPC-vs-StakeWiz divergence (data-quality guard input).
+  // Latest measured RPC-vs-StakeWiz divergence (data-quality guard input),
+  // plus per-run cost samples for the cost-trend guard (cost optimizer v1).
   let sourceDivergence: SourceDivergenceStats | null = null;
   let sourceDivergenceAt = -1;
+  let latestRunCost: RunCostStats | null = null;
+  let latestRunCostAt = -1;
+  const costSamples: Array<{ at: number; durationMs: number }> = [];
   for (const entry of storeStatus?.sourceHealth ?? []) {
     if (entry.divergence && entry.at > sourceDivergenceAt) {
       sourceDivergence = entry.divergence;
       sourceDivergenceAt = entry.at;
     }
+    if (entry.cost) {
+      costSamples.push({ at: entry.at, durationMs: entry.cost.durationMs });
+      if (entry.at > latestRunCostAt) {
+        latestRunCost = entry.cost;
+        latestRunCostAt = entry.at;
+      }
+    }
   }
+  const runCostTrend = computeCostTrend(costSamples);
 
   const brief = buildOwnerBrief({
     now,
@@ -223,6 +240,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
       treasuryMulo: rewards.treasuryMulo,
     },
     rewardsReconciliation: rewards.reconciliation,
+    runCostTrend,
     curveProgressPct,
   });
 
@@ -241,6 +259,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
           runs: storeStatus.runs,
           storePath: storeStatus.storePath,
           sourceDivergence,
+          latestRunCost,
         }
       : null,
     ops: {

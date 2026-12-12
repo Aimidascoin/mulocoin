@@ -63,6 +63,24 @@ describe("SOLMINER intelligence database adapter", () => {
     expect(status.sourceHealth[0].ok).toBe(true);
   });
 
+  it("persists per-run cost stats on the source-health entry", async () => {
+    const now = Date.now();
+    const cost = {
+      durationMs: 1234,
+      rpcCalls: 1,
+      enrichmentBytes: 456_789,
+      validatorsAnalysed: 678,
+    };
+    await store.appendSnapshots([snapshot(VOTE, now)], {
+      runAt: now,
+      source: "rpc+stakewiz",
+      sourceOk: true,
+      cost,
+    });
+    const status = await store.getStatus();
+    expect(status.sourceHealth[0].cost).toEqual(cost);
+  });
+
   it("deduplicates snapshots taken within six hours", async () => {
     const now = Date.now();
     await store.appendSnapshots([snapshot(VOTE, now)], {

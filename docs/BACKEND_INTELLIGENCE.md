@@ -49,6 +49,10 @@ memory and are lost on cold start; the brief reports
   >=1pt warns, >20% is critical (`SOURCE_DIVERGENCE`). Stats ride on the
   run's source-health entry; aggregate counts are also exposed in the
   public recommendation payload. Small samples (<50 compared) are ignored.
+- Cost trend (cost optimizer v1): each run stamps duration, RPC calls and
+  enrichment payload bytes on its source-health entry. The brief warns
+  (`COST_SPIKE`) when the latest run exceeds twice the trailing median
+  duration. Persistence-write cost is not yet measured (v2).
 - Setup checklist: durable Redis, `OPS_ALERT_WEBHOOK_URL`, `CRON_SECRET`,
   rewards ledger configured.
 - Funnel conversions (7d vs previous 7d): page views, wallet-connect rate,

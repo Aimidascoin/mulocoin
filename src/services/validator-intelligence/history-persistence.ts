@@ -21,6 +21,7 @@ import type {
   ValidatorSnapshot,
 } from "@/lib/intelligence/types";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
+import type { RunCostStats } from "@/lib/intelligence/run-cost";
 
 export interface StoredRecommendation {
   id: string;
@@ -42,6 +43,8 @@ export interface SourceHealth {
   message?: string;
   /** RPC-vs-StakeWiz divergence measured on this run (data-quality guard). */
   divergence?: SourceDivergenceStats;
+  /** Per-run cost measurement (cost optimizer v1 instrumentation). */
+  cost?: RunCostStats;
 }
 
 export interface StoreData {

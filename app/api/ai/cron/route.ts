@@ -42,6 +42,9 @@ export async function GET(request: Request) {
       validators: summary?.validators ?? null,
       sourceDivergenceRate: summary?.sourceDivergence?.rate ?? null,
       sourceDivergenceCompared: summary?.sourceDivergence?.compared ?? null,
+      runDurationMs: summary?.cost?.durationMs ?? null,
+      runRpcCalls: summary?.cost?.rpcCalls ?? null,
+      enrichmentBytes: summary?.cost?.enrichmentBytes ?? null,
     });
 
     // Owner Daily Brief digest (backend intelligence): best-effort — a

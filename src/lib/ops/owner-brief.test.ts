@@ -96,6 +96,33 @@ describe("detectAnomalies", () => {
     expect(anomalies.map((a) => a.code)).toContain("PENDING_REDEMPTIONS");
   });
 
+  it("warns only when the latest run cost spikes past twice the trailing median", () => {
+    const trend = {
+      latestDurationMs: 9000,
+      medianDurationMs: 3000,
+      priorSamples: 5,
+      ratio: 3,
+    };
+    const spike = detectAnomalies(baseInput({ runCostTrend: trend })).find(
+      (a) => a.code === "COST_SPIKE"
+    );
+    expect(spike?.severity).toBe("warning");
+
+    expect(
+      detectAnomalies(baseInput({ runCostTrend: { ...trend, ratio: 1.9 } })).map(
+        (a) => a.code
+      )
+    ).not.toContain("COST_SPIKE");
+    expect(
+      detectAnomalies(
+        baseInput({ runCostTrend: { ...trend, medianDurationMs: null, ratio: null } })
+      ).map((a) => a.code)
+    ).not.toContain("COST_SPIKE");
+    expect(
+      detectAnomalies(baseInput({ runCostTrend: null })).map((a) => a.code)
+    ).not.toContain("COST_SPIKE");
+  });
+
   it("flags rewards drift as critical only when reconciliation reports drift", () => {
     const healthy = {
       status: "ok" as const,
