@@ -56,6 +56,11 @@ memory and are lost on cold start; the brief reports
 - Rewards guards: outstanding points (≈ issued × live rate − redeemed)
   vs treasury MULO (>80% = critical), daily pool ≥80% used, pending
   redemptions awaiting the operator signature.
+- Rewards reconciler: every brief generation also re-checks ledger
+  invariants in base units — paid records vs the redeemed-total counter
+  (exact while the 100-window redeem list is complete, one-sided after),
+  pending liability within unclamped outstanding, and treasury coverage.
+  Any failure is `REWARDS_DRIFT` (critical) naming the broken invariant.
 - Bonding-curve progress (unavailable ≠ 0; ≥90% flags graduation prep).
 
 Every anomaly carries a concrete next action. The brief is read-only: it

@@ -165,7 +165,8 @@ export interface RedemptionRecord {
   destAta?: string;
 }
 
-const REDEEM_KEEP = 100;
+/** Newest redemption ids kept in the redeem list window (records live longer). */
+export const REDEEM_KEEP = 100;
 const REDEEM_EX_SECONDS = 365 * DAY_SECONDS;
 
 export function newRedemptionId(day: string, randHex: string): string {

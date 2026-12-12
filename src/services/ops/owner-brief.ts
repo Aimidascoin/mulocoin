@@ -29,10 +29,15 @@ import {
   getJson,
   getNumber,
   listRedemptionIds,
+  REDEEM_KEEP,
   rewardKeys,
   rewardsConfigured,
   type RedemptionRecord,
 } from "@/lib/rewards/store";
+import {
+  reconcileRewards,
+  type RewardsReconciliation,
+} from "@/lib/rewards/reconcile";
 import type { FunnelSummary } from "@/lib/ops/funnel";
 import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-config";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
@@ -52,6 +57,7 @@ export interface OwnerBriefReport extends OwnerBrief {
     pendingLiabilityMulo: number | null;
     treasuryMulo: number | null;
     treasurySol: number | null;
+    reconciliation: RewardsReconciliation;
   };
   curveProgressPct: number | null;
   intelligence: {
@@ -85,6 +91,17 @@ async function readRewardsSummary(treasuryMulo: number | null) {
     pendingRedemptions: null as number | null,
     pendingLiabilityMulo: null as number | null,
     treasuryMulo,
+    reconciliation: reconcileRewards({
+      configured: false,
+      issuedTotalPoints: null,
+      redeemedTotalBaseUnits: null,
+      paidWindowBaseUnits: null,
+      redeemListComplete: true,
+      pendingBaseUnits: null,
+      treasuryMulo: null,
+      muloPerPoint: muloPerPoint(),
+      decimals: MULOCOIN.decimals,
+    }),
   };
   if (!rewardsConfigured()) return empty;
   try {
@@ -97,15 +114,34 @@ async function readRewardsSummary(treasuryMulo: number | null) {
     ]);
     let pendingRedemptions = 0;
     let pendingLiabilityMulo = 0;
+    let pendingBaseUnits = 0;
+    let paidBaseUnits = 0;
     for (const rid of redeemIds) {
       const rec = await getJson<RedemptionRecord>(rewardKeys.redeem(rid)).catch(() => null);
+      const amt = Number(rec?.muloBaseUnits);
       if (rec?.status === "pending") {
         pendingRedemptions += 1;
         pendingLiabilityMulo += Number(rec.muloBaseUnits) / 10 ** MULOCOIN.decimals;
+        if (Number.isFinite(amt)) pendingBaseUnits += amt;
+      } else if (rec?.status === "paid" && Number.isFinite(amt)) {
+        paidBaseUnits += amt;
       }
     }
     const redeemedMulo = redeemedBase / 10 ** MULOCOIN.decimals;
     const outstandingMulo = Math.max(0, issuedTotal * muloPerPoint() - redeemedMulo);
+    // Reconciler: re-checks ledger invariants in base units (unclamped
+    // outstanding, so redeemed-exceeds-issued drift stays visible).
+    const reconciliation = reconcileRewards({
+      configured: true,
+      issuedTotalPoints: issuedTotal,
+      redeemedTotalBaseUnits: redeemedBase,
+      paidWindowBaseUnits: paidBaseUnits,
+      redeemListComplete: redeemIds.length < REDEEM_KEEP,
+      pendingBaseUnits,
+      treasuryMulo,
+      muloPerPoint: muloPerPoint(),
+      decimals: MULOCOIN.decimals,
+    });
     return {
       configured: true,
       poolUsedToday: poolUsed,
@@ -115,6 +151,7 @@ async function readRewardsSummary(treasuryMulo: number | null) {
       pendingRedemptions,
       pendingLiabilityMulo,
       treasuryMulo,
+      reconciliation,
     };
   } catch {
     return empty;
@@ -185,6 +222,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
       pendingRedemptions: rewards.pendingRedemptions,
       treasuryMulo: rewards.treasuryMulo,
     },
+    rewardsReconciliation: rewards.reconciliation,
     curveProgressPct,
   });
 

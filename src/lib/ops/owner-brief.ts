@@ -9,6 +9,7 @@
  */
 
 import type { FunnelSummary } from "./funnel";
+import type { RewardsReconciliation } from "@/lib/rewards/reconcile";
 import {
   DIVERGENCE_CRITICAL_RATE,
   DIVERGENCE_MIN_COMPARED,
@@ -34,6 +35,8 @@ export interface OwnerBriefInput {
   sourceHealth: Array<{ source: string; ok: boolean; at: number; message?: string }>;
   /** Latest run's RPC-vs-StakeWiz divergence; absent/null when never measured. */
   sourceDivergence?: SourceDivergenceStats | null;
+  /** Latest rewards-ledger reconciliation; absent/null when unconfigured. */
+  rewardsReconciliation?: RewardsReconciliation | null;
   intelligenceLastRun: number | null;
   intelligenceAlerts: number;
   durableStore: boolean;
@@ -249,6 +252,21 @@ export function detectAnomalies(input: OwnerBriefInput): BriefAnomaly[] {
         title: `${rewards.pendingRedemptions} redemption(s) awaiting payout`,
         detail: "Pending redemptions sit in the admin queue until you sign the treasury payout.",
         action: "Open /admin → Rewards Redemptions and pay or refund each pending row.",
+      });
+    }
+
+    // Reconciler: ledger invariants (paid records vs counter, pending vs
+    // outstanding, treasury coverage) re-checked every brief generation.
+    // Unavailable reconciliation is silence, never a fabricated pass.
+    const reconciliation = input.rewardsReconciliation;
+    if (reconciliation && reconciliation.status === "drift") {
+      push({
+        severity: "critical",
+        code: "REWARDS_DRIFT",
+        title: "Rewards ledger does not reconcile",
+        detail: reconciliation.drift.join(" "),
+        action:
+          "Pause new redemptions until the ledger matches: inspect /admin Rewards Redemptions, the issued/redeemed counters in Redis, and the treasury balance.",
       });
     }
   }

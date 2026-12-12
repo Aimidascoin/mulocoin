@@ -96,6 +96,37 @@ describe("detectAnomalies", () => {
     expect(anomalies.map((a) => a.code)).toContain("PENDING_REDEMPTIONS");
   });
 
+  it("flags rewards drift as critical only when reconciliation reports drift", () => {
+    const healthy = {
+      status: "ok" as const,
+      checks: {
+        paidMatchesCounter: true,
+        pendingWithinOutstanding: true,
+        treasuryCoversOutstanding: true,
+      },
+      drift: [] as string[],
+    };
+    expect(
+      detectAnomalies(baseInput({ rewardsReconciliation: healthy })).map((a) => a.code)
+    ).not.toContain("REWARDS_DRIFT");
+    expect(
+      detectAnomalies(baseInput({ rewardsReconciliation: null })).map((a) => a.code)
+    ).not.toContain("REWARDS_DRIFT");
+
+    const drifted = detectAnomalies(
+      baseInput({
+        rewardsReconciliation: {
+          ...healthy,
+          status: "drift" as const,
+          checks: { ...healthy.checks, paidMatchesCounter: false },
+          drift: ["Paid redemption records sum to 400 MULO but the counter reads 500 MULO."],
+        },
+      })
+    ).find((a) => a.code === "REWARDS_DRIFT");
+    expect(drifted?.severity).toBe("critical");
+    expect(drifted?.detail).toMatch(/counter reads 500/);
+  });
+
   it("flags low wallet conversion only with enough traffic", () => {
     const busy = summarizeFunnel(
       {
