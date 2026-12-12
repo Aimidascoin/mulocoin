@@ -41,11 +41,15 @@ could only re-mint access for the same already-entitled wallet.
 | `GET /api/ai/recommendation` | Full single recommendation + alternatives | Same (unchanged) |
 | `GET /api/ai/validators` | Top 10 rows teaser, `premiumRequired: true` | Full rows (`?all=1`) / `?limit=` |
 | `GET /api/ai/history` | Last 7 days (`servedDays`) | Requested window (≤365d) |
+| `GET/POST /api/ai/premium/watchlist` | 403 `premiumRequired` | Per-wallet watchlist (≤25 validators, Redis) |
+| `GET /api/ai/premium/alerts` | 403 `premiumRequired` | Monitoring alerts filtered to watchlist |
 
 Entitled responses are `private, no-store`; free responses keep the
 existing short CDN cache. The staking page panel (`PremiumPanel`) owns
-the unlock flow, a rankings table, and expandable per-validator history
-sparklines (free callers automatically receive the clamped window).
+the unlock flow, a rankings table with expandable per-validator history
+sparklines (free callers automatically receive the clamped window), and —
+for Pro wallets — watchlist stars with an in-app alerts feed (v1
+delivery is panel-only; Discord/email would ride the same filtered feed).
 
 ## Abuse / fairness notes
 

@@ -10,6 +10,7 @@ import {
   sparklinePoints,
 } from "@/lib/intelligence/history-chart";
 import { formatDateDMY } from "@/lib/staking/inception-growth";
+import { toggleWatchlist } from "@/lib/premium/watchlist";
 
 /**
  * SOLMINER Pro unlock + gated rankings, rendered inside the validator
@@ -108,6 +109,19 @@ export function PremiumPanel() {
   const [historyServedDays, setHistoryServedDays] = useState<number | null>(null);
   const [historyPremiumRequired, setHistoryPremiumRequired] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [watchlist, setWatchlist] = useState<string[] | null>(null);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [watchAlerts, setWatchAlerts] = useState<
+    Array<{
+      id: string;
+      level: string;
+      type: string;
+      message: string;
+      votePubkey: string;
+      timestamp: number;
+    }> | null
+  >(null);
+  const [alertsLoading, setAlertsLoading] = useState(false);
 
   // Resume a previous unlock for this wallet, if the token still validates.
   useEffect(() => {
@@ -121,6 +135,8 @@ export function PremiumPanel() {
         setExpanded(false);
         setHistoryFor(null);
         setHistoryPoints(null);
+        setWatchlist(null);
+        setWatchAlerts(null);
         return;
       }
       const stored = loadStoredToken();
@@ -299,7 +315,85 @@ export function PremiumPanel() {
     [historyFor, active, token]
   );
 
-  if (!connected || !address) return null;
+  const loadWatchlist = useCallback(async () => {
+    if (!address || !active || !token) return;
+    try {
+      const res = await fetch(
+        `/api/ai/premium/watchlist?wallet=${encodeURIComponent(address)}`,
+        { headers: { authorization: `Bearer ${token.token}` } }
+      );
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.data?.watchlist)) {
+        setWatchlist(json.data.watchlist as string[]);
+      }
+    } catch {
+      // Watchlist is optional: failures stay silent, rankings unaffected.
+    }
+  }, [address, active, token]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadWatchlist(), 0);
+    return () => clearTimeout(t);
+  }, [loadWatchlist]);
+
+  const loadAlerts = useCallback(async () => {
+    if (!address || !active || !token) return;
+    if (!watchlist?.length) {
+      setWatchAlerts([]);
+      return;
+    }
+    setAlertsLoading(true);
+    try {
+      const res = await fetch(
+        `/api/ai/premium/alerts?wallet=${encodeURIComponent(address)}`,
+        { headers: { authorization: `Bearer ${token.token}` } }
+      );
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setWatchAlerts(json.data.alerts ?? []);
+      }
+    } catch {
+      // Silent: stale/empty alerts section is acceptable on hiccups.
+    } finally {
+      setAlertsLoading(false);
+    }
+  }, [address, active, token, watchlist]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadAlerts(), 0);
+    return () => clearTimeout(t);
+  }, [loadAlerts]);
+
+  const toggleWatch = useCallback(
+    async (votePubkey: string) => {
+      if (!address || !token) return;
+      const next = toggleWatchlist(watchlist ?? [], votePubkey);
+      setWatchlist(next); // optimistic; rolled back by reload on failure
+      setWatchlistBusy(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/ai/premium/watchlist", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${token.token}`,
+          },
+          body: JSON.stringify({ wallet: address, votePubkeys: next }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error ?? `Watchlist failed (${res.status})`);
+        }
+        setWatchlist(json.data.watchlist as string[]);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        void loadWatchlist();
+      } finally {
+        setWatchlistBusy(false);
+      }
+    },
+    [address, token, watchlist, loadWatchlist]
+  );
 
   const minStakeSol = eligibility?.minStakeSol ?? 1;
   const minMuloHold = eligibility?.minMuloHold ?? 100_000;
@@ -308,6 +402,8 @@ export function PremiumPanel() {
     : null;
   const historyCoords = sortedHistory ? sparklinePoints(sortedHistory) : [];
   const historyDomain = sortedHistory ? sparklineDomain(sortedHistory) : null;
+
+  if (!connected || !address) return null;
 
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
@@ -379,11 +475,12 @@ export function PremiumPanel() {
                 key={row.votePubkey}
                 className="rounded-lg bg-black/30 border border-white/5"
               >
+                <div className="flex items-center gap-1 px-2 py-1.5">
                 <button
                   type="button"
                   onClick={() => void toggleHistory(row.votePubkey)}
                   aria-expanded={historyFor === row.votePubkey}
-                  className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left"
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-foreground truncate">
@@ -401,6 +498,31 @@ export function PremiumPanel() {
                     {formatNumber(row.score, 1)}
                   </div>
                 </button>
+                {active && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleWatch(row.votePubkey)}
+                    disabled={watchlistBusy}
+                    aria-label={
+                      watchlist?.includes(row.votePubkey)
+                        ? "Remove from watchlist"
+                        : "Add to watchlist"
+                    }
+                    title={
+                      watchlist?.includes(row.votePubkey)
+                        ? "Remove from watchlist"
+                        : "Add to watchlist"
+                    }
+                    className={`shrink-0 text-base leading-none ${
+                      watchlist?.includes(row.votePubkey)
+                        ? "text-gold"
+                        : "text-white/40 hover:text-white/70"
+                    }`}
+                  >
+                    {watchlist?.includes(row.votePubkey) ? "★" : "☆"}
+                  </button>
+                )}
+                </div>
                 {historyFor === row.votePubkey && (
                   <div className="px-2 pb-2">
                     {historyLoading ? (
@@ -472,6 +594,67 @@ export function PremiumPanel() {
               ? `Showing top ${rows.length} of ${analysed ?? "many"} analysed — unlock Pro for the full list.`
               : `Full ranked list · ${analysed ?? rows.length} validators analysed.`}
           </div>
+        </div>
+      )}
+
+      {active && watchlist !== null && (
+        <div className="space-y-1 border-t border-white/5 pt-2">
+          <div className="flex items-center justify-between">
+            <div className="text-[0.65rem] font-black tracking-[0.2em] text-gold">
+              WATCHLIST ALERTS
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadAlerts()}
+              disabled={alertsLoading}
+              className="text-[0.65rem] muted-text hover:text-foreground"
+            >
+              {alertsLoading ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+          {watchlist.length === 0 ? (
+            <div className="text-[0.68rem] muted-text">
+              Star validators in the rankings above to watch them here.
+            </div>
+          ) : alertsLoading && watchAlerts === null ? (
+            <div className="text-[0.68rem] muted-text">Loading alerts…</div>
+          ) : !watchAlerts?.length ? (
+            <div className="text-[0.68rem] muted-text">
+              No alerts for your watched validators yet. Monitoring runs
+              daily and checks score drops, delinquency, commission and
+              skip-rate changes.
+            </div>
+          ) : (
+            watchAlerts.map((alert) => (
+              <div
+                key={alert.id}
+                className="rounded-lg bg-black/30 border border-white/5 px-2 py-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-[0.62rem] font-bold ${
+                      alert.level === "CRITICAL"
+                        ? "text-red-300"
+                        : alert.level === "WARNING"
+                          ? "text-amber-200"
+                          : "text-white/60"
+                    }`}
+                  >
+                    {alert.level} · {alert.type}
+                  </span>
+                  <span className="text-[0.62rem] muted-text">
+                    {formatDateDMY(alert.timestamp)}
+                  </span>
+                </div>
+                <div className="text-[0.68rem] text-foreground/90">
+                  {alert.message}
+                </div>
+                <div className="text-[0.62rem] muted-text">
+                  {shortenAddress(alert.votePubkey)}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>
