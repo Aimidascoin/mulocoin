@@ -8,6 +8,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { trackFunnelEvent } from "@/lib/ops/track-client";
 import { TokenomicsIcon } from "@/components/ui/icons";
 
 interface QuestStatus {
@@ -154,6 +155,7 @@ export function RewardsSection() {
       if (!claimRes.ok || !claimJson?.success) {
         throw new Error(claimJson?.error ?? `Claim failed (${claimRes.status})`);
       }
+      trackFunnelEvent("reward_claimed", "/rewards");
       const earned = claimJson.data?.referralAwarded as number | undefined;
       notify({
         title: `+${quest.points} pts — ${quest.title}`,

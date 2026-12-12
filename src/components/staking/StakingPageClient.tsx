@@ -20,6 +20,7 @@ import { StakingRevenueCard } from "@/components/staking/StakingRevenueCard";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { EpochProgressPie } from "@/components/staking/EpochProgressPie";
 import { sharedGet } from "@/lib/http/shared-get";
+import { trackFunnelEvent } from "@/lib/ops/track-client";
 import {
   saveNativeRecord,
   removeNativeRecord,
@@ -428,9 +429,11 @@ export function StakingPageClient() {
         c.charCodeAt(0)
       );
       const tx = Transaction.from(bytes);
+      trackFunnelEvent("stake_prepare", "/staking");
       const sig = await sendTransaction(tx, connection, { signers: [stakeAccount] });
       setStatus("Confirming on-chain…");
       await connection.confirmTransaction(sig, "confirmed");
+      trackFunnelEvent("stake_confirmed", "/staking");
       notify({ variant: "success", title: "Delegated", message: `Stake account created. Tx: ${sig.slice(0, 8)}…` });
       setStatus(`Success. Signature: ${sig}`);
       saveNativeRecord({

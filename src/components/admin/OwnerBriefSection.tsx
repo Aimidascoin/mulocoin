@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatNumber } from "@/lib/formatting";
+import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
+import type { RunCostStats } from "@/lib/intelligence/run-cost";
+import type { RewardsReconciliation } from "@/lib/rewards/reconcile";
 
 interface Credentials {
   address: string;
@@ -46,6 +49,7 @@ interface BriefData {
     pendingLiabilityMulo: number | null;
     treasuryMulo: number | null;
     treasurySol: number | null;
+    reconciliation: RewardsReconciliation;
   };
   curveProgressPct: number | null;
   intelligence: {
@@ -55,6 +59,10 @@ interface BriefData {
     lastRun: number | null;
     runs: number;
     storePath: string;
+    sourceDivergence: SourceDivergenceStats | null;
+    latestRunCost: RunCostStats | null;
+    storeReadBytes: number | null;
+    storeWriteBytes: number | null;
   } | null;
   ops: { durableStore: boolean; redisConfigured: boolean; alertsConfigured: boolean; cronSecretConfigured: boolean };
   fees: { stakingDepositFeeBps: number; tradingPartnerFeeRatioConfigured: boolean };
@@ -121,6 +129,10 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
 
   const f = data?.funnel7d;
   const change = f?.previous.pageViewChangePct;
+  const divergence = data?.intelligence?.sourceDivergence ?? null;
+  const divergenceOk =
+    !divergence || divergence.compared < 50 || divergence.rate <= 0.05;
+  const runCost = data?.intelligence?.latestRunCost ?? null;
 
   return (
     <GlassCard>
@@ -235,6 +247,37 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
                 data.intelligence
                   ? `${formatNumber(data.intelligence.validatorsTracked, 0)} validators · ${formatNumber(data.intelligence.runs, 0)} runs`
                   : "Store unreadable"
+              }
+            />
+            {data.rewards.configured && (
+              <CheckRow
+                label="Rewards reconciler"
+                ok={data.rewards.reconciliation?.status === "ok"}
+                detail={
+                  data.rewards.reconciliation?.status === "drift"
+                    ? (data.rewards.reconciliation.drift[0] ?? "drift detected")
+                    : data.rewards.reconciliation?.status === "ok"
+                      ? "ledger invariants hold"
+                      : "unavailable"
+                }
+              />
+            )}
+            <CheckRow
+              label="Source divergence (RPC vs StakeWiz)"
+              ok={divergenceOk}
+              detail={
+                divergence
+                  ? `${divergence.divergent}/${divergence.compared} divergent (${(divergence.rate * 100).toFixed(1)}%) · coverage ${(divergence.coverage * 100).toFixed(0)}%`
+                  : "not measured yet"
+              }
+            />
+            <CheckRow
+              label="Latest monitoring run cost"
+              ok={runCost !== null}
+              detail={
+                runCost
+                  ? `${formatNumber(runCost.durationMs, 0)}ms · ${runCost.rpcCalls} RPC · ${formatNumber(runCost.enrichmentBytes / 1024, 0)}KB enrichment${runCost.storeDocBytes ? ` · ${formatNumber(runCost.storeDocBytes / 1024, 0)}KB store` : ""}`
+                  : "first measured run pending"
               }
             />
             <p className="muted-text text-xs mt-3">

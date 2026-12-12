@@ -20,6 +20,7 @@ import {
   dispatchWatchlistAlerts,
   type AlertDeliveryStats,
 } from "@/services/premium/alert-delivery";
+import { funnelStore } from "@/services/ops/funnel-store";
 import { fetchLiveValidators } from "./data-source";
 import { intelligenceStore } from "./history-store";
 import { enrichWithHistory } from "./recommendation-service";
@@ -116,6 +117,12 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
     cost,
   });
   await intelligenceStore.appendAlerts(alerts);
+
+  // Funnel: count generated monitoring alerts (aggregate counters only).
+  // record() fails soft internally; never blocks the run.
+  for (let i = 0; i < alerts.length; i += 1) {
+    await funnelStore.record({ event: "alert_created" });
+  }
 
   // Pro watchlist delivery: best-effort batched Discord posts to watching
   // wallets that stored a webhook. Never fails the monitoring run.
