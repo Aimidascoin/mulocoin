@@ -52,7 +52,10 @@ memory and are lost on cold start; the brief reports
 - Cost trend (cost optimizer v1): each run stamps duration, RPC calls and
   enrichment payload bytes on its source-health entry. The brief warns
   (`COST_SPIKE`) when the latest run exceeds twice the trailing median
-  duration. Persistence-write cost is not yet measured (v2).
+  duration. Recommendation appends are deduped (same primary+commission
+  within 1h skipped — each append rewrites the whole store document), and
+  last read/write document bytes are exposed in the brief status.
+  Per-run write attribution remains future work.
 - Setup checklist: durable Redis, `OPS_ALERT_WEBHOOK_URL`, `CRON_SECRET`,
   rewards ledger configured.
 - Funnel conversions (7d vs previous 7d): page views, wallet-connect rate,

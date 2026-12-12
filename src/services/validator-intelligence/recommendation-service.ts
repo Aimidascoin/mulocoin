@@ -22,7 +22,49 @@ import {
   fetchLiveValidators,
   fetchVoteAccountEvidence,
 } from "./data-source";
-import { intelligenceStore } from "./history-store";
+import {
+  intelligenceStore,
+  type StoredRecommendation,
+} from "./history-store";
+
+/**
+ * Recommendation appends are deduped within this window: every append
+ * rewrites the whole intelligence store document, and public staking-page
+ * views repeat the same primary recommendation many times per hour.
+ */
+export const RECOMMENDATION_DEDUPE_MS = 60 * 60 * 1000;
+
+export interface RecommendationCandidate {
+  profile: string;
+  votePubkey: string;
+  commission: number;
+}
+
+/**
+ * True when a recommendation record should be persisted. Skips only when
+ * the latest record for the same profile already carries the same primary
+ * validator with the same commission inside the dedupe window.
+ */
+export function shouldAppendRecommendation(
+  latest: ReadonlyArray<{
+    profile: string;
+    votePubkey: string;
+    commission: number;
+    timestamp: number;
+  }>,
+  candidate: RecommendationCandidate,
+  now: number
+): boolean {
+  const prev = latest.find((r) => r.profile === candidate.profile);
+  if (!prev) return true;
+  if (
+    prev.votePubkey !== candidate.votePubkey ||
+    prev.commission !== candidate.commission
+  ) {
+    return true;
+  }
+  return now - prev.timestamp >= RECOMMENDATION_DEDUPE_MS;
+}
 
 assertServerOnly();
 
@@ -115,7 +157,7 @@ export async function recommend(
   });
 
   if (recommendation.primary) {
-    await intelligenceStore.appendRecommendation({
+    const record: StoredRecommendation = {
       id: `${recommendation.generatedAt}-${recommendation.primary.validator.votePubkey}`,
       timestamp: recommendation.generatedAt,
       profile,
@@ -128,7 +170,16 @@ export async function recommend(
       alternatives: recommendation.alternatives.map(
         (a) => a.validator.votePubkey
       ),
-    });
+    };
+    // Dedupe: identical primary recommendations within the window would
+    // each force a whole-store rewrite. A failed dedupe read fails open
+    // (append as before) so recommendation history is never lost to it.
+    const recent = await intelligenceStore
+      .getRecommendations(10)
+      .catch(() => [] as StoredRecommendation[]);
+    if (shouldAppendRecommendation(recent, record, recommendation.generatedAt)) {
+      await intelligenceStore.appendRecommendation(record);
+    }
   }
 
   return {

@@ -77,17 +77,22 @@ export interface HistoryPersistence {
   /** Apply a mutation atomically; the adapter retries on concurrent writes. */
   mutate<T>(mutator: (data: StoreData) => T | Promise<T>): Promise<T>;
   reset(): Promise<void>;
+  /** Last observed whole-document sizes in bytes (cost visibility). */
+  stats?(): { readBytes: number | null; writeBytes: number | null };
 }
 
 /** Local JSON file with an in-memory cache and a serialised write queue. */
 export function createFilePersistence(storePath: string): HistoryPersistence {
   let cache: StoreData | null = null;
   let writeQueue: Promise<void> = Promise.resolve();
+  let lastReadBytes: number | null = null;
+  let lastWriteBytes: number | null = null;
 
   async function load(): Promise<StoreData> {
     if (cache) return cache;
     try {
       const raw = await fs.readFile(storePath, "utf8");
+      lastReadBytes = raw.length;
       const parsed = JSON.parse(raw) as Partial<StoreData>;
       cache = {
         ...EMPTY_STORE,
@@ -108,7 +113,9 @@ export function createFilePersistence(storePath: string): HistoryPersistence {
     writeQueue = writeQueue.then(async () => {
       try {
         await fs.mkdir(path.dirname(storePath), { recursive: true });
-        await fs.writeFile(storePath, JSON.stringify(data), "utf8");
+        const text = JSON.stringify(data);
+        lastWriteBytes = text.length;
+        await fs.writeFile(storePath, text, "utf8");
       } catch (err) {
         // Never let persistence break the request path.
         console.error(
@@ -131,12 +138,15 @@ export function createFilePersistence(storePath: string): HistoryPersistence {
     },
     async reset() {
       cache = { ...EMPTY_STORE };
+      lastReadBytes = null;
+      lastWriteBytes = null;
       try {
         await fs.unlink(storePath);
       } catch {
         /* ignore */
       }
     },
+    stats: () => ({ readBytes: lastReadBytes, writeBytes: lastWriteBytes }),
   };
 }
 
@@ -146,8 +156,12 @@ const MAX_CAS_ATTEMPTS = 5;
 export function createRedisPersistence(
   key = "mulo:intelligence:store"
 ): HistoryPersistence {
+  let lastReadBytes: number | null = null;
+  let lastWriteBytes: number | null = null;
+
   async function read(): Promise<StoreData> {
     const raw = await redisGet(key);
+    lastReadBytes = raw ? raw.length : 0;
     if (!raw) return { ...EMPTY_STORE, snapshots: [], alerts: [], recommendations: [], sourceHealth: [] };
     try {
       const parsed = JSON.parse(raw) as Partial<StoreData>;
@@ -176,18 +190,19 @@ export function createRedisPersistence(
           ...current,
           casVersion: expected + 1,
         };
-        const ok = await redisCompareAndSet(
-          key,
-          JSON.stringify(document),
-          expected
-        );
+        const serialized = JSON.stringify(document);
+        lastWriteBytes = serialized.length;
+        const ok = await redisCompareAndSet(key, serialized, expected);
         if (ok) return next;
       }
       throw new Error("History store is busy; retry the request.");
     },
     async reset() {
+      lastReadBytes = null;
+      lastWriteBytes = null;
       await redisDel(key);
     },
+    stats: () => ({ readBytes: lastReadBytes, writeBytes: lastWriteBytes }),
   };
 }
 

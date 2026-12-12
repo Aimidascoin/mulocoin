@@ -94,4 +94,25 @@ describe("redis history persistence", () => {
     state.configured = false;
     expect(createDefaultPersistence().label).toContain("solminer-intelligence.json");
   });
+
+  it("reports last read and write document byte sizes", async () => {
+    const store = createRedisPersistence(KEY);
+    state.raw = JSON.stringify({
+      version: 1,
+      snapshots: [],
+      alerts: [],
+      recommendations: [],
+      sourceHealth: [],
+      lastRun: null,
+      runs: 5,
+    });
+    await store.read();
+    expect(store.stats?.().readBytes).toBe(state.raw.length);
+
+    await store.mutate((data) => {
+      data.runs = 6;
+    });
+    expect(store.stats?.().writeBytes).toBe(state.raw.length);
+    expect(store.stats?.().writeBytes).toBeGreaterThan(0);
+  });
 });

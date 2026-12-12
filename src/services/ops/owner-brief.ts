@@ -73,6 +73,8 @@ export interface OwnerBriefReport extends OwnerBrief {
     storePath: string;
     sourceDivergence: SourceDivergenceStats | null;
     latestRunCost: RunCostStats | null;
+    storeReadBytes: number | null;
+    storeWriteBytes: number | null;
   } | null;
   ops: {
     durableStore: boolean;
@@ -260,6 +262,8 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
           storePath: storeStatus.storePath,
           sourceDivergence,
           latestRunCost,
+          storeReadBytes: storeStatus.storeReadBytes,
+          storeWriteBytes: storeStatus.storeWriteBytes,
         }
       : null,
     ops: {

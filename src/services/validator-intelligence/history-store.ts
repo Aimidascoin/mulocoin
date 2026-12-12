@@ -134,8 +134,11 @@ export const intelligenceStore = {
     runs: number;
     sourceHealth: SourceHealth[];
     storePath: string;
+    storeReadBytes: number | null;
+    storeWriteBytes: number | null;
   }> {
     const data = await persistence.read();
+    const byteStats = persistence.stats?.() ?? { readBytes: null, writeBytes: null };
     const validators = new Set(data.snapshots.map((s) => s.votePubkey));
     return {
       snapshots: data.snapshots.length,
@@ -145,6 +148,8 @@ export const intelligenceStore = {
       runs: data.runs,
       sourceHealth: data.sourceHealth.slice(-20).reverse(),
       storePath: persistence.label,
+      storeReadBytes: byteStats.readBytes,
+      storeWriteBytes: byteStats.writeBytes,
     };
   },
 

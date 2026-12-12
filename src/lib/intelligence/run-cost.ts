@@ -8,8 +8,10 @@
  * compares the latest run against the trailing median and warns on a
  * sustained spike — relative trends need no absolute budget guess.
  *
- * Known blind spot (v2): persistence writes (whole-document store rewrites,
- * including one per public recommendation view) are not measured here.
+ * Known blind spot: persistence writes (whole-document store rewrites) are
+ * not attributed per run here. Mitigations shipped separately: recommendation
+ * appends are deduped (recommendation-service), and last read/write document
+ * bytes are exposed via store status.
  */
 
 export interface RunCostStats {
