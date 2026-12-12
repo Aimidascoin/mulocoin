@@ -21,6 +21,7 @@ import type { ValidatorAlert } from "@/lib/intelligence/types";
 import {
   buildDiscordAlertPayload,
   isDiscordDeliverableLevel,
+  type DiscordWebhookPayload,
 } from "@/lib/premium/delivery";
 import { diffWatchlist } from "@/lib/premium/watchlist";
 import { getWatchlist } from "./watchlist";
@@ -126,6 +127,70 @@ export interface AlertDeliveryStats {
   failed: number;
 }
 
+async function postToWebhook(
+  url: string,
+  payload: DiscordWebhookPayload
+): Promise<{ ok: boolean; status: number | null }> {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    return { ok: res.ok, status: res.status };
+  } catch {
+    return { ok: false, status: null };
+  }
+}
+
+export type SendTestResult =
+  | { sent: true; status: number }
+  | {
+      sent: false;
+      status: number | null;
+      reason: "not_configured" | "rejected" | "unreachable";
+      error: string;
+    };
+
+/** Sends a test message to the wallet's stored Discord webhook, if any. */
+export async function sendTestAlert(wallet: string): Promise<SendTestResult> {
+  const url = await getUserWebhook(wallet);
+  if (!url) {
+    return {
+      sent: false,
+      status: null,
+      reason: "not_configured",
+      error: "No Discord webhook configured for this wallet.",
+    };
+  }
+  const payload = buildDiscordAlertPayload([
+    {
+      level: "INFORMATION",
+      type: "TEST",
+      message:
+        "MuloCoin SOLMINER Pro: Discord alert delivery is connected. Critical and warning watchlist alerts will arrive here after daily monitoring runs.",
+      votePubkey: "",
+      timestamp: Date.now(),
+    },
+  ]);
+  const { ok, status } = await postToWebhook(url, payload);
+  if (ok && status !== null) return { sent: true, status };
+  return status !== null
+    ? {
+        sent: false,
+        status,
+        reason: "rejected",
+        error: `Discord rejected the test message (${status}). Check the webhook URL.`,
+      }
+    : {
+        sent: false,
+        status: null,
+        reason: "unreachable",
+        error: "Could not reach Discord. Check the webhook URL.",
+      };
+}
+
 export async function dispatchWatchlistAlerts(
   alerts: readonly ValidatorAlert[]
 ): Promise<AlertDeliveryStats> {
@@ -159,23 +224,17 @@ export async function dispatchWatchlistAlerts(
   for (const [wallet, walletAlerts] of byWallet) {
     const url = await getUserWebhook(wallet).catch(() => null);
     if (!url) continue;
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(buildDiscordAlertPayload(walletAlerts)),
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-      });
-      if (res.ok) {
-        stats.sent += 1;
-      } else {
-        stats.failed += 1;
-        console.warn(
-          `[premium-alerts] Discord delivery failed (${res.status}) for a watchlist wallet`
-        );
-      }
-    } catch {
+    const { ok, status } = await postToWebhook(
+      url,
+      buildDiscordAlertPayload(walletAlerts)
+    );
+    if (ok) {
+      stats.sent += 1;
+    } else {
       stats.failed += 1;
+      console.warn(
+        `[premium-alerts] Discord delivery failed (${status ?? "network"}) for a watchlist wallet`
+      );
     }
   }
   return stats;

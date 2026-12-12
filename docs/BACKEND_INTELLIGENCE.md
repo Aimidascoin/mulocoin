@@ -32,8 +32,10 @@ analytics script is loaded.
 ## Storage
 
 Durable (Upstash Redis key `mulo:ops:funnel:v1`) when
-`UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are configured — the same
-credentials as the rewards ledger. Without Redis, aggregates live in instance
+`UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` are configured — or the
+equivalent `KV_REST_API_URL`/`KV_REST_API_TOKEN` pair from a Vercel
+Marketplace install (matched-pair resolution in `src/lib/redis-rest.ts`;
+the read-only KV token is never used). Without Redis, aggregates live in instance
 memory and are lost on cold start; the brief reports
 `STORE_NOT_DURABLE` until Redis is provisioned.
 

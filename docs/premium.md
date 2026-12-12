@@ -44,6 +44,8 @@ could only re-mint access for the same already-entitled wallet.
 | `GET/POST /api/ai/premium/watchlist` | 403 `premiumRequired` | Per-wallet watchlist (≤25 validators, Redis) |
 | `GET /api/ai/premium/alerts` | 403 `premiumRequired` | Monitoring alerts filtered to watchlist |
 | `GET/POST/DELETE /api/ai/premium/webhook` | 403 `premiumRequired` | Own Discord webhook (write-only, never echoed) |
+| `POST /api/ai/premium/webhook/test` | 403 `premiumRequired` | Sends a test message to the stored webhook |
+| `GET /api/ai/premium/progress` | Public | Stake+hold legs vs thresholds (public chain data) |
 
 Entitled responses are `private, no-store`; free responses keep the
 existing short CDN cache. The staking page panel (`PremiumPanel`) owns
@@ -51,7 +53,8 @@ the unlock flow, a rankings table with expandable per-validator history
 sparklines (free callers automatically receive the clamped window), and —
 for Pro wallets — watchlist stars with an in-app alerts feed plus optional
 delivery of critical/warning alerts to the wallet's own Discord webhook
-(batched once per daily run; email remains future work).
+(batched once per daily run, testable on demand via the panel's test-send;
+email remains future work).
 
 ## Abuse / fairness notes
 

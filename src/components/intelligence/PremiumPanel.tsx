@@ -390,6 +390,32 @@ export function PremiumPanel() {
     return () => clearTimeout(t);
   }, [loadWebhookStatus]);
 
+  // Proactive eligibility progress for connected wallets that have not
+  // unlocked yet (public chain data via /api/ai/premium/progress).
+  useEffect(() => {
+    if (!address || active) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch(
+            `/api/ai/premium/progress?wallet=${encodeURIComponent(address)}`
+          );
+          const json = await res.json().catch(() => null);
+          if (!cancelled && res.ok && json?.success) {
+            setEligibility(json.data as PremiumEligibilityInfo);
+          }
+        } catch {
+          // Informational only; silent on failures.
+        }
+      })();
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [address, active]);
+
   const saveWebhook = useCallback(async () => {
     if (!address || !token || !webhookInput.trim()) return;
     setWebhookBusy(true);
@@ -448,6 +474,37 @@ export function PremiumPanel() {
       setWebhookBusy(false);
     }
   }, [address, token]);
+
+  const sendTestAlert = useCallback(async () => {
+    if (!address || !token) return;
+    setWebhookBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ai/premium/webhook/test", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token.token}`,
+        },
+        body: JSON.stringify({ wallet: address }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? `Test failed (${res.status})`);
+      }
+      notify({
+        title: "Test alert sent",
+        message: "Check your Discord channel for the test message.",
+        variant: "success",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      notify({ title: "Test failed", message, variant: "error" });
+    } finally {
+      setWebhookBusy(false);
+    }
+  }, [address, token, notify]);
 
   const toggleWatch = useCallback(
     async (votePubkey: string) => {
@@ -759,6 +816,14 @@ export function PremiumPanel() {
               <span className="text-[0.68rem] text-emerald-300">
                 Webhook connected
               </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={sendTestAlert}
+                disabled={webhookBusy}
+              >
+                Send test alert
+              </Button>
               <Button
                 size="sm"
                 variant="ghost"
