@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { scoredValidators } from "@/services/validator-intelligence/recommendation-service";
+import { getPremiumWallet } from "@/lib/premium/auth";
+import { FREE_ROWS_LIMIT } from "@/lib/premium/config";
 import { cdnCacheHeaders } from "@/lib/http-cache";
 import type { ValidatorScore } from "@/lib/intelligence/types";
 
@@ -12,10 +14,19 @@ export async function GET(request: Request) {
   const all = url.searchParams.get("all") === "1";
   const force = url.searchParams.get("force") === "1";
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 50;
+  // SOLMINER Pro gate: without a valid entitlement token the full ranking
+  // is truncated to a free teaser; the single-recommendation endpoint
+  // stays fully free.
+  const premium = getPremiumWallet(request) !== null;
 
   try {
     const data = await scoredValidators({ force });
-    const rows = (all ? data.rows : data.rows.slice(0, limit)).map((row) => ({
+    const visibleRows = premium
+      ? all
+        ? data.rows
+        : data.rows.slice(0, limit)
+      : data.rows.slice(0, FREE_ROWS_LIMIT);
+    const rows = visibleRows.map((row) => ({
       votePubkey: row.validator.votePubkey,
       nodePubkey: row.validator.nodePubkey,
       name: row.validator.name ?? null,
@@ -45,13 +56,19 @@ export async function GET(request: Request) {
           stale: data.stale,
           warnings: data.warnings,
           historyCoverage: data.historyCoverage,
+          premiumRequired: !premium,
           analysed: data.rows.length,
           methodologyVersion:
             data.rows[0]?.score.methodologyVersion ?? null,
           networkStakeLamports: data.networkStakeLamports,
         },
       },
-      { headers: cdnCacheHeaders(30, { maxAge: 0 }) }
+      {
+        // Entitled responses are per-wallet: never shared-cache them.
+        headers: premium
+          ? { "cache-control": "private, no-store" }
+          : cdnCacheHeaders(30, { maxAge: 0 }),
+      }
     );
   } catch (err) {
     console.error("[ai/validators] failed:", err);

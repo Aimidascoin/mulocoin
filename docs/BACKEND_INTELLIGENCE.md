@@ -86,4 +86,6 @@ fails the monitoring run.
 - Search Console query mining → next learn-guide topics (needs a
   Search Console API token; drafts stay human-approved).
 - User-visible premium alerts/insight tiers tied to $MULO holdings/fees.
+  (v1 shipped — stake-or-hold SOLMINER Pro gating rankings/history; see
+  `docs/premium.md`. Watchlist alerts remain future work.)
 - A true LLM narrator, constrained to the brief's structured fields only.

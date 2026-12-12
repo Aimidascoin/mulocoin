@@ -5,6 +5,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { formatNumber, formatSolShort, shortenAddress } from "@/lib/formatting";
+import { PremiumPanel } from "./PremiumPanel";
 import {
   RECOMMENDATION_PROFILES,
   type RecommendationProfile,
@@ -457,6 +458,8 @@ export function ValidatorIntelligencePanel({
           No eligible validator currently meets the recommendation requirements.
         </div>
       )}
+
+      <PremiumPanel />
 
       <p className="text-[0.6rem] muted-text border-t border-white/5 pt-2">
         SOLMINER scores are independently calculated from live mainnet evidence.

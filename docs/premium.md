@@ -1,0 +1,56 @@
+# SOLMINER Pro (premium AI) — v1
+
+Owner decision (2026-12-12): **stake-or-hold access, rankings+history
+gated, moderate threshold.** The single recommended validator (and named
+best picks) stay free forever; depth is the premium surface.
+
+## Access model
+
+A connected wallet qualifies when EITHER leg passes (checked server-side
+at unlock time):
+
+- **Stake:** native delegated SOL + liquid (mSOL/JitoSOL) SOL equivalent
+  via MuloCoin positions ≥ `PREMIUM_MIN_STAKE_SOL` (default **1 SOL**).
+- **Hold:** total MULO across the wallet's token accounts ≥
+  `PREMIUM_MIN_MULO_HOLD` (default **100,000 MULO**).
+
+Both thresholds are env-tunable (`src/lib/premium/config.ts`); invalid
+values fall back to defaults.
+
+## Auth flow (mirrors the rewards challenge pattern)
+
+1. `POST /api/ai/premium/challenge {wallet}` → 10-minute sign-to-prove
+   challenge (`MuloCoin SOLMINER Pro` message, HMAC nonce token).
+2. Wallet signs the message; `POST /api/ai/premium/verify
+   {wallet, challenge, signature}` (hex or base64) verifies Ed25519,
+   re-checks eligibility, and mints a **24h entitlement token**
+   (HMAC, domain-separated purpose). Ineligible wallets get their current
+   legs back (`stakeSol`, `muloBalance`, thresholds) to show progress.
+3. `GET /api/ai/premium/status?wallet=` + `Authorization: Bearer <token>`
+   validates signature/expiry/wallet-match for session resume.
+
+Secrets: `PREMIUM_AUTH_SECRET` (falls back to
+`REWARDS_CHALLENGE_SECRET`, then the Helius-derived fallback, mirroring
+rewards). Nonces are stateless within their 10-minute window — a replay
+could only re-mint access for the same already-entitled wallet.
+
+## Gating behaviour
+
+| Endpoint | Free | Pro (valid token) |
+|---|---|---|
+| `GET /api/ai/recommendation` | Full single recommendation + alternatives | Same (unchanged) |
+| `GET /api/ai/validators` | Top 10 rows teaser, `premiumRequired: true` | Full rows (`?all=1`) / `?limit=` |
+| `GET /api/ai/history` | Last 7 days (`servedDays`) | Requested window (≤365d) |
+
+Entitled responses are `private, no-store`; free responses keep the
+existing short CDN cache. The staking page panel (`PremiumPanel`) owns
+the unlock flow and a rankings table; history-chart UI is future work.
+
+## Abuse / fairness notes
+
+- Entitlement is per-wallet and non-transferable; Sybil cost is the
+  threshold itself. Balance/stake volatility inside the 24h token window
+  is accepted in v1; re-verification is one signature.
+- Gating is depth, not safety: free users keep the recommendation, named
+  bests, scores and the top-10 teaser.
+- The Owner Daily Brief and all admin surfaces are never premium-gated.
