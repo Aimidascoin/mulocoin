@@ -80,6 +80,7 @@ describe("SOLMINER intelligence database adapter", () => {
     const status = await store.getStatus();
     expect(status.sourceHealth[0].cost).toEqual(cost);
     expect(status.storeWriteBytes).toBeGreaterThan(0);
+    expect(await store.documentBytes()).toBeGreaterThan(0);
   });
 
   it("deduplicates snapshots taken within six hours", async () => {

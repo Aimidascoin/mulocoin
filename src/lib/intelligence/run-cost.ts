@@ -8,10 +8,10 @@
  * compares the latest run against the trailing median and warns on a
  * sustained spike — relative trends need no absolute budget guess.
  *
- * Known blind spot: persistence writes (whole-document store rewrites) are
- * not attributed per run here. Mitigations shipped separately: recommendation
- * appends are deduped (recommendation-service), and last read/write document
- * bytes are exposed via store status.
+ * Persistence writes are whole-document rewrites; runs stamp the document
+ * size measured just before their append (`storeDocBytes`) as the
+ * attribution proxy. Recommendation appends are deduped separately
+ * (recommendation-service), and last read/write bytes surface in status.
  */
 
 export interface RunCostStats {
@@ -22,6 +22,12 @@ export interface RunCostStats {
   /** StakeWiz JSON payload bytes (0 when enrichment unavailable). */
   enrichmentBytes: number;
   validatorsAnalysed: number;
+  /**
+   * Intelligence store document bytes measured just before this run's
+   * append (proxy for the whole-document rewrite the append triggers).
+   * Absent on runs recorded before cost v2.1.
+   */
+  storeDocBytes?: number;
 }
 
 export interface CostTrend {

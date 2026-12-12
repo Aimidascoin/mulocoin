@@ -89,11 +89,16 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
 
   // Cost measured over fetch+score (before persistence writes, so runs stay
   // comparable); persisted on the run's source-health entry for trending.
+  // storeDocBytes attributes the whole-document rewrite this append triggers.
+  const storeDocBytes = await intelligenceStore
+    .documentBytes()
+    .catch(() => undefined);
   const cost: RunCostStats = {
     durationMs: Date.now() - startedAt,
     rpcCalls: live.rpcCalls,
     enrichmentBytes: live.enrichmentBytes,
     validatorsAnalysed: snapshots.length,
+    ...(storeDocBytes !== undefined ? { storeDocBytes } : {}),
   };
 
   const { added } = await intelligenceStore.appendSnapshots(snapshots, {

@@ -5,6 +5,11 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/Button";
 import { formatNumber, formatSolShort, shortenAddress } from "@/lib/formatting";
+import {
+  sparklineDomain,
+  sparklinePoints,
+} from "@/lib/intelligence/history-chart";
+import { formatDateDMY } from "@/lib/staking/inception-growth";
 
 /**
  * SOLMINER Pro unlock + gated rankings, rendered inside the validator
@@ -96,6 +101,13 @@ export function PremiumPanel() {
   const [analysed, setAnalysed] = useState<number | null>(null);
   const [premiumRequired, setPremiumRequired] = useState(false);
   const [rowsLoading, setRowsLoading] = useState(false);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [historyPoints, setHistoryPoints] = useState<
+    Array<{ timestamp: number; score: number }> | null
+  >(null);
+  const [historyServedDays, setHistoryServedDays] = useState<number | null>(null);
+  const [historyPremiumRequired, setHistoryPremiumRequired] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   // Resume a previous unlock for this wallet, if the token still validates.
   useEffect(() => {
@@ -107,6 +119,8 @@ export function PremiumPanel() {
         setEligibility(null);
         setRows(null);
         setExpanded(false);
+        setHistoryFor(null);
+        setHistoryPoints(null);
         return;
       }
       const stored = loadStoredToken();
@@ -244,10 +258,56 @@ export function PremiumPanel() {
     }
   }, [active, token]);
 
+  const toggleHistory = useCallback(
+    async (votePubkey: string) => {
+      if (historyFor === votePubkey) {
+        setHistoryFor(null);
+        return;
+      }
+      setHistoryFor(votePubkey);
+      setHistoryPoints(null);
+      setHistoryLoading(true);
+      setError(null);
+      try {
+        const headers: Record<string, string> = {};
+        if (active && token) headers.authorization = `Bearer ${token.token}`;
+        const res = await fetch(
+          `/api/ai/history?votePubkey=${encodeURIComponent(votePubkey)}&days=90`,
+          { headers }
+        );
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error ?? `History failed (${res.status})`);
+        }
+        const raw = (json.data?.history ?? []) as Array<{
+          timestamp: number;
+          score: number;
+        }>;
+        setHistoryPoints(
+          raw.map((p) => ({ timestamp: p.timestamp, score: p.score }))
+        );
+        setHistoryServedDays(
+          typeof json.data?.days === "number" ? json.data.days : null
+        );
+        setHistoryPremiumRequired(Boolean(json.data?.premiumRequired));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [historyFor, active, token]
+  );
+
   if (!connected || !address) return null;
 
   const minStakeSol = eligibility?.minStakeSol ?? 1;
   const minMuloHold = eligibility?.minMuloHold ?? 100_000;
+  const sortedHistory = historyPoints
+    ? [...historyPoints].sort((a, b) => a.timestamp - b.timestamp)
+    : null;
+  const historyCoords = sortedHistory ? sparklinePoints(sortedHistory) : [];
+  const historyDomain = sortedHistory ? sparklineDomain(sortedHistory) : null;
 
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
@@ -317,23 +377,93 @@ export function PremiumPanel() {
             {rows.map((row, index) => (
               <div
                 key={row.votePubkey}
-                className="flex items-center justify-between gap-2 rounded-lg bg-black/30 border border-white/5 px-2 py-1.5"
+                className="rounded-lg bg-black/30 border border-white/5"
               >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-foreground truncate">
-                    #{index + 1} {row.name || shortenAddress(row.votePubkey)}
+                <button
+                  type="button"
+                  onClick={() => void toggleHistory(row.votePubkey)}
+                  aria-expanded={historyFor === row.votePubkey}
+                  className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground truncate">
+                      #{index + 1} {row.name || shortenAddress(row.votePubkey)}
+                    </div>
+                    <div className="text-[0.62rem] muted-text">
+                      {row.commission}% commission ·{" "}
+                      {row.netApyPct !== null
+                        ? `${formatNumber(row.netApyPct, 2)}% APY`
+                        : "APY --"}{" "}
+                      · {row.confidence}
+                    </div>
                   </div>
-                  <div className="text-[0.62rem] muted-text">
-                    {row.commission}% commission ·{" "}
-                    {row.netApyPct !== null
-                      ? `${formatNumber(row.netApyPct, 2)}% APY`
-                      : "APY --"}{" "}
-                    · {row.confidence}
+                  <div className="text-sm font-bold text-gold tabular-nums">
+                    {formatNumber(row.score, 1)}
                   </div>
-                </div>
-                <div className="text-sm font-bold text-gold tabular-nums">
-                  {formatNumber(row.score, 1)}
-                </div>
+                </button>
+                {historyFor === row.votePubkey && (
+                  <div className="px-2 pb-2">
+                    {historyLoading ? (
+                      <div className="text-[0.68rem] muted-text">
+                        Loading history…
+                      </div>
+                    ) : !sortedHistory || sortedHistory.length < 2 ? (
+                      <div className="text-[0.68rem] muted-text">
+                        Not enough history yet — daily snapshots are
+                        accumulating ({sortedHistory?.length ?? 0}{" "}
+                        {(sortedHistory?.length ?? 0) === 1 ? "point" : "points"} so
+                        far).
+                      </div>
+                    ) : (
+                      <>
+                        <svg
+                          viewBox="0 0 100 32"
+                          preserveAspectRatio="none"
+                          className="w-full h-10 text-gold"
+                          role="img"
+                          aria-label="Validator score history"
+                        >
+                          <polyline
+                            points={historyCoords
+                              .map((p) => `${p.x},${p.y}`)
+                              .join(" ")}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                          />
+                        </svg>
+                        <div className="flex justify-between gap-2 text-[0.62rem] muted-text tabular-nums">
+                          <span>
+                            {formatDateDMY(sortedHistory[0].timestamp)} ·{" "}
+                            {formatNumber(sortedHistory[0].score, 1)}
+                          </span>
+                          {historyDomain && (
+                            <span>
+                              range {formatNumber(historyDomain.min, 1)}–
+                              {formatNumber(historyDomain.max, 1)}
+                            </span>
+                          )}
+                          <span>
+                            {formatDateDMY(
+                              sortedHistory[sortedHistory.length - 1].timestamp
+                            )}{" "}
+                            ·{" "}
+                            {formatNumber(
+                              sortedHistory[sortedHistory.length - 1].score,
+                              1
+                            )}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {!historyLoading && historyPremiumRequired && (
+                      <div className="text-[0.62rem] text-amber-200/80">
+                        Showing last {historyServedDays ?? 7} days — Pro
+                        unlocks 90 days.
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -153,6 +153,15 @@ export const intelligenceStore = {
     };
   },
 
+  /**
+   * Current whole-document size in bytes (serialized store). Measured by
+   * monitoring runs to attribute persistence-write cost; daily cadence only.
+   */
+  async documentBytes(): Promise<number> {
+    const data = await persistence.read();
+    return JSON.stringify(data).length;
+  },
+
   /** Test/operator helper — clears the active backend. */
   async reset(): Promise<void> {
     await persistence.reset();

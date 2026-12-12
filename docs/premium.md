@@ -44,7 +44,8 @@ could only re-mint access for the same already-entitled wallet.
 
 Entitled responses are `private, no-store`; free responses keep the
 existing short CDN cache. The staking page panel (`PremiumPanel`) owns
-the unlock flow and a rankings table; history-chart UI is future work.
+the unlock flow, a rankings table, and expandable per-validator history
+sparklines (free callers automatically receive the clamped window).
 
 ## Abuse / fairness notes
 
