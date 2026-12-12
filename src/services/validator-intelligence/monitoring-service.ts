@@ -16,6 +16,10 @@ import {
 } from "@/lib/intelligence/types";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import type { RunCostStats } from "@/lib/intelligence/run-cost";
+import {
+  dispatchWatchlistAlerts,
+  type AlertDeliveryStats,
+} from "@/services/premium/alert-delivery";
 import { fetchLiveValidators } from "./data-source";
 import { intelligenceStore } from "./history-store";
 import { enrichWithHistory } from "./recommendation-service";
@@ -35,6 +39,8 @@ export interface MonitoringSummary {
   sourceDivergence: SourceDivergenceStats;
   /** Cost measurement for this run (persisted on the source-health entry). */
   cost: RunCostStats;
+  /** Watchlist Discord deliveries attempted for this run's alerts. */
+  alertDelivery: AlertDeliveryStats;
 }
 
 export async function runMonitoring(): Promise<MonitoringSummary> {
@@ -111,6 +117,13 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
   });
   await intelligenceStore.appendAlerts(alerts);
 
+  // Pro watchlist delivery: best-effort batched Discord posts to watching
+  // wallets that stored a webhook. Never fails the monitoring run.
+  const alertDelivery = await dispatchWatchlistAlerts(alerts).catch(() => ({
+    sent: 0,
+    failed: 0,
+  }));
+
   return {
     ranAt: live.fetchedAt,
     validators: snapshots.length,
@@ -123,6 +136,7 @@ export async function runMonitoring(): Promise<MonitoringSummary> {
       snapshots.length > 0 ? scoreSum / snapshots.length : 0,
     sourceDivergence: live.divergence,
     cost,
+    alertDelivery,
   };
 }
 

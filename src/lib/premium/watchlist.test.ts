@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  diffWatchlist,
   filterWatchlistAlerts,
   normalizeWatchlist,
   toggleWatchlist,
@@ -48,6 +49,15 @@ describe("toggleWatchlist", () => {
 
   it("ignores invalid pubkeys", () => {
     expect(toggleWatchlist([A], "not-a-pubkey")).toEqual([A]);
+  });
+});
+
+describe("diffWatchlist", () => {
+  it("reports additions and removals", () => {
+    expect(diffWatchlist([A, B], [B, C])).toEqual({ added: [C], removed: [A] });
+    expect(diffWatchlist([], [A])).toEqual({ added: [A], removed: [] });
+    expect(diffWatchlist([A], [])).toEqual({ added: [], removed: [A] });
+    expect(diffWatchlist([A], [A])).toEqual({ added: [], removed: [] });
   });
 });
 

@@ -46,6 +46,8 @@ export async function GET(request: Request) {
       runRpcCalls: summary?.cost?.rpcCalls ?? null,
       enrichmentBytes: summary?.cost?.enrichmentBytes ?? null,
       storeDocBytes: summary?.cost?.storeDocBytes ?? null,
+      alertDelivered: summary?.alertDelivery?.sent ?? null,
+      alertDeliveryFailed: summary?.alertDelivery?.failed ?? null,
     });
 
     // Owner Daily Brief digest (backend intelligence): best-effort — a

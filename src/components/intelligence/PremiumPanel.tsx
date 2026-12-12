@@ -122,6 +122,9 @@ export function PremiumPanel() {
     }> | null
   >(null);
   const [alertsLoading, setAlertsLoading] = useState(false);
+  const [webhookInput, setWebhookInput] = useState("");
+  const [webhookConfigured, setWebhookConfigured] = useState<boolean | null>(null);
+  const [webhookBusy, setWebhookBusy] = useState(false);
 
   // Resume a previous unlock for this wallet, if the token still validates.
   useEffect(() => {
@@ -137,6 +140,8 @@ export function PremiumPanel() {
         setHistoryPoints(null);
         setWatchlist(null);
         setWatchAlerts(null);
+        setWebhookConfigured(null);
+        setWebhookInput("");
         return;
       }
       const stored = loadStoredToken();
@@ -363,6 +368,86 @@ export function PremiumPanel() {
     const t = setTimeout(() => void loadAlerts(), 0);
     return () => clearTimeout(t);
   }, [loadAlerts]);
+
+  const loadWebhookStatus = useCallback(async () => {
+    if (!address || !active || !token) return;
+    try {
+      const res = await fetch(
+        `/api/ai/premium/webhook?wallet=${encodeURIComponent(address)}`,
+        { headers: { authorization: `Bearer ${token.token}` } }
+      );
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setWebhookConfigured(Boolean(json.data?.configured));
+      }
+    } catch {
+      // Silent: webhook row simply stays unconfigured-looking on hiccups.
+    }
+  }, [address, active, token]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadWebhookStatus(), 0);
+    return () => clearTimeout(t);
+  }, [loadWebhookStatus]);
+
+  const saveWebhook = useCallback(async () => {
+    if (!address || !token || !webhookInput.trim()) return;
+    setWebhookBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ai/premium/webhook", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token.token}`,
+        },
+        body: JSON.stringify({ wallet: address, url: webhookInput.trim() }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? `Save failed (${res.status})`);
+      }
+      setWebhookConfigured(true);
+      setWebhookInput("");
+      notify({
+        title: "Discord alerts connected",
+        message:
+          "Critical and warning watchlist alerts will also be sent to your webhook on each daily run.",
+        variant: "success",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      notify({ title: "Save failed", message, variant: "error" });
+    } finally {
+      setWebhookBusy(false);
+    }
+  }, [address, token, webhookInput, notify]);
+
+  const removeWebhook = useCallback(async () => {
+    if (!address || !token) return;
+    setWebhookBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ai/premium/webhook", {
+        method: "DELETE",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token.token}`,
+        },
+        body: JSON.stringify({ wallet: address }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? `Remove failed (${res.status})`);
+      }
+      setWebhookConfigured(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setWebhookBusy(false);
+    }
+  }, [address, token]);
 
   const toggleWatch = useCallback(
     async (votePubkey: string) => {
@@ -654,6 +739,53 @@ export function PremiumPanel() {
                 </div>
               </div>
             ))
+          )}
+        </div>
+      )}
+
+      {active && (
+        <div className="space-y-1 border-t border-white/5 pt-2">
+          <div className="text-[0.65rem] font-black tracking-[0.2em] text-gold">
+            DISCORD ALERTS
+          </div>
+          <p className="text-[0.68rem] muted-text leading-relaxed">
+            Also send critical and warning watchlist alerts to your own
+            Discord webhook (one batched message per daily run). Stored
+            server-side and never shown again — use a private channel;
+            anyone with the URL can post there.
+          </p>
+          {webhookConfigured ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[0.68rem] text-emerald-300">
+                Webhook connected
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={removeWebhook}
+                disabled={webhookBusy}
+              >
+                Remove
+              </Button>
+            </div>
+          ) : (
+            <div className="flex gap-2 flex-wrap">
+              <input
+                type="password"
+                value={webhookInput}
+                onChange={(e) => setWebhookInput(e.target.value)}
+                placeholder="https://discord.com/api/webhooks/…"
+                autoComplete="off"
+                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-xs text-foreground placeholder:text-white/30"
+              />
+              <Button
+                size="sm"
+                onClick={saveWebhook}
+                disabled={webhookBusy || !webhookInput.trim()}
+              >
+                {webhookBusy ? "Saving…" : "Save webhook"}
+              </Button>
+            </div>
           )}
         </div>
       )}

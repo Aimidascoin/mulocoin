@@ -3,6 +3,7 @@ import { PublicKey } from "@solana/web3.js";
 import { getPremiumWallet } from "@/lib/premium/auth";
 import { normalizeWatchlist } from "@/lib/premium/watchlist";
 import { getWatchlist, setWatchlist } from "@/services/premium/watchlist";
+import { syncWatcherIndex } from "@/services/premium/alert-delivery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
   if (getPremiumWallet(request) !== address) return premiumRequired();
 
   const watchlist = normalizeWatchlist(body?.votePubkeys);
+  const previous = (await getWatchlist(address).catch(() => null)) ?? [];
   const saved = await setWatchlist(address, watchlist).catch(() => null);
   if (saved === null) {
     return NextResponse.json(
@@ -75,5 +77,7 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   }
+  // Keep the validator->watchers index aligned for alert dispatch.
+  await syncWatcherIndex(address, previous, saved).catch(() => undefined);
   return NextResponse.json({ success: true, data: { wallet: address, watchlist: saved } });
 }

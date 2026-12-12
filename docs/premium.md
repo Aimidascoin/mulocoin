@@ -43,13 +43,15 @@ could only re-mint access for the same already-entitled wallet.
 | `GET /api/ai/history` | Last 7 days (`servedDays`) | Requested window (≤365d) |
 | `GET/POST /api/ai/premium/watchlist` | 403 `premiumRequired` | Per-wallet watchlist (≤25 validators, Redis) |
 | `GET /api/ai/premium/alerts` | 403 `premiumRequired` | Monitoring alerts filtered to watchlist |
+| `GET/POST/DELETE /api/ai/premium/webhook` | 403 `premiumRequired` | Own Discord webhook (write-only, never echoed) |
 
 Entitled responses are `private, no-store`; free responses keep the
 existing short CDN cache. The staking page panel (`PremiumPanel`) owns
 the unlock flow, a rankings table with expandable per-validator history
 sparklines (free callers automatically receive the clamped window), and —
-for Pro wallets — watchlist stars with an in-app alerts feed (v1
-delivery is panel-only; Discord/email would ride the same filtered feed).
+for Pro wallets — watchlist stars with an in-app alerts feed plus optional
+delivery of critical/warning alerts to the wallet's own Discord webhook
+(batched once per daily run; email remains future work).
 
 ## Abuse / fairness notes
 

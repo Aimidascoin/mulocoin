@@ -37,6 +37,19 @@ export function toggleWatchlist(
   return normalizeWatchlist([...normalized, votePubkey]);
 }
 
+/** Set difference both ways — used to maintain the validator->watchers index. */
+export function diffWatchlist(
+  previous: readonly string[],
+  next: readonly string[]
+): { added: string[]; removed: string[] } {
+  const prevSet = new Set(previous);
+  const nextSet = new Set(next);
+  return {
+    added: [...nextSet].filter((v) => !prevSet.has(v)),
+    removed: [...prevSet].filter((v) => !nextSet.has(v)),
+  };
+}
+
 export function filterWatchlistAlerts<T extends { votePubkey: string }>(
   alerts: readonly T[],
   watchlist: readonly string[]
