@@ -83,6 +83,33 @@ describe("SOLMINER intelligence database adapter", () => {
     expect(await store.documentBytes()).toBeGreaterThan(0);
   });
 
+  it("returns single-read recommendation context (history + latest recommendations)", async () => {
+    const now = Date.now();
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    await store.appendSnapshots(
+      [snapshot(VOTE, now), snapshot(VOTE, now + weekMs)],
+      { runAt: now, source: "rpc+stakewiz", sourceOk: true }
+    );
+    const rec = (id: string, timestamp: number, score: number) => ({
+      id,
+      timestamp,
+      profile: "BALANCED",
+      votePubkey: VOTE,
+      methodologyVersion: "SOLMINER-SCORE-1.0",
+      score,
+      confidence: "HIGH" as const,
+      commission: 5,
+      netApyPct: 7,
+      alternatives: [],
+    });
+    await store.appendRecommendation(rec("r1", now, 80));
+    await store.appendRecommendation(rec("r2", now + 1000, 81));
+
+    const ctx = await store.getRecommendationContext();
+    expect(ctx.history).toHaveLength(2);
+    expect(ctx.recommendations.map((r) => r.id)).toEqual(["r2", "r1"]);
+  });
+
   it("deduplicates snapshots taken within six hours", async () => {
     const now = Date.now();
     await store.appendSnapshots([snapshot(VOTE, now)], {

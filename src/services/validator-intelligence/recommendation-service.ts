@@ -16,6 +16,7 @@ import {
   type RecommendationProfile,
   type SnapshotHistoryPoint,
   type ValidatorRawData,
+  type ValidatorSnapshot,
 } from "@/lib/intelligence/types";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import {
@@ -99,11 +100,14 @@ export async function getLiveValidators(force = false): Promise<LiveCache> {
   return liveCache;
 }
 
-export async function enrichWithHistory(validators: ValidatorRawData[]): Promise<{
+export async function enrichWithHistory(
+  validators: ValidatorRawData[],
+  historyOverride?: readonly ValidatorSnapshot[]
+): Promise<{
   enriched: ValidatorRawData[];
   historyCoverage: number;
 }> {
-  const history = await intelligenceStore.getAllHistory(90);
+  const history = historyOverride ?? (await intelligenceStore.getAllHistory(90));
   if (!history.length) return { enriched: validators, historyCoverage: 0 };
 
   const grouped = new Map<string, SnapshotHistoryPoint[]>();
@@ -144,7 +148,15 @@ export async function recommend(
   opts: { force?: boolean } = {}
 ): Promise<RecommendationResult> {
   const live = await getLiveValidators(opts.force);
-  const { enriched, historyCoverage } = await enrichWithHistory(live.validators);
+  // Single store read serves both history enrichment and dedupe checks;
+  // on failure enrich falls back to its own read and dedupe fails open.
+  const context = await intelligenceStore
+    .getRecommendationContext()
+    .catch(() => null);
+  const { enriched, historyCoverage } = await enrichWithHistory(
+    live.validators,
+    context?.history
+  );
   const ctx = {
     networkStakeLamports: live.networkStakeLamports,
     baseYieldPct: DEFAULT_BASE_YIELD_PCT,
@@ -172,11 +184,10 @@ export async function recommend(
       ),
     };
     // Dedupe: identical primary recommendations within the window would
-    // each force a whole-store rewrite. A failed dedupe read fails open
-    // (append as before) so recommendation history is never lost to it.
-    const recent = await intelligenceStore
-      .getRecommendations(10)
-      .catch(() => [] as StoredRecommendation[]);
+    // each force a whole-store rewrite. Uses the single context read above;
+    // a failed read fails open (append as before) so recommendation
+    // history is never lost to it.
+    const recent = context?.recommendations ?? [];
     if (shouldAppendRecommendation(recent, record, recommendation.generatedAt)) {
       await intelligenceStore.appendRecommendation(record);
     }

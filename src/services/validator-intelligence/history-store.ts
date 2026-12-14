@@ -126,6 +126,23 @@ export const intelligenceStore = {
     return data.recommendations.slice(-limit).reverse();
   },
 
+  /**
+   * One-read context for recommend(): 90-day snapshot history plus the
+   * latest recommendations (newest first) from a single store parse,
+   * instead of two whole-document reads per public recommendation call.
+   */
+  async getRecommendationContext(): Promise<{
+    history: ValidatorSnapshot[];
+    recommendations: StoredRecommendation[];
+  }> {
+    const data = await persistence.read();
+    const since = Date.now() - 90 * 24 * 60 * 60 * 1000;
+    return {
+      history: data.snapshots.filter((s) => s.timestamp >= since),
+      recommendations: data.recommendations.slice(-10).reverse(),
+    };
+  },
+
   async getStatus(): Promise<{
     snapshots: number;
     validatorsTracked: number;
