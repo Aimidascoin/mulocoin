@@ -38,9 +38,9 @@ could only re-mint access for the same already-entitled wallet.
 
 | Endpoint | Free | Pro (valid token) |
 |---|---|---|
-| `GET /api/ai/recommendation` | Full single recommendation + alternatives | Same (unchanged) |
+| `GET /api/ai/recommendation` | Single recommendation + alternatives (candidate history stripped) | Same + embedded candidate history |
 | `GET /api/ai/validators` | Top 10 rows teaser, `premiumRequired: true` | Full rows (`?all=1`) / `?limit=` |
-| `GET /api/ai/history` | Last 7 days (`servedDays`) | Requested window (≤365d) |
+| `GET /api/ai/history` | Per-validator: last 7 days; bulk export: Pro only (403) | Requested window (≤365d) / bulk |
 | `GET/POST /api/ai/premium/watchlist` | 403 `premiumRequired` | Per-wallet watchlist (≤25 validators, Redis) |
 | `GET /api/ai/premium/alerts` | 403 `premiumRequired` | Monitoring alerts filtered to watchlist |
 | `GET/POST/DELETE /api/ai/premium/webhook` | 403 `premiumRequired` | Own Discord webhook (write-only, never echoed) |

@@ -14,6 +14,7 @@ import {
   SCORING_METHODOLOGY_VERSION,
   type Recommendation,
   type RecommendationProfile,
+  type RecommendationCandidate as ScoredRecommendationCandidate,
   type SnapshotHistoryPoint,
   type ValidatorRawData,
   type ValidatorSnapshot,
@@ -65,6 +66,27 @@ export function shouldAppendRecommendation(
     return true;
   }
   return now - prev.timestamp >= RECOMMENDATION_DEDUPE_MS;
+}
+
+/**
+ * Removes embedded 90-day snapshot history from recommendation candidates
+ * for free-tier callers (history depth is the Pro gate; the scored
+ * recommendation itself stays free). Internal dedupe/append logic uses
+ * the unstripped result before this is applied at return time.
+ */
+export function stripSnapshotHistory(
+  result: RecommendationResult
+): RecommendationResult {
+  const strip = (c: ScoredRecommendationCandidate): ScoredRecommendationCandidate => ({
+    ...c,
+    validator: { ...c.validator, snapshotHistory: undefined },
+  });
+  return {
+    ...result,
+    primary: result.primary ? strip(result.primary) : null,
+    alternatives: result.alternatives.map(strip),
+    comparison: result.comparison.map(strip),
+  };
 }
 
 assertServerOnly();
@@ -145,7 +167,7 @@ export interface RecommendationResult extends Recommendation {
 
 export async function recommend(
   profile: RecommendationProfile = "BALANCED",
-  opts: { force?: boolean } = {}
+  opts: { force?: boolean; premium?: boolean } = {}
 ): Promise<RecommendationResult> {
   const live = await getLiveValidators(opts.force);
   // Single store read serves both history enrichment and dedupe checks;
@@ -193,12 +215,13 @@ export async function recommend(
     }
   }
 
-  return {
+  const result: RecommendationResult = {
     ...recommendation,
     warnings: live.warnings,
     historyCoverage,
     sourceDivergence: live.divergence,
   };
+  return opts.premium ? result : stripSnapshotHistory(result);
 }
 
 export async function scoredValidators(opts: { force?: boolean } = {}) {

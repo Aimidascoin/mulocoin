@@ -30,6 +30,18 @@ export async function GET(request: Request) {
         },
       });
     }
+    if (!premium) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Full history export requires SOLMINER Pro. Per-validator history is available on the free tier (7 days).",
+          premiumRequired: true,
+          data: null,
+        },
+        { status: 403 }
+      );
+    }
     const all = await intelligenceStore.getAllHistory(servedDays);
     return NextResponse.json({
       success: true,

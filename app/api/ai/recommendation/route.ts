@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { recommend } from "@/services/validator-intelligence/recommendation-service";
+import { getPremiumWallet } from "@/lib/premium/auth";
 import { RECOMMENDATION_PROFILES, type RecommendationProfile } from "@/lib/intelligence/types";
 
 export const runtime = "nodejs";
@@ -17,7 +18,8 @@ export async function GET(request: Request) {
   const profile = parseProfile(url.searchParams.get("profile"));
   const force = url.searchParams.get("force") === "1";
   try {
-    const data = await recommend(profile, { force });
+    const premium = getPremiumWallet(request) !== null;
+    const data = await recommend(profile, { force, premium });
     return NextResponse.json({ success: true, data });
   } catch (err) {
     console.error("[ai/recommendation] failed:", err);
