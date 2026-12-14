@@ -46,6 +46,7 @@ import {
   type CostTrend,
   type RunCostStats,
 } from "@/lib/intelligence/run-cost";
+import { generateNarrative } from "./narrator";
 
 assertServerOnly();
 
@@ -88,6 +89,8 @@ export interface OwnerBriefReport extends OwnerBrief {
     stakingDepositFeeBps: number;
     tradingPartnerFeeRatioConfigured: boolean;
   };
+  /** Optional LLM rephrasing of this report; null when not configured/valid. */
+  narrative: string | null;
 }
 
 async function readRewardsSummary(treasuryMulo: number | null) {
@@ -261,7 +264,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
     curveProgressPct,
   });
 
-  return {
+  const report = {
     ...brief,
     funnel7d,
     funnel30d,
@@ -295,4 +298,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
       ),
     },
   };
+
+  const narrative = await generateNarrative(report).catch(() => null);
+  return { ...report, narrative };
 }

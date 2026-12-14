@@ -68,6 +68,7 @@ interface BriefData {
   } | null;
   ops: { durableStore: boolean; redisConfigured: boolean; alertsConfigured: boolean; cronSecretConfigured: boolean };
   fees: { stakingDepositFeeBps: number; tradingPartnerFeeRatioConfigured: boolean };
+  narrative: string | null;
 }
 
 function severityVariant(severity: string): "red" | "amber" | "gray" {
@@ -189,6 +190,13 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
               value={data.curveProgressPct === null ? "Unavailable" : `${data.curveProgressPct.toFixed(1)}%`}
             />
           </div>
+
+          {data.narrative && (
+            <div>
+              <p className="muted-text text-[0.65rem] uppercase tracking-widest mb-2">Brief summary</p>
+              <p className="text-xs text-foreground/85 leading-relaxed">{data.narrative}</p>
+            </div>
+          )}
 
           {f && f.topPages.length > 0 && (
             <div>

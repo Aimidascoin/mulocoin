@@ -93,3 +93,7 @@ fails the monitoring run.
   (v1 shipped — stake-or-hold SOLMINER Pro gating rankings/history; see
   `docs/premium.md`. Watchlist alerts remain future work.)
 - A true LLM narrator, constrained to the brief's structured fields only.
+  (v1 shipped, env-gated: `LLM_API_KEY` + `LLM_MODEL` required,
+  OpenAI-compatible endpoint. Numbers-locked validation — any number not
+  in the report discards the narration; Redis-cached 1h per report hash;
+  absent env leaves the deterministic brief unchanged.)
