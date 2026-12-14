@@ -8,7 +8,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatNumber } from "@/lib/formatting";
 import { MAX_PLAUSIBLE_DELTA_PCT } from "@/lib/intelligence/divergence";
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
-import type { RunCostStats } from "@/lib/intelligence/run-cost";
+import type { CostTrend, RunCostStats } from "@/lib/intelligence/run-cost";
 import type { RewardsReconciliation } from "@/lib/rewards/reconcile";
 
 interface Credentials {
@@ -62,6 +62,7 @@ interface BriefData {
     storePath: string;
     sourceDivergence: SourceDivergenceStats | null;
     latestRunCost: RunCostStats | null;
+    runCostTrend: CostTrend | null;
     storeReadBytes: number | null;
     storeWriteBytes: number | null;
   } | null;
@@ -287,7 +288,7 @@ export function OwnerBriefSection({ credentials }: { credentials: Credentials | 
               ok={runCost !== null}
               detail={
                 runCost
-                  ? `${formatNumber(runCost.durationMs, 0)}ms · ${runCost.rpcCalls} RPC · ${formatNumber(runCost.enrichmentBytes / 1024, 0)}KB enrichment${runCost.storeDocBytes ? ` · ${formatNumber(runCost.storeDocBytes / 1024, 0)}KB store` : ""}`
+                  ? `${formatNumber(runCost.durationMs, 0)}ms · ${runCost.rpcCalls} RPC · ${formatNumber(runCost.enrichmentBytes / 1024, 0)}KB enrichment${runCost.storeDocBytes ? ` · ${formatNumber(runCost.storeDocBytes / 1024, 0)}KB store` : ""}${data.intelligence?.runCostTrend?.medianDurationMs ? ` · median ${formatNumber(data.intelligence.runCostTrend.medianDurationMs, 0)}ms (${data.intelligence.runCostTrend.ratio?.toFixed(1) ?? "—"}x)` : ""}`
                   : "first measured run pending"
               }
             />

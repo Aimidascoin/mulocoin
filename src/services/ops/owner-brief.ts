@@ -43,6 +43,7 @@ import { getLiquidStakingRevenueConfig } from "@/lib/liquid-staking/revenue-conf
 import type { SourceDivergenceStats } from "@/lib/intelligence/divergence";
 import {
   computeCostTrend,
+  type CostTrend,
   type RunCostStats,
 } from "@/lib/intelligence/run-cost";
 
@@ -73,6 +74,7 @@ export interface OwnerBriefReport extends OwnerBrief {
     storePath: string;
     sourceDivergence: SourceDivergenceStats | null;
     latestRunCost: RunCostStats | null;
+    runCostTrend: CostTrend | null;
     storeReadBytes: number | null;
     storeWriteBytes: number | null;
   } | null;
@@ -275,6 +277,7 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
           storePath: storeStatus.storePath,
           sourceDivergence,
           latestRunCost,
+          runCostTrend,
           storeReadBytes: storeStatus.storeReadBytes,
           storeWriteBytes: storeStatus.storeWriteBytes,
         }
