@@ -20,6 +20,7 @@ import {
 import {
   COST_SPIKE_RATIO,
   type CostTrend,
+  type RunCostStats,
 } from "@/lib/intelligence/run-cost";
 
 export type BriefSeverity = "critical" | "warning" | "info";
@@ -43,6 +44,13 @@ export interface OwnerBriefInput {
   rewardsReconciliation?: RewardsReconciliation | null;
   /** Monitoring run-cost trend vs trailing median; absent until measured. */
   runCostTrend?: CostTrend | null;
+  /** Latest measured run cost; absent until a run is instrumented. */
+  latestRunCost?: RunCostStats | null;
+  /** Optional absolute cost caps (env-set server-side); null field = unbounded. */
+  costBudget?: {
+    maxDurationMs: number | null;
+    maxStoreDocBytes: number | null;
+  } | null;
   intelligenceLastRun: number | null;
   intelligenceAlerts: number;
   durableStore: boolean;
@@ -195,6 +203,41 @@ export function detectAnomalies(input: OwnerBriefInput): BriefAnomaly[] {
       action:
         "Check RPC/StakeWiz latency and intelligence-store growth in the cron logs; sustained spikes mean the daily intelligence run is getting expensive.",
     });
+  }
+
+  // Absolute budget caps (only when the operator configured them via env;
+  // unset caps never fire — baselines must exist before caps are meaningful).
+  const costBudget = input.costBudget;
+  const latestCost = input.latestRunCost;
+  if (costBudget && latestCost) {
+    const breaches: string[] = [];
+    if (
+      costBudget.maxDurationMs !== null &&
+      latestCost.durationMs > costBudget.maxDurationMs
+    ) {
+      breaches.push(
+        `duration ${Math.round(latestCost.durationMs)}ms exceeds budget ${costBudget.maxDurationMs}ms`
+      );
+    }
+    if (
+      costBudget.maxStoreDocBytes !== null &&
+      latestCost.storeDocBytes &&
+      latestCost.storeDocBytes > costBudget.maxStoreDocBytes
+    ) {
+      breaches.push(
+        `store document ${Math.round(latestCost.storeDocBytes)} bytes exceeds budget ${costBudget.maxStoreDocBytes} bytes`
+      );
+    }
+    if (breaches.length > 0) {
+      push({
+        severity: "warning",
+        code: "COST_BUDGET_EXCEEDED",
+        title: "Monitoring run exceeded its cost budget",
+        detail: `${breaches.join("; ")}.`,
+        action:
+          "Review the latest run in cron logs; raise the cap if the new level is expected, or investigate RPC/store growth if it is not.",
+      });
+    }
   }
 
   const funnel = input.funnel7d;

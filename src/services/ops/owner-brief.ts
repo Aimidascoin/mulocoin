@@ -165,6 +165,13 @@ async function readRewardsSummary(treasuryMulo: number | null) {
   }
 }
 
+function parseBudgetCap(raw: string | undefined): number | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export async function buildOwnerBriefReport(now: number = Date.now()): Promise<OwnerBriefReport> {
   const connection = getServerConnection();
   const creator = new PublicKey(CREATOR_WALLET);
@@ -219,6 +226,10 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
     }
   }
   const runCostTrend = computeCostTrend(costSamples);
+  const costBudget = {
+    maxDurationMs: parseBudgetCap(process.env.COST_BUDGET_MAX_DURATION_MS),
+    maxStoreDocBytes: parseBudgetCap(process.env.COST_BUDGET_MAX_STORE_BYTES),
+  };
 
   const brief = buildOwnerBrief({
     now,
@@ -243,6 +254,8 @@ export async function buildOwnerBriefReport(now: number = Date.now()): Promise<O
     },
     rewardsReconciliation: rewards.reconciliation,
     runCostTrend,
+    latestRunCost,
+    costBudget,
     curveProgressPct,
   });
 

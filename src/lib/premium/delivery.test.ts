@@ -4,6 +4,7 @@ import {
   buildDiscordAlertPayload,
   isDiscordDeliverableLevel,
   isDiscordWebhookUrl,
+  selectDigestAlerts,
 } from "./delivery";
 
 describe("isDiscordWebhookUrl", () => {
@@ -36,6 +37,25 @@ describe("isDiscordDeliverableLevel", () => {
     expect(isDiscordDeliverableLevel("CRITICAL")).toBe(true);
     expect(isDiscordDeliverableLevel("WARNING")).toBe(true);
     expect(isDiscordDeliverableLevel("INFORMATION")).toBe(false);
+  });
+});
+
+describe("selectDigestAlerts", () => {
+  const base = { votePubkey: "VoteA", type: "SCORE_DROP", timestamp: 1000 };
+  const alerts = [
+    { ...base, level: "CRITICAL", message: "recent critical" },
+    { ...base, level: "INFORMATION", message: "recent info" },
+    { ...base, level: "WARNING", message: "old warning", timestamp: 100 },
+    { ...base, level: "WARNING", message: "other validator", votePubkey: "VoteB" },
+  ];
+
+  it("keeps only recent deliverable alerts for watched validators", () => {
+    const picked = selectDigestAlerts(alerts, ["VoteA"], 500);
+    expect(picked.map((a) => a.message)).toEqual(["recent critical"]);
+  });
+
+  it("returns empty for an empty watchlist", () => {
+    expect(selectDigestAlerts(alerts, [], 0)).toEqual([]);
   });
 });
 

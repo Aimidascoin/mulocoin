@@ -5,6 +5,7 @@ import { isDiscordWebhookUrl } from "@/lib/premium/delivery";
 import {
   hasUserWebhook,
   removeUserWebhook,
+  sendWatchlistDigest,
   setUserWebhook,
 } from "@/services/premium/alert-delivery";
 
@@ -87,9 +88,21 @@ export async function POST(request: Request) {
   }
   const saved = await setUserWebhook(address, url).catch(() => false);
   if (!saved) return storageUnavailable();
+  // Digest recent matching alerts immediately (best-effort: a failed
+  // digest never fails the save).
+  const digest = await sendWatchlistDigest(address).catch(() => ({
+    sent: false,
+    count: 0,
+    status: null,
+  }));
   return NextResponse.json({
     success: true,
-    data: { wallet: address, configured: true },
+    data: {
+      wallet: address,
+      configured: true,
+      digestSent: digest.sent,
+      digestCount: digest.count,
+    },
   });
 }
 

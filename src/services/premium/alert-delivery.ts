@@ -21,10 +21,12 @@ import type { ValidatorAlert } from "@/lib/intelligence/types";
 import {
   buildDiscordAlertPayload,
   isDiscordDeliverableLevel,
+  selectDigestAlerts,
   type DiscordWebhookPayload,
 } from "@/lib/premium/delivery";
 import { diffWatchlist } from "@/lib/premium/watchlist";
 import { getWatchlist } from "./watchlist";
+import { intelligenceStore } from "@/services/validator-intelligence/history-store";
 
 assertServerOnly();
 
@@ -189,6 +191,33 @@ export async function sendTestAlert(wallet: string): Promise<SendTestResult> {
         reason: "unreachable",
         error: "Could not reach Discord. Check the webhook URL.",
       };
+}
+
+const DIGEST_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sends the last 7 days of deliverable watchlist alerts to the wallet's
+ * webhook, if any matched. Fired on webhook save so the connection is
+ * proven (and useful) immediately instead of at the next matching alert.
+ */
+export async function sendWatchlistDigest(
+  wallet: string
+): Promise<{ sent: boolean; count: number; status: number | null }> {
+  const url = await getUserWebhook(wallet);
+  const watchlist = await getWatchlist(wallet).catch(() => null);
+  if (!url || !watchlist?.length) return { sent: false, count: 0, status: null };
+  const recent = await intelligenceStore.getAlerts(200).catch(() => []);
+  const digest = selectDigestAlerts(
+    recent,
+    watchlist,
+    Date.now() - DIGEST_WINDOW_MS
+  );
+  if (digest.length === 0) return { sent: false, count: 0, status: null };
+  const { ok, status } = await postToWebhook(
+    url,
+    buildDiscordAlertPayload(digest)
+  );
+  return { sent: ok, count: digest.length, status };
 }
 
 export async function dispatchWatchlistAlerts(

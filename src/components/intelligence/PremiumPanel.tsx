@@ -435,10 +435,14 @@ export function PremiumPanel() {
       }
       setWebhookConfigured(true);
       setWebhookInput("");
+      const digestCount =
+        typeof json.data?.digestCount === "number" ? json.data.digestCount : 0;
       notify({
         title: "Discord alerts connected",
         message:
-          "Critical and warning watchlist alerts will also be sent to your webhook on each daily run.",
+          digestCount > 0
+            ? `Connected — sent ${digestCount} recent watchlist alert${digestCount === 1 ? "" : "s"} to your Discord.`
+            : "Connected. Critical and warning watchlist alerts will also be sent there on each daily run — use Send test alert to verify now.",
         variant: "success",
       });
     } catch (err) {

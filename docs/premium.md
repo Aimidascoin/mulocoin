@@ -53,8 +53,9 @@ the unlock flow, a rankings table with expandable per-validator history
 sparklines (free callers automatically receive the clamped window), and —
 for Pro wallets — watchlist stars with an in-app alerts feed plus optional
 delivery of critical/warning alerts to the wallet's own Discord webhook
-(batched once per daily run, testable on demand via the panel's test-send;
-email remains future work).
+(batched once per daily run, testable on demand, and webhook saves
+immediately digest matching alerts from the last 7 days; email remains
+future work).
 
 ## Abuse / fairness notes
 

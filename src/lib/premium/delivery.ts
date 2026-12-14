@@ -29,6 +29,26 @@ export function isDiscordDeliverableLevel(level: string): boolean {
   return level === "CRITICAL" || level === "WARNING";
 }
 
+/**
+ * Recent deliverable alerts for a watchlist, used for the digest sent when
+ * a wallet first connects its webhook (history before the save is not
+ * backfilled on later runs — only new alerts dispatch then).
+ */
+export function selectDigestAlerts<T extends DiscordAlertLike>(
+  alerts: readonly T[],
+  watchlist: readonly string[],
+  sinceMs: number
+): T[] {
+  if (watchlist.length === 0) return [];
+  const watched = new Set(watchlist);
+  return alerts.filter(
+    (a) =>
+      watched.has(a.votePubkey) &&
+      a.timestamp >= sinceMs &&
+      isDiscordDeliverableLevel(a.level)
+  );
+}
+
 export interface DiscordWebhookPayload {
   content: string;
   allowed_mentions: { parse: string[] };

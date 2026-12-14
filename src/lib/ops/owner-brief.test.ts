@@ -123,6 +123,41 @@ describe("detectAnomalies", () => {
     ).not.toContain("COST_SPIKE");
   });
 
+  it("warns only when measured run cost exceeds configured budget caps", () => {
+    const cost = {
+      durationMs: 9000,
+      rpcCalls: 1,
+      enrichmentBytes: 1000,
+      validatorsAnalysed: 678,
+      storeDocBytes: 5_000_000,
+    };
+    const budget = { maxDurationMs: 5000, maxStoreDocBytes: 1_000_000 };
+    const hit = detectAnomalies(baseInput({ latestRunCost: cost, costBudget: budget })).find(
+      (a) => a.code === "COST_BUDGET_EXCEEDED"
+    );
+    expect(hit?.severity).toBe("warning");
+    expect(hit?.detail).toMatch(/duration/);
+
+    // Unset caps (null) never fire, however large the run.
+    expect(
+      detectAnomalies(
+        baseInput({
+          latestRunCost: cost,
+          costBudget: { maxDurationMs: null, maxStoreDocBytes: null },
+        })
+      ).map((a) => a.code)
+    ).not.toContain("COST_BUDGET_EXCEEDED");
+    // Under budget: no fire.
+    expect(
+      detectAnomalies(
+        baseInput({
+          latestRunCost: { ...cost, durationMs: 100, storeDocBytes: 10 },
+          costBudget: budget,
+        })
+      ).map((a) => a.code)
+    ).not.toContain("COST_BUDGET_EXCEEDED");
+  });
+
   it("flags rewards drift as critical only when reconciliation reports drift", () => {
     const healthy = {
       status: "ok" as const,

@@ -56,8 +56,10 @@ memory and are lost on cold start; the brief reports
   (`COST_SPIKE`) when the latest run exceeds twice the trailing median
   duration. Recommendation appends are deduped (same primary+commission
   within 1h skipped — each append rewrites the whole store document), and
-  last read/write document bytes are exposed in the brief status.
-  Per-run write attribution remains future work.
+  last read/write document bytes are exposed in the brief status. Runs also
+  stamp store document bytes measured pre-append; optional absolute caps
+  (`COST_BUDGET_MAX_DURATION_MS`, `COST_BUDGET_MAX_STORE_BYTES` env, unset =
+  unbounded) warn as `COST_BUDGET_EXCEEDED`.
 - Setup checklist: durable Redis, `OPS_ALERT_WEBHOOK_URL`, `CRON_SECRET`,
   rewards ledger configured.
 - Funnel conversions (7d vs previous 7d): page views, wallet-connect rate,
