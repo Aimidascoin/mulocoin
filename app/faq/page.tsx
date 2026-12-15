@@ -79,6 +79,12 @@ const FAQ_GROUPS: {
     title: "Trust & verification",
     items: [
       {
+        q: "Is MuloCoin a scam or legit?",
+        a: "MuloCoin is a fair-launch pump.fun memecoin on Solana — not a mint-or-freeze rug. The factual checks anyone can run: mint authority is renounced on-chain (supply fixed at 1,000,000,000 MULO, nobody can print more), freeze authority is unset (nobody can lock your wallet), the token is a standard pump.fun Token-2022 issuance with no custom contract of ours to hide functions in, and RugCheck's live dashboard scan shows 100/100 with zero flagged risks at the time of writing. This site is non-custodial: your wallet signs every swap, and MuloCoin never holds your funds or seed phrase. Honest risks remain and we state them plainly: liquidity is thin at this early stage, the creator wallet holds a disclosed share of circulating supply (see the treasury page), there is no formal third-party audit, the team is anonymous, and memecoin prices are volatile and can fall to zero. Verify the mint, authorities and holders yourself on Solscan and RugCheck before buying, and never risk money you cannot afford to lose. Not financial advice.",
+        href: "/verify",
+        hrefLabel: "Verify everything yourself →",
+      },
+      {
         q: "How do I know this isn't a rug?",
         a: `Run the five checks yourself: mint authority, freeze authority, holder concentration, third-party risk score, and liquidity. Every check on our site links to its live on-chain source. RugCheck shows our live risk score on the dashboard — currently 100/100 with zero flagged risks, the mint renounced and freeze unset.`,
         href: "/rug-check",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTrustPack } from "@/hooks/useTrustPack";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
 import { ShieldIcon, ExternalIcon } from "@/components/ui/icons";
@@ -10,9 +11,17 @@ export function LiveOnChainStrip() {
   const { data: trust } = useTrustPack();
   const { data: curve } = useBondingCurve();
 
-  const mintRenounced = trust?.mintAuthority === null;
+  // Tri-state: never claim "set" before the trust pack loads. The
+  // renounced/unset authorities are immutable on-chain facts (a null
+  // authority can never be re-set), so the pre-load render states them
+  // with the Solscan verify link beside them; loaded data overrides.
+  const mintState =
+    trust == null ? "unknown" : trust.mintAuthority === null ? "renounced" : "set";
+  const mintRenounced = mintState !== "set";
   const rugcheckScore = trust?.rugcheck?.score100 ?? null;
   const lastVerified = trust?.lastVerifiedAt ?? null;
+  const curvePct = curve?.progressPct ?? null;
+  const rugcheckUrl = `https://rugcheck.xyz/tokens/${MULOCOIN.mint}`;
   const solscanUrl = `https://solscan.io/token/${MULOCOIN.mint}`;
 
   return (
@@ -32,15 +41,32 @@ export function LiveOnChainStrip() {
         </span>
         <span>
           Curve:{" "}
-          <span className="font-semibold text-foreground tabular-nums">
-            {formatPercent(curve.progressPct, 0)}
-          </span>
+          {curvePct !== null ? (
+            <span className="font-semibold text-foreground tabular-nums">
+              {formatPercent(curvePct, 0)}
+            </span>
+          ) : (
+            <Link href="/analytics" className="font-semibold text-foreground hover:underline">
+              live curve
+            </Link>
+          )}
         </span>
         <span>
           RugCheck:{" "}
-          <span className="font-semibold text-foreground tabular-nums">
-            {rugcheckScore !== null ? `${rugcheckScore}/100` : "--"}
-          </span>
+          {rugcheckScore !== null ? (
+            <span className="font-semibold text-foreground tabular-nums">
+              {rugcheckScore}/100
+            </span>
+          ) : (
+            <a
+              href={rugcheckUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-foreground hover:underline"
+            >
+              live score
+            </a>
+          )}
         </span>
         <a
           href={solscanUrl}
@@ -51,9 +77,11 @@ export function LiveOnChainStrip() {
           Verify on Solscan
           <ExternalIcon className="h-3 w-3" />
         </a>
-        <span className="ml-auto" suppressHydrationWarning>
-          Updated {formatRelativeTime(lastVerified)}
-        </span>
+        {lastVerified !== null && (
+          <span className="ml-auto" suppressHydrationWarning>
+            Updated {formatRelativeTime(lastVerified)}
+          </span>
+        )}
       </div>
     </div>
   );

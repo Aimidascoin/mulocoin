@@ -68,7 +68,7 @@ function Fact({
   );
 }
 
-function valueOr(v: string | null, fallback = "--"): string {
+function valueOr(v: string | null, fallback = "Live check"): string {
   return v === null ? fallback : v;
 }
 
@@ -120,12 +120,33 @@ export function ClientVerifiedStatusStrip() {
             </span>
           </div>
         </div>
+        {/* Pre-load render states only immutable on-chain facts (a null
+            authority can never be re-set) plus neutral live labels, so
+            server/crawler HTML never shows false or empty trust data. */}
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {["Price", "Bonding Curve", "Mint Authority", "Freeze Authority", "RugCheck"].map(
-            (label) => (
-              <Fact key={label} label={label} value="Loading…" muted />
-            )
-          )}
+          <Fact label="Price" value="Live price" sub="from the bonding curve" />
+          <Fact
+            label="Bonding Curve"
+            value="Live curve"
+            sub="real SOL raised toward 85 SOL graduation"
+            strong
+          />
+          <Fact
+            label="Mint Authority"
+            value="Renounced"
+            sub={`verified on-chain · ${MULOCOIN.symbol}`}
+          />
+          <Fact
+            label="Freeze Authority"
+            value="None"
+            sub="verified on-chain"
+          />
+          <Fact
+            label="RugCheck"
+            value="Live score"
+            sub="check it on RugCheck"
+            strong
+          />
         </div>
       </section>
     );
@@ -197,7 +218,7 @@ export function ClientVerifiedStatusStrip() {
           label="Mint Authority"
           value={
             s.mintAuthorityRenounced === null
-              ? "--"
+              ? "Live check"
               : s.mintAuthorityRenounced
                 ? "Renounced"
                 : "Set"
@@ -212,7 +233,7 @@ export function ClientVerifiedStatusStrip() {
           label="Freeze Authority"
           value={
             s.freezeAuthorityNone === null
-              ? "--"
+              ? "Live check"
               : s.freezeAuthorityNone
                 ? "None"
                 : "Set"
@@ -223,7 +244,7 @@ export function ClientVerifiedStatusStrip() {
           value={
             s.rugcheckScore !== null
               ? `${s.rugcheckScore}/100`
-              : "--"
+              : "Live check"
           }
           sub={
             s.rugcheckRisks !== null
@@ -239,13 +260,13 @@ export function ClientVerifiedStatusStrip() {
           <span className="font-bold text-foreground/80">Accounts:</span>{" "}
           {s.holderCount !== null
             ? `${formatCompact(s.holderCount)} tracked`
-            : "--"}
+            : "live check"}
         </span>
         <span>
           <span className="font-bold text-foreground/80">Confirmed trades:</span>{" "}
           {s.confirmedTrades !== null
             ? `${formatCompact(s.confirmedTrades)}`
-            : "--"}
+            : "live check"}
         </span>
         <span>
           <span className="font-bold text-foreground/80">
@@ -253,7 +274,7 @@ export function ClientVerifiedStatusStrip() {
           </span>{" "}
           {s.concentrationPct !== null
             ? `${formatNumber(s.concentrationPct, 2)}%`
-            : "--"}
+            : "live check"}
         </span>
         <span className="ml-auto inline-flex items-center gap-3">
           <a

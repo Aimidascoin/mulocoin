@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/seo";
 import { AnalyticsPageClient } from "@/components/analytics/AnalyticsPageClient";
-import { ClientVerifiedStatusStrip } from "@/components/site/ClientVerifiedStatusStrip";
+import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Analytics",
@@ -10,10 +10,13 @@ export const metadata: Metadata = buildPageMetadata({
 
 });
 
+// Server-rendered trust snapshot refreshed at most every 60s (see /status).
+export const revalidate = 60;
+
 export default function AnalyticsPage() {
   return (
     <div className="space-y-4">
-      <ClientVerifiedStatusStrip />
+      <VerifiedStatusStrip />
       <AnalyticsPageClient />
     </div>
   );

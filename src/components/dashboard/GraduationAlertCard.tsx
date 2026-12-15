@@ -14,10 +14,10 @@ function shareOnX(text: string) {
 export function GraduationAlertCard() {
   const { data: curve } = useBondingCurve();
   const ready = curve.status === "ready";
-  const pct = curve.progressPct ?? 0;
+  const pct = curve.progressPct ?? null;
   const current = curve.currentSol ?? null;
   const target = curve.targetSol;
-  const graduated = ready && pct >= 100;
+  const graduated = ready && pct !== null && pct >= 100;
 
   return (
     <section className="rounded-2xl border border-emerald-500/20 bg-[#08080a] p-6 md:p-8">
@@ -61,7 +61,7 @@ export function GraduationAlertCard() {
               type="button"
               onClick={() =>
                 shareOnX(
-                  `$MULO bonding curve is ${formatNumber(pct, 1)}% filled!\n\n${
+                  `$MULO bonding curve is ${pct !== null ? `${formatNumber(pct, 1)}% filled!` : "filling toward graduation!"}\n\n${
                     current !== null
                       ? `${formatSolShort(current)} SOL raised of ${formatSolShort(target)} target`
                       : `${formatSolShort(target)} SOL target`
@@ -79,7 +79,7 @@ export function GraduationAlertCard() {
       <div className="mt-5 grid grid-cols-3 gap-3 text-center">
         <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3">
           <p className="text-lg md:text-xl font-black tabular-nums text-emerald-400">
-            {ready ? `${formatNumber(pct, 1)}%` : "--"}
+            {ready && pct !== null ? `${formatNumber(pct, 1)}%` : "Live"}
           </p>
           <p className="mt-0.5 text-[0.6rem] uppercase tracking-widest muted-text">
             Curve filled
@@ -87,7 +87,7 @@ export function GraduationAlertCard() {
         </div>
         <div className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3">
           <p className="text-lg md:text-xl font-black tabular-nums text-white">
-            {ready && current !== null ? formatSolShort(current) : "--"}
+            {ready && current !== null ? formatSolShort(current) : "Live"}
           </p>
           <p className="mt-0.5 text-[0.6rem] uppercase tracking-widest muted-text">
             SOL on curve
@@ -106,15 +106,17 @@ export function GraduationAlertCard() {
       <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/5">
         <div
           className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
-          style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+          style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }}
         />
       </div>
       <p className="mt-1.5 text-[0.65rem] muted-text">
-        {pct >= 100
-          ? "Graduated — liquidity has migrated to a public AMM pool."
-          : `${formatNumber(pct, 1)}% of the ${formatNumber(target, 1)} SOL graduation target${
-              ready ? " filled" : " (live data)"
-            }. At graduation the curve migrates to a public PumpSwap AMM pool with permanent LP lock.`}
+        {pct === null
+          ? `Live curve progress is shown on the trade page. At graduation the curve migrates to a public PumpSwap AMM pool with permanent LP lock.`
+          : pct >= 100
+            ? "Graduated — liquidity has migrated to a public AMM pool."
+            : `${formatNumber(pct, 1)}% of the ${formatNumber(target, 1)} SOL graduation target${
+                ready ? " filled" : " (live data)"
+              }. At graduation the curve migrates to a public PumpSwap AMM pool with permanent LP lock.`}
       </p>
 
       <p className="mt-4 text-[0.62rem] muted-text leading-relaxed">

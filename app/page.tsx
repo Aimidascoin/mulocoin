@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buildPageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { Hero } from "@/components/dashboard/Hero";
-import { ClientVerifiedStatusStrip } from "@/components/site/ClientVerifiedStatusStrip";
+import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
 import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
 import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
@@ -42,6 +42,11 @@ export const metadata: Metadata = buildPageMetadata({
   ],
 });
 
+// Server-rendered trust snapshot (see VerifiedStatusStrip): real values in
+// the initial HTML for crawlers/AI search, refreshed at most every 60s —
+// same pattern as /status. The strip itself shows its verified timestamp.
+export const revalidate = 60;
+
 export default function HomePage() {
   return (
     <div className="space-y-3">
@@ -56,7 +61,7 @@ export default function HomePage() {
         id="homepage-webpage-jsonld"
       />
       <Hero />
-      <ClientVerifiedStatusStrip />
+      <VerifiedStatusStrip />
       <WalletBalanceCard />
       <VerifyStrip />
       <WhyMuloSection />

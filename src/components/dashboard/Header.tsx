@@ -49,7 +49,9 @@ export function Header() {
                     />
                   </FlashValue>
                 ) : (
-                  "$--"
+                  <span className="text-xs font-semibold muted-text">
+                    live price
+                  </span>
                 )}
               </span>
             </div>

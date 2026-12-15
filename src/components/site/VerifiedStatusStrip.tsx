@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { fetchVerifiedSnapshot } from "@/services/site/verified";
+import {
+  fetchVerifiedSnapshot,
+  type VerifiedSnapshot,
+} from "@/services/site/verified";
 import {
   formatSolShort,
   formatNumber,
@@ -40,13 +43,33 @@ function Fact({
   );
 }
 
-function valueOr(v: string | null, fallback = "--"): string {
+function valueOr(v: string | null, fallback = "Live check"): string {
   return v === null ? fallback : v;
 }
 
+const EMPTY_SNAPSHOT: VerifiedSnapshot = {
+  at: null,
+  priceUsd: null,
+  priceSol: null,
+  curveSol: null,
+  curveTarget: null,
+  curvePct: null,
+  mintAuthorityRenounced: null,
+  freezeAuthorityNone: null,
+  rugcheckScore: null,
+  rugcheckRisks: null,
+  concentrationPct: null,
+  creatorPct: null,
+  holderCount: null,
+  confirmedTrades: null,
+  tradingEnabled: null,
+  supplyCirculating: null,
+  supplyLocked: null,
+  supplySymbol: null,
+};
+
 export async function VerifiedStatusStrip() {
-  const s = await fetchVerifiedSnapshot();
-  if (!s) return null;
+  const s = (await fetchVerifiedSnapshot()) ?? EMPTY_SNAPSHOT;
 
   const verifiedAt =
     s.at !== null
@@ -101,7 +124,9 @@ export async function VerifiedStatusStrip() {
         <Fact
           label="Bonding Curve"
           value={valueOr(
-            `${formatNumber(s.curveSol, 2)} / ${formatNumber(s.curveTarget, 0)} SOL`
+            s.curveSol !== null && s.curveTarget !== null
+              ? `${formatNumber(s.curveSol, 2)} / ${formatNumber(s.curveTarget, 0)} SOL`
+              : null
           )}
           sub={
             s.curvePct !== null
@@ -114,7 +139,7 @@ export async function VerifiedStatusStrip() {
           label="Mint Authority"
           value={
             s.mintAuthorityRenounced === null
-              ? "--"
+              ? "Live check"
               : s.mintAuthorityRenounced
                 ? "Renounced"
                 : "Set"
@@ -129,7 +154,7 @@ export async function VerifiedStatusStrip() {
           label="Freeze Authority"
           value={
             s.freezeAuthorityNone === null
-              ? "--"
+              ? "Live check"
               : s.freezeAuthorityNone
                 ? "None"
                 : "Set"
@@ -140,7 +165,7 @@ export async function VerifiedStatusStrip() {
           value={
             s.rugcheckScore !== null
               ? `${s.rugcheckScore}/100`
-              : "--"
+              : "Live check"
           }
           sub={
             s.rugcheckRisks !== null
@@ -151,18 +176,25 @@ export async function VerifiedStatusStrip() {
         />
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/5 pt-2.5 text-[0.62rem] muted-text">
+      <p className="mt-2.5 break-all border-t border-white/5 pt-2.5 text-[0.62rem] muted-text">
+        Official $MULO contract (Solana mint):{" "}
+        <span className="font-mono text-foreground/80">{MULOCOIN.mint}</span>{" "}
+        · Token-2022 · Fixed supply 1,000,000,000 · Fair launch on pump.fun —
+        verify this exact address on Solscan before buying any $MULO.
+      </p>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.62rem] muted-text">
         <span>
           <span className="font-bold text-foreground/80">Accounts:</span>{" "}
           {s.holderCount !== null
             ? `${formatCompact(s.holderCount)} tracked`
-            : "--"}
+            : "live check"}
         </span>
         <span>
           <span className="font-bold text-foreground/80">Confirmed trades:</span>{" "}
           {s.confirmedTrades !== null
             ? `${formatCompact(s.confirmedTrades)}`
-            : "--"}
+            : "live check"}
         </span>
         <span>
           <span className="font-bold text-foreground/80">
@@ -170,7 +202,7 @@ export async function VerifiedStatusStrip() {
           </span>{" "}
           {s.concentrationPct !== null
             ? `${formatNumber(s.concentrationPct, 2)}%`
-            : "--"}
+            : "live check"}
         </span>
         <span className="ml-auto inline-flex items-center gap-3">
           <a
