@@ -34,6 +34,13 @@ export function Header() {
               <div className="text-[0.55rem] tracking-[0.3em] muted-text">
                 $MULO · SOLANA
               </div>
+              {priceReady && market.priceUsd !== null ? (
+                <div className="text-[0.6rem] tabular-nums text-emerald-400">
+                  ${formatNumber(market.priceUsd, 6)}
+                </div>
+              ) : (
+                <div className="text-[0.6rem] muted-text">live price</div>
+              )}
             </div>
           </Link>
 

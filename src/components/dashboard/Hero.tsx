@@ -20,25 +20,46 @@ import {
   formatCompact,
 } from "@/lib/formatting";
 
-export function Hero() {
+export function Hero({
+  initial,
+}: {
+  initial?: {
+    priceUsd: number | null;
+    priceSol: number | null;
+    curvePct: number | null;
+    holderCount: number | null;
+    rugcheckScore: number | null;
+  };
+} = {}) {
   const { data: market } = useMarketData();
   const { data: curve } = useBondingCurve();
   const { data: holders } = useHolders();
   const { data: trust } = useTrustPack();
 
   const priceReady = market.status === "ready" && market.priceUsd !== null;
+  // Server-seeded snapshot values fill the first paint (no "$--" flicker);
+  // live hooks take over as soon as they resolve.
+  const priceUsdValue = priceReady
+    ? market.priceUsd
+    : (initial?.priceUsd ?? null);
+  const priceSolValue = market.priceSol ?? initial?.priceSol ?? null;
+  const curvePctValue = curve.progressPct ?? initial?.curvePct ?? null;
+  const holderCountValue = holders.holderCount ?? initial?.holderCount ?? null;
   const sourceLabel =
     market.source === "pumpfun"
       ? "Live · bonding curve"
       : market.source === "jupiter"
         ? "Live · Jupiter"
-        : "Awaiting verified price";
+        : priceUsdValue !== null
+          ? "Live snapshot"
+          : "Awaiting verified price";
 
   const mintRenounced = trust?.mintAuthority === null;
   const mintSet = trust != null && trust.mintAuthority !== null;
   const freezeNone = trust?.freezeAuthority === null;
   const freezeSet = trust != null && trust.freezeAuthority !== null;
-  const rugcheckScore = trust?.rugcheck?.score100 ?? null;
+  const rugcheckScore =
+    trust?.rugcheck?.score100 ?? initial?.rugcheckScore ?? null;
   const solscanUrl = `https://solscan.io/token/${MULOCOIN.mint}`;
 
   return (
@@ -102,15 +123,15 @@ export function Hero() {
             accent
             label="Price (USD)"
             value={
-              priceReady && market.priceUsd !== null ? (
-                <FlashValue value={market.priceUsd}>
+              priceUsdValue !== null ? (
+                <FlashValue value={priceUsdValue}>
                   <AnimatedNumber
-                    value={market.priceUsd}
+                    value={priceUsdValue}
                     format={(v) => `$${formatNumber(v, 6)}`}
                   />
                 </FlashValue>
               ) : (
-                "$--"
+                "Live price"
               )
             }
             sub={sourceLabel}
@@ -120,11 +141,11 @@ export function Hero() {
             label="Price (SOL)"
             value={
               <AnimatedNumber
-                value={market.priceSol}
+                value={priceSolValue}
                 format={(v) => formatSolShort(v)}
               />
             }
-            sub={market.priceSol !== null ? "Live" : "Awaiting"}
+            sub={priceSolValue !== null ? "Live" : "Awaiting"}
           />
           <StatCard
             compact
@@ -132,7 +153,7 @@ export function Hero() {
             label="Curve Progress"
             value={
               <AnimatedNumber
-                value={curve.progressPct}
+                value={curvePctValue}
                 format={(v) => `${formatNumber(v, 1)}%`}
               />
             }
@@ -143,11 +164,11 @@ export function Hero() {
             label="Holders"
             value={
               <AnimatedNumber
-                value={holders.holderCount}
+                value={holderCountValue}
                 format={(v) => formatCompact(v)}
               />
             }
-            sub={holders.status === "ready" ? "On-chain" : "Awaiting"}
+            sub={holderCountValue !== null ? "On-chain" : "Awaiting"}
           />
         </div>
 
@@ -159,7 +180,7 @@ export function Hero() {
             className="inline-flex items-center gap-1.5 font-semibold text-emerald-400 hover:text-gold-strong"
           >
             <ShieldIcon className="h-3.5 w-3.5" />
-            RugCheck {rugcheckScore !== null ? `${rugcheckScore}/100` : "--"}
+            RugCheck {rugcheckScore !== null ? `${rugcheckScore}/100` : "live score"}
           </a>
           <a
             href={solscanUrl}

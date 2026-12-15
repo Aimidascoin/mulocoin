@@ -44,7 +44,10 @@ export function TradePageClient() {
           <HolderIntelPanel />
           <RecentTradesWidget />
         </div>
-        <div className="lg:col-span-1 space-y-4">
+        {/* Mobile: buy panel first (single-column order) — buyers shouldn't
+            scroll past chart/intel panels to reach the trade widget.
+            Desktop order unchanged via lg:order-none. */}
+        <div className="order-first lg:order-none lg:col-span-1 space-y-4">
           <TrustReceiptCard />
           <TradePanel />
           <GraduationAlertCard />

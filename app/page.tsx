@@ -7,6 +7,7 @@ import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
 import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
 import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
 import { QUESTS } from "@/lib/rewards/quests";
+import { fetchVerifiedSnapshot } from "@/services/site/verified";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
@@ -49,7 +50,8 @@ export const metadata: Metadata = buildPageMetadata({
 // stale generation; the snapshot service still caches 45s in-process.
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const snapshot = await fetchVerifiedSnapshot();
   return (
     <div className="space-y-3">
       <JsonLd
@@ -62,7 +64,15 @@ export default function HomePage() {
         }}
         id="homepage-webpage-jsonld"
       />
-      <Hero />
+      <Hero
+        initial={{
+          priceUsd: snapshot?.priceUsd ?? null,
+          priceSol: snapshot?.priceSol ?? null,
+          curvePct: snapshot?.curvePct ?? null,
+          holderCount: snapshot?.holderCount ?? null,
+          rugcheckScore: snapshot?.rugcheckScore ?? null,
+        }}
+      />
       <VerifiedStatusStrip />
       <WalletBalanceCard />
       <VerifyStrip />
