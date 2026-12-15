@@ -9,7 +9,10 @@ export const MULOCOIN = {
   creatorFeeShare: 0.4,
   treasuryFeeShare: 0.4,
   buybackFeeShare: 0.2,
-  tradingFeePct: 0.01,
+  // pump.fun program trading fee (1.25% per pump.fun/docs/fees: 0.30%
+  // creator + 0.95% protocol). The MuloCoin partner fee (env-driven,
+  // currently 0.5%) is charged on top — see /api/trading/config.
+  tradingFeePct: 0.0125,
   buybackThresholdSol: 0.1,
   defaultSlippage: 0.02,
   creatorWallet: "7GtSarEHjTJ6RC7L2bYfkNr5SXMBy98Kp7fr971apEPG",

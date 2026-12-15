@@ -201,6 +201,10 @@ export class PumpFunProvider implements TradingProvider {
     }
 
     const ratio = feeRatio();
+    // Audit note (2026-12-15): expectedOut/minimumOut are gross of the pump.fun
+    // program fee (1.25%) and partner fee; feeSol reports partner fee only.
+    // Display estimates in TradePanel net both fees. Aligning this quote's
+    // expectedOut to net-of-fees is a follow-up needing gateway verification.
     const feeAmount = side === "buy" ? amount * ratio : priced.expectedOut * ratio;
     const now = Date.now();
 

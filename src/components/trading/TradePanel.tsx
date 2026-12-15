@@ -37,7 +37,8 @@ type Side = "buy" | "sell";
 
 // Buy presets scale to live curve reserves (see buyQuickAmounts).
 const SELL_QUICK = [0.25, 0.5, 0.75, 1];
-const PLATFORM_FEE_PCT = 0.01;
+// Protocol fee component of estimates: pump.fun program fee (see
+// MULOCOIN.tradingFeePct); partner fee is added from live config below.
 
 export function TradePanel() {
   const { connected, publicKey, sendTransaction, signTransaction, wallet } = useWallet();
@@ -64,7 +65,7 @@ export function TradePanel() {
   const integrationReady = integration.configured;
   const partnerFeePct = integration.partnerFeeRatio;
 
-  const totalFeePct = PLATFORM_FEE_PCT + partnerFeePct;
+  const totalFeePct = MULOCOIN.tradingFeePct + partnerFeePct;
 
   const estimates = useMemo(
     () =>
@@ -356,8 +357,8 @@ export function TradePanel() {
 
   const feeLabel =
     partnerFeePct > 0
-      ? `Estimate buffer (${(totalFeePct * 100).toFixed(1)}% incl. ${(partnerFeePct * 100).toFixed(2)}% fee)`
-      : `Estimate buffer (${(PLATFORM_FEE_PCT * 100).toFixed(0)}%)`;
+      ? `Estimate buffer (${Number((totalFeePct * 100).toFixed(2))}% incl. ${(partnerFeePct * 100).toFixed(2)}% fee)`
+      : `Estimate buffer (${Number((MULOCOIN.tradingFeePct * 100).toFixed(2))}% protocol fee)`;
 
   return (
     <GlassCard className="lg:sticky lg:top-20">
@@ -623,7 +624,7 @@ export function TradePanel() {
               <span className="muted-text">Estimated {estUnit}</span>
               <div className="text-right">
                 <span className="font-semibold tabular-nums">
-                  {formatEstimate(preview.estimatedOut)}
+                  {formatEstimate(feeAdjustedEstimate)}
                 </span>
                 {formatUsdValue(estimateUsd) && (
                   <span className="block text-[0.62rem] muted-text tabular-nums">
