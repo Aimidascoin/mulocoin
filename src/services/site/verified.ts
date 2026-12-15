@@ -87,9 +87,21 @@ export async function fetchVerifiedSnapshot(): Promise<VerifiedSnapshot | null> 
   }
 
   let snapshot = await computeSnapshot();
-  if (isEmpty(snapshot)) {
+  // Retry once when the snapshot is empty OR a key trust field missed
+  // (transient RugCheck/USD-quote failures are common); keep whichever
+  // attempt filled more fields so SSR/ISR pages rarely bake in gaps.
+  const filled = (s: VerifiedSnapshot) =>
+    Object.values(s).filter((v) => v !== null).length;
+  if (
+    isEmpty(snapshot) ||
+    snapshot.rugcheckScore === null ||
+    snapshot.priceUsd === null
+  ) {
     await new Promise((r) => setTimeout(r, 600));
-    snapshot = await computeSnapshot();
+    const retry = await computeSnapshot();
+    if (filled(retry) > filled(snapshot)) {
+      snapshot = retry;
+    }
   }
 
   if (!isEmpty(snapshot)) {
