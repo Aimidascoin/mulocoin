@@ -167,6 +167,11 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
     connected &&
     walletState.solBalance !== null &&
     amountSolNum > walletState.solBalance;
+  const exitAmountNum = Number(exitAmount) || 0;
+  const exitExceedsBalance =
+    connected &&
+    position !== null &&
+    exitAmountNum > position.tokenBalance;
 
   const loadProvider = useCallback(async () => {
     try {
@@ -439,8 +444,19 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
         setLiquidRecord(loadLiquidRecord(walletKey, providerId));
       }
 
-      notify({ variant: "success", title: "Exited", message: `Exit submitted. Tx: ${sig.slice(0, 8)}…` });
-      setExitStatus(`Success. Signature: ${sig}`);
+      notify({
+        variant: "success",
+        title: "Exited",
+        message:
+          exitMethod === "delayed"
+            ? `Delayed exit submitted — SOL arrives after the epoch wait shown in the quote. Tx: ${sig.slice(0, 8)}…`
+            : `Exit submitted. Tx: ${sig.slice(0, 8)}…`,
+      });
+      setExitStatus(
+        exitMethod === "delayed"
+          ? `Delayed exit submitted. Keep this signature until the SOL arrives: ${sig}`
+          : `Success. Signature: ${sig}`
+      );
       await Promise.all([loadPosition(), loadAllPositions()]);
       announceLiquidUpdate();
     } catch (e) {
@@ -1014,8 +1030,36 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
               <div className="flex justify-between"><span className="muted-text">Wait</span><span className="text-foreground">{exitQuote.estimatedWaitEpochs === 0 ? "instant" : `~${exitQuote.estimatedWaitEpochs} epochs`}</span></div>
             </div>
           )}
-          <Button onClick={handleExit} disabled={exitLoading || !connected} variant="ghost">
-            {exitLoading ? "Processing…" : "Exit"}
+          <div className="text-[0.65rem] muted-text leading-relaxed">
+            {exitMethod === "instant"
+              ? "Instant: paid from pool liquidity now; the dynamic pool fee is shown above."
+              : "Delayed: no instant pool payout — SOL arrives after the pool epoch delay (1 epoch ≈ 2 days; see quote wait). Keep the signature to track it."}
+          </div>
+          {exitExceedsBalance && (
+            <div className="text-xs text-red-400">
+              Insufficient {tokenSymbol} balance for this exit amount.
+            </div>
+          )}
+          <Button
+            onClick={() => {
+              if (!connected) {
+                trackFunnelEvent("stake_connect_open", "/staking");
+                setWalletModalOpen(true);
+                return;
+              }
+              void handleExit();
+            }}
+            disabled={
+              exitLoading ||
+              (connected && (exitAmountNum <= 0 || exitExceedsBalance))
+            }
+            variant="ghost"
+          >
+            {exitLoading
+              ? "Processing…"
+              : connected
+                ? "Exit"
+                : "Connect wallet to exit"}
           </Button>
           {exitStatus && <div className="text-xs muted-text break-words">{exitStatus}</div>}
         </div>

@@ -122,7 +122,15 @@ export function StakingPageClient() {
   );
   const [txLoading, setTxLoading] = useState(false);
   const [status, setStatus] = useState<string>("");
-  const [positions, setPositions] = useState<{ pubkey: string; lamports: number; voter: string | null }[]>([]);
+  const [positions, setPositions] = useState<
+    {
+      pubkey: string;
+      lamports: number;
+      voter: string | null;
+      activationEpoch: number | null;
+      deactivationEpoch: number | null;
+    }[]
+  >([]);
   const [positionsLoading, setPositionsLoading] = useState(false);
   const [liquidPositions, setLiquidPositions] = useState<Array<{
     id: "marinade" | "jito";
@@ -133,6 +141,8 @@ export function StakingPageClient() {
   }>>([]);
   const [liquidPositionLoading, setLiquidPositionLoading] = useState(false);
   const [nativeExitLoading, setNativeExitLoading] = useState<string | null>(null);
+  const [currentEpoch, setCurrentEpoch] = useState<number | null>(null);
+  const [confirmExitKey, setConfirmExitKey] = useState<string | null>(null);
   const [nativeRecords, setNativeRecords] = useState<NativePositionRecord[]>([]);
   const [liquidRecords, setLiquidRecords] = useState<
     Partial<Record<LiquidProviderId, LiquidPositionRecord>>
@@ -255,14 +265,27 @@ export function StakingPageClient() {
     if (!publicKey) return;
     if (!silent) setPositionsLoading(true);
     try {
-      const accounts = await connection.getParsedProgramAccounts(StakeProgram.programId, {
-        filters: [{ memcmp: { offset: 8, bytes: publicKey.toBase58() } }],
-      });
+      const [accounts, epochInfo] = await Promise.all([
+        connection.getParsedProgramAccounts(StakeProgram.programId, {
+          filters: [{ memcmp: { offset: 8, bytes: publicKey.toBase58() } }],
+        }),
+        connection.getEpochInfo().catch(() => null),
+      ]);
+      setCurrentEpoch(epochInfo?.epoch ?? null);
       const parsed = accounts.map((a) => {
-        const info = (a.account.data as { parsed?: { type?: string; info?: { stake?: { delegation?: { voter?: string }; stake?: number } } } }).parsed;
+        const info = (a.account.data as { parsed?: { type?: string; info?: { stake?: { delegation?: { voter?: string; activationEpoch?: number | string; deactivationEpoch?: number | string }; stake?: number } } } }).parsed;
         const lamports = a.account.lamports;
-        const voter = info?.info?.stake?.delegation?.voter ?? null;
-        return { pubkey: a.pubkey.toBase58(), lamports, voter };
+        const delegation = info?.info?.stake?.delegation;
+        const voter = delegation?.voter ?? null;
+        const activationEpoch =
+          delegation?.activationEpoch !== undefined && delegation?.activationEpoch !== null
+            ? Number(delegation.activationEpoch)
+            : null;
+        const deactivationEpoch =
+          delegation?.deactivationEpoch !== undefined && delegation?.deactivationEpoch !== null
+            ? Number(delegation.deactivationEpoch)
+            : null;
+        return { pubkey: a.pubkey.toBase58(), lamports, voter, activationEpoch, deactivationEpoch };
       });
       setPositions(parsed);
     } catch {
@@ -476,7 +499,63 @@ export function StakingPageClient() {
     loadPositions,
   ]);
 
-  const handleNativeDeactivate = async (stakePubkey: string) => {
+  // Withdraw eligibility from on-chain epochs: a stake whose
+  // deactivationEpoch is u64::MAX (>=1e15 here) was never deactivated.
+  const stakeStatus = (p: {
+    activationEpoch: number | null;
+    deactivationEpoch: number | null;
+  }): { label: string; canDeactivate: boolean; canWithdraw: boolean } => {
+    const deact = p.deactivationEpoch;
+    const neverDeactivated = deact === null || deact >= 1e15;
+    if (neverDeactivated) {
+      if (
+        currentEpoch !== null &&
+        p.activationEpoch !== null &&
+        p.activationEpoch > currentEpoch
+      ) {
+        return {
+          label: `Activating — fully active from epoch ${p.activationEpoch}. Withdraw unlocks only after deactivating and waiting for that epoch to pass.`,
+          canDeactivate: true,
+          canWithdraw: false,
+        };
+      }
+      return {
+        label:
+          "Active — Deactivate first, then Withdraw after the deactivation epoch passes (1 epoch ≈ 2 days).",
+        canDeactivate: true,
+        canWithdraw: false,
+      };
+    }
+    if (currentEpoch === null) {
+      return {
+        label: "Deactivation scheduled — refresh to check withdraw timing.",
+        canDeactivate: false,
+        canWithdraw: false,
+      };
+    }
+    if (deact <= currentEpoch) {
+      return {
+        label: "Deactivated — withdrawable now.",
+        canDeactivate: false,
+        canWithdraw: true,
+      };
+    }
+    const left = deact - currentEpoch;
+    return {
+      label: `Deactivating — withdrawable from epoch ${deact} (~${left} epoch${left === 1 ? "" : "s"} left, ≈2 days each).`,
+      canDeactivate: false,
+      canWithdraw: false,
+    };
+  };
+
+  // Two-step confirm for deactivate/withdraw: first click arms, second executes.
+  useEffect(() => {
+    if (!confirmExitKey) return;
+    const t = setTimeout(() => setConfirmExitKey(null), 6000);
+    return () => clearTimeout(t);
+  }, [confirmExitKey]);
+
+const handleNativeDeactivate = async (stakePubkey: string) => {
     if (!connected || !publicKey) return;
     setNativeExitLoading(stakePubkey + ":deactivate");
     try {
@@ -1077,27 +1156,71 @@ export function StakingPageClient() {
           <div className="text-sm muted-text">No active stake accounts yet.</div>
         ) : (
           <div className="space-y-2">
-            {positions.map((p) => (
-              <div key={p.pubkey} className="rounded-xl border border-white/10 p-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-foreground">{shortenAddress(p.pubkey)}</span>
-                  <span className="text-foreground">{formatSolShort(p.lamports / LAMPORTS_PER_SOL)}</span>
-                </div>
-                <div className="text-xs muted-text mt-1">
-                  Validator: {p.voter ? shortenAddress(p.voter) : "—"}
-                </div>
-                {connected && (
-                  <div className="flex gap-2 mt-2">
-                    <Button size="sm" variant="ghost" disabled={nativeExitLoading === p.pubkey + ":deactivate"} onClick={() => void handleNativeDeactivate(p.pubkey)}>
-                      {nativeExitLoading === p.pubkey + ":deactivate" ? "Deactivating…" : "Deactivate"}
-                    </Button>
-                    <Button size="sm" variant="ghost" disabled={nativeExitLoading === p.pubkey + ":withdraw"} onClick={() => void handleNativeWithdraw(p.pubkey, p.lamports)}>
-                      {nativeExitLoading === p.pubkey + ":withdraw" ? "Withdrawing…" : "Withdraw (full)"}
-                    </Button>
+            {positions.map((p) => {
+              const st = stakeStatus(p);
+              const dKey = p.pubkey + ":deactivate";
+              const wKey = p.pubkey + ":withdraw";
+              return (
+                <div key={p.pubkey} className="rounded-xl border border-white/10 p-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-foreground">{shortenAddress(p.pubkey)}</span>
+                    <span className="text-foreground">{formatSolShort(p.lamports / LAMPORTS_PER_SOL)}</span>
                   </div>
-                )}
-              </div>
-            ))}
+                  <div className="text-xs muted-text mt-1">
+                    Validator: {p.voter ? shortenAddress(p.voter) : "—"}
+                  </div>
+                  <div
+                    className={`text-xs mt-1 ${
+                      st.canWithdraw ? "text-emerald-400" : "muted-text"
+                    }`}
+                  >
+                    {st.label}
+                  </div>
+                  {connected && (
+                    <div className="flex gap-2 mt-2">
+                      <Button
+                        size="sm"
+                        variant={confirmExitKey === dKey ? "danger" : "ghost"}
+                        disabled={nativeExitLoading === dKey || !st.canDeactivate}
+                        onClick={() => {
+                          if (confirmExitKey === dKey) {
+                            setConfirmExitKey(null);
+                            void handleNativeDeactivate(p.pubkey);
+                          } else {
+                            setConfirmExitKey(dKey);
+                          }
+                        }}
+                      >
+                        {nativeExitLoading === dKey
+                          ? "Deactivating…"
+                          : confirmExitKey === dKey
+                            ? "Confirm deactivate?"
+                            : "Deactivate"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={confirmExitKey === wKey ? "danger" : "ghost"}
+                        disabled={nativeExitLoading === wKey || !st.canWithdraw}
+                        onClick={() => {
+                          if (confirmExitKey === wKey) {
+                            setConfirmExitKey(null);
+                            void handleNativeWithdraw(p.pubkey, p.lamports);
+                          } else {
+                            setConfirmExitKey(wKey);
+                          }
+                        }}
+                      >
+                        {nativeExitLoading === wKey
+                          ? "Withdrawing…"
+                          : confirmExitKey === wKey
+                            ? "Confirm withdraw?"
+                            : "Withdraw (full)"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             <div className="text-xs muted-text">
               Total staked: {formatSolShort(totalStakedSol)}.
             </div>
