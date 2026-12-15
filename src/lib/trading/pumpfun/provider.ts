@@ -12,6 +12,7 @@ import { QUOTE_TTL_MS } from "@/lib/trading/config";
 import { verifyRpcNetwork } from "@/lib/trading/network";
 import { validateSlippage } from "@/lib/trading";
 import { MULO_MINT } from "@/lib/constants";
+import { MULOCOIN } from "@/lib/mulocoin";
 import {
   buildPumpFunMarket,
   isMarketActive,
@@ -181,7 +182,9 @@ export class PumpFunProvider implements TradingProvider {
       };
     }
 
-    const priced = quoteFromCurve(side, amount, market);
+    const protocolFee = MULOCOIN.tradingFeePct;
+    const curveAmount = side === "buy" ? amount * (1 - protocolFee) : amount;
+    const priced = quoteFromCurve(side, curveAmount, market);
     if (!priced) {
       return {
         status: "unavailable",
@@ -201,24 +204,42 @@ export class PumpFunProvider implements TradingProvider {
     }
 
     const ratio = feeRatio();
-    // Audit note (2026-12-15): expectedOut/minimumOut are gross of the pump.fun
-    // program fee (1.25%) and partner fee; feeSol reports partner fee only.
-    // Display estimates in TradePanel net both fees. Aligning this quote's
-    // expectedOut to net-of-fees is a follow-up needing gateway verification.
-    const feeAmount = side === "buy" ? amount * ratio : priced.expectedOut * ratio;
+    // Net-of-fees quote, verified 2026-12-15 against gateway-built unsigned
+    // transactions: the program fee is deducted inside the curve amount/
+    // output, and the partner fee is a separate on-top SOL transfer (buy:
+    // tokens unaffected; sell: paid from proceeds). expectedOut is the
+    // amount the user actually receives; feeSol reports the partner part.
+    let expectedOut: number;
+    let minimumOut: number;
+    let feeAmount: number;
+    if (side === "buy") {
+      expectedOut = priced.expectedOut;
+      minimumOut = expectedOut * (1 - slippage);
+      feeAmount = amount * ratio;
+    } else {
+      const partnerFee = priced.expectedOut * ratio;
+      expectedOut = Math.max(
+        0,
+        priced.expectedOut * (1 - protocolFee) - partnerFee
+      );
+      minimumOut = Math.max(
+        0,
+        priced.expectedOut * (1 - protocolFee) * (1 - slippage) - partnerFee
+      );
+      feeAmount = partnerFee;
+    }
     const now = Date.now();
 
     return {
       status: "ready",
       side,
       amountIn: amount,
-      expectedOut: priced.expectedOut,
+      expectedOut,
       priceImpactPct: priced.priceImpactPct,
       feeSol: feeAmount,
       feePct: ratio,
-      minimumOut: priced.expectedOut * (1 - slippage),
-      effectivePriceSol:
-        priced.expectedOut > 0 ? amount / priced.expectedOut : null,
+      minimumOut,
+      effectivePriceSol: expectedOut > 0 ? amount / expectedOut : null,
       quoteTimestamp: now,
       expiry: now + QUOTE_TTL_MS,
       source: "pumpfun",

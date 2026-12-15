@@ -75,6 +75,7 @@ export function TradePanel() {
         priceSol,
         slippage,
         totalFeePct,
+        partnerFeePct,
         curve:
           curve.virtualSolReserves != null && curve.virtualTokenReserves != null
             ? {
@@ -89,6 +90,7 @@ export function TradePanel() {
       priceSol,
       slippage,
       totalFeePct,
+      partnerFeePct,
       curve.virtualSolReserves,
       curve.virtualTokenReserves,
     ]
@@ -128,7 +130,7 @@ export function TradePanel() {
 
   const feeUsd =
     fee !== null && fee > 0
-      ? side === "buy"
+      ? side === "buy" || curveBased
         ? usdFromSol(fee, prices.solUsd)
         : usdFromMulo(fee, prices.muloUsd)
       : null;
@@ -335,7 +337,11 @@ export function TradePanel() {
 
   function formatFee() {
     if (fee === null) return "--";
-    return side === "buy" ? formatSolShort(fee) : `${formatMulo(fee)} MULO`;
+    // Curve-based sell fees are denominated in SOL (deducted from output);
+    // spot-fallback sell fees remain in MULO units.
+    return side === "buy" || curveBased
+      ? formatSolShort(fee)
+      : `${formatMulo(fee)} MULO`;
   }
 
   function formatEstimate(val: number | null) {
@@ -515,7 +521,9 @@ export function TradePanel() {
         {feeAdjustedEstimate !== null && parsedAmount > 0 && (
           <p className="mt-1.5 text-[0.62rem] muted-text text-center leading-relaxed">
             {curveBased
-              ? "Estimates use the live bonding curve (virtual reserves) minus fees; minimum received also applies your slippage setting."
+              ? side === "buy" && partnerFeePct > 0
+                ? "Estimates use the live bonding curve minus the program fee; the partner fee is paid on top of your buy amount. Minimum received also applies your slippage setting."
+                : "Estimates use the live bonding curve (virtual reserves) minus fees; minimum received also applies your slippage setting."
               : "Estimates use the spot price before curve impact — the signed transaction uses the live curve quote, protected by your slippage setting."}
           </p>
         )}

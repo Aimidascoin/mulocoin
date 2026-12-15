@@ -78,7 +78,8 @@ describe("buildTradeEstimates", () => {
   });
 
   it("uses bonding-curve math for sells when reserves are present", () => {
-    // Sell 10M MULO, 1% fee -> net 9.9M; out = s*net/(t+net) = 30*9.9e6/1.0099e9
+    // Sell 10M MULO gross into curve; 1% total fee deducted from SOL output.
+    // gross = 30*1e7/(1e9+1e7) = 0.297029703; net = gross*0.99
     const e = buildTradeEstimates({
       side: "sell",
       amount: 10_000_000,
@@ -88,10 +89,51 @@ describe("buildTradeEstimates", () => {
       curve: { virtualSolReserves: 30, virtualTokenReserves: 1e9 },
     });
     expect(e.curveBased).toBe(true);
-    expect(e.feeAdjustedEstimate).toBeCloseTo(0.2940885236, 9);
-    expect(e.avgPrice).toBeCloseTo(33663333.333333, 0);
-    expect(e.priceImpactPct).toBeCloseTo(0.9803, 3);
-    expect(e.minimumReceived).toBeCloseTo(0.2882067531, 10);
+    expect(e.feeAdjustedEstimate).toBeCloseTo(0.2940594059, 9);
+    expect(e.avgPrice).toBeCloseTo(34006734.006734, 0);
+    expect(e.priceImpactPct).toBeCloseTo(0.9901, 3);
+    expect(e.minimumReceived).toBeCloseTo(0.2881782178, 9);
+  });
+
+  it("deducts only the protocol fee pre-curve on buys; partner fee is on top", () => {
+    // Total 1.75% = 1.25% protocol (pre-curve) + 0.5% partner (on top).
+    // Curve input = 1 * 0.9875; out = 1e9*0.9875/(30+0.9875)
+    const e = buildTradeEstimates({
+      side: "buy",
+      amount: 1,
+      priceSol: 3e-8,
+      slippage: 0.02,
+      totalFeePct: 0.0175,
+      partnerFeePct: 0.005,
+      curve: { virtualSolReserves: 30, virtualTokenReserves: 1e9 },
+    });
+    expect(e.curveBased).toBe(true);
+    expect(e.fee).toBeCloseTo(0.0175, 10);
+    expect(e.feeAdjustedEstimate).toBeCloseTo(31867688.584106, 2);
+    expect(e.avgPrice).toBeCloseTo(3.09875e-8, 12);
+    expect(e.priceImpactPct).toBeCloseTo(3.186769, 4);
+    expect(e.minimumReceived).toBeCloseTo(31230334.812424, 2);
+    expect(e.effectivePrice).toBeCloseTo(3.137974683544304e-8, 13);
+  });
+
+  it("deducts protocol + partner fees from sell output (partner on gross)", () => {
+    // Gross curve out for 10M tokens; net = gross*(1-0.0125-0.005);
+    // min received = gross*0.9875*0.98 - gross*0.005 (partner paid separately).
+    const e = buildTradeEstimates({
+      side: "sell",
+      amount: 10_000_000,
+      priceSol: 3e-8,
+      slippage: 0.02,
+      totalFeePct: 0.0175,
+      partnerFeePct: 0.005,
+      curve: { virtualSolReserves: 30, virtualTokenReserves: 1e9 },
+    });
+    expect(e.curveBased).toBe(true);
+    expect(e.fee).toBeCloseTo(0.0051980198, 9);
+    expect(e.feeAdjustedEstimate).toBeCloseTo(0.2918316832, 9);
+    expect(e.avgPrice).toBeCloseTo(34266327.396098, 0);
+    expect(e.priceImpactPct).toBeCloseTo(0.990099, 4);
+    expect(e.minimumReceived).toBeCloseTo(0.2859653465, 9);
   });
 
   it("scales buy presets to live curve reserves", () => {
