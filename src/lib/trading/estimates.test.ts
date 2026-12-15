@@ -51,4 +51,58 @@ describe("buildTradeEstimates", () => {
     const e = buildTradeEstimates({ ...BASE, side: "buy", slippage: 0.05 });
     expect(e.minimumReceived).toBeCloseTo(e.feeAdjustedEstimate! * 0.95, 6);
   });
+
+  it("defaults to spot estimates without curve reserves", () => {
+    const e = buildTradeEstimates({ ...BASE, side: "buy" });
+    expect(e.curveBased).toBe(false);
+    expect(e.priceImpactPct).toBeNull();
+  });
+
+  it("uses bonding-curve math for buys when reserves are present", () => {
+    // s=30 SOL, t=1e9 MULO (spot = 3e-8 SOL/MULO), buy 1 SOL, 1% fee -> net 0.99
+    // out = t*net/(s+net) = 1e9*0.99/30.99
+    const e = buildTradeEstimates({
+      side: "buy",
+      amount: 1,
+      priceSol: 3e-8,
+      slippage: 0.02,
+      totalFeePct: 0.01,
+      curve: { virtualSolReserves: 30, virtualTokenReserves: 1e9 },
+    });
+    expect(e.curveBased).toBe(true);
+    expect(e.feeAdjustedEstimate).toBeCloseTo(31945788.964182, 2);
+    expect(e.avgPrice).toBeCloseTo(3.099e-8, 13);
+    expect(e.priceImpactPct).toBeCloseTo(3.1946, 3);
+    expect(e.minimumReceived).toBeCloseTo(31306873.184898, 2);
+    expect(e.effectivePrice).toBeCloseTo(3.13030303030303e-8, 14);
+  });
+
+  it("uses bonding-curve math for sells when reserves are present", () => {
+    // Sell 10M MULO, 1% fee -> net 9.9M; out = s*net/(t+net) = 30*9.9e6/1.0099e9
+    const e = buildTradeEstimates({
+      side: "sell",
+      amount: 10_000_000,
+      priceSol: 3e-8,
+      slippage: 0.02,
+      totalFeePct: 0.01,
+      curve: { virtualSolReserves: 30, virtualTokenReserves: 1e9 },
+    });
+    expect(e.curveBased).toBe(true);
+    expect(e.feeAdjustedEstimate).toBeCloseTo(0.2940885236, 9);
+    expect(e.avgPrice).toBeCloseTo(33663333.333333, 0);
+    expect(e.priceImpactPct).toBeCloseTo(0.9803, 3);
+    expect(e.minimumReceived).toBeCloseTo(0.2882067531, 10);
+  });
+
+  it("falls back to spot when curve reserves are invalid", () => {
+    const e = buildTradeEstimates({
+      ...BASE,
+      side: "buy",
+      curve: { virtualSolReserves: 0, virtualTokenReserves: 0 },
+    });
+    expect(e.curveBased).toBe(false);
+    expect(e.priceImpactPct).toBeNull();
+    expect(e.feeAdjustedEstimate).toBeCloseTo(883.928571, 3);
+    expect(e.avgPrice).toBeCloseTo(BASE.priceSol, 6);
+  });
 });

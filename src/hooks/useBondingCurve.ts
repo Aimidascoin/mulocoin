@@ -12,6 +12,8 @@ const NOT_AVAILABLE: BondingCurveState = {
   targetSol: MULOCOIN.graduationTargetSol,
   progressPct: null,
   source: "none",
+  virtualSolReserves: null,
+  virtualTokenReserves: null,
 };
 
 export function useBondingCurve() {
@@ -21,6 +23,8 @@ export function useBondingCurve() {
     targetSol: MULOCOIN.graduationTargetSol,
     progressPct: null,
     source: "none",
+    virtualSolReserves: null,
+    virtualTokenReserves: null,
   });
 
   const load = useCallback(async () => {
@@ -48,6 +52,8 @@ export function useBondingCurve() {
         targetSol: MULOCOIN.graduationTargetSol,
         progressPct: null,
         source: "none",
+        virtualSolReserves: null,
+        virtualTokenReserves: null,
         error: "Failed to load bonding curve.",
       });
     }

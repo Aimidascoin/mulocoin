@@ -25,6 +25,8 @@ export async function GET() {
             currentSol: null,
             targetSol,
             progressPct: null,
+            virtualSolReserves: null,
+            virtualTokenReserves: null,
             source: "none",
             error: "Bonding curve account not found on mainnet.",
           },
@@ -43,6 +45,8 @@ export async function GET() {
           currentSol: market.realSolReserves,
           targetSol,
           progressPct: Math.min(100, (market.realSolReserves / targetSol) * 100),
+          virtualSolReserves: market.virtualSolReserves,
+          virtualTokenReserves: market.virtualTokenReserves,
           source: "pumpfun",
           curveBalance:
             market.realSolReserves >= 0 ? market.realSolReserves : null,

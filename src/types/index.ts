@@ -42,6 +42,9 @@ export interface BondingCurveState {
   targetSol: number;
   progressPct: number | null;
   source: "pumpfun" | "none";
+  /** Virtual reserves (SOL / MULO ui decimals) for curve-aware quotes. */
+  virtualSolReserves?: number | null;
+  virtualTokenReserves?: number | null;
   error?: string;
 }
 

@@ -74,12 +74,35 @@ export function TradePanel() {
         priceSol,
         slippage,
         totalFeePct,
+        curve:
+          curve.virtualSolReserves != null && curve.virtualTokenReserves != null
+            ? {
+                virtualSolReserves: curve.virtualSolReserves,
+                virtualTokenReserves: curve.virtualTokenReserves,
+              }
+            : null,
       }),
-    [side, parsedAmount, priceSol, slippage, totalFeePct]
+    [
+      side,
+      parsedAmount,
+      priceSol,
+      slippage,
+      totalFeePct,
+      curve.virtualSolReserves,
+      curve.virtualTokenReserves,
+    ]
   );
 
-  const { fee, feeAdjustedEstimate, avgPrice, avgPriceUnit, minimumReceived, effectivePrice } =
-    estimates;
+  const {
+    fee,
+    feeAdjustedEstimate,
+    avgPrice,
+    avgPriceUnit,
+    minimumReceived,
+    effectivePrice,
+    priceImpactPct,
+    curveBased,
+  } = estimates;
 
   const amountUsd =
     parsedAmount > 0
@@ -441,6 +464,18 @@ export function TradePanel() {
               {formatEffectivePrice(effectivePrice)}
             </span>
           </div>
+          {priceImpactPct !== null && (
+            <div className="flex items-center justify-between px-3 py-2.5">
+              <span className="muted-text">Curve price impact</span>
+              <span
+                className={`font-semibold tabular-nums${
+                  priceImpactPct >= 5 ? " text-amber-300" : ""
+                }`}
+              >
+                {priceImpactPct.toFixed(2)}%
+              </span>
+            </div>
+          )}
         </div>
 
         {feeAdjustedEstimate === null && parsedAmount > 0 && (
@@ -459,9 +494,9 @@ export function TradePanel() {
 
         {feeAdjustedEstimate !== null && parsedAmount > 0 && (
           <p className="mt-1.5 text-[0.62rem] muted-text text-center leading-relaxed">
-            Estimates use the spot price before curve impact — the signed
-            transaction uses the live curve quote, protected by your
-            slippage setting.
+            {curveBased
+              ? "Estimates use the live bonding curve (virtual reserves) minus fees; minimum received also applies your slippage setting."
+              : "Estimates use the spot price before curve impact — the signed transaction uses the live curve quote, protected by your slippage setting."}
           </p>
         )}
 
@@ -596,6 +631,18 @@ export function TradePanel() {
                 {(slippage * 100).toFixed(1)}%
               </span>
             </div>
+            {priceImpactPct !== null && (
+              <div className="flex justify-between">
+                <span className="muted-text">Curve price impact</span>
+                <span
+                  className={`font-semibold tabular-nums${
+                    priceImpactPct >= 5 ? " text-amber-300" : ""
+                  }`}
+                >
+                  {priceImpactPct.toFixed(2)}%
+                </span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="muted-text">Network</span>
               <span className="font-semibold">Solana Mainnet Beta</span>
