@@ -13,8 +13,13 @@ import { WhaleAlertsWidget } from "@/components/dashboard/WhaleAlertsWidget";
 import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
 import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
+import type { SupplyData } from "@/hooks/useSupply";
 
-export function AnalyticsPageClient() {
+export function AnalyticsPageClient({
+  initialSupply,
+}: {
+  initialSupply?: SupplyData | null;
+}) {
   const { data: holdersData } = useHolders();
   const { data: tradesData } = useRecentTrades();
   const { data: curveData } = useBondingCurve();
@@ -96,7 +101,7 @@ export function AnalyticsPageClient() {
       </div>
 
       {/* ── Supply overview ── */}
-      <LiveSupplyPanel />
+      <LiveSupplyPanel initialData={initialSupply} />
 
       {/* ── Bonding curve ── */}
       <div className="grid lg:grid-cols-2 gap-3">

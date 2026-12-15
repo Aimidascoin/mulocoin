@@ -21,8 +21,10 @@ export interface SupplyResult {
 
 const INITIAL: SupplyResult = { status: "loading", data: null };
 
-export function useSupply(refreshMs = 60_000) {
-  const [state, setState] = useState<SupplyResult>(INITIAL);
+export function useSupply(refreshMs = 60_000, initialData?: SupplyData | null) {
+  const [state, setState] = useState<SupplyResult>(() =>
+    initialData ? { status: "ready", data: initialData } : INITIAL
+  );
 
   const load = useCallback(async () => {
     try {

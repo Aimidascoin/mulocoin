@@ -168,3 +168,42 @@ async function computeSnapshot(): Promise<VerifiedSnapshot> {
     supplySymbol: supply?.symbol ?? null,
   };
 }
+
+export interface InitialSupplyData {
+  totalSupply: number;
+  circulatingSupply: number;
+  lockedInCurve: number;
+  burned: number;
+  symbol: string;
+  mint: string;
+}
+
+/**
+ * Seed shape for client supply panels (LiveSupplyPanel via useSupply):
+ * lets server pages render real supply numbers in the initial HTML
+ * instead of a loading state. Returns null when the snapshot has no
+ * supply facts, so panels fall back to their normal loading flow.
+ */
+export function initialSupplyFromSnapshot(
+  snapshot: VerifiedSnapshot | null
+): InitialSupplyData | null {
+  if (
+    !snapshot ||
+    snapshot.supplyCirculating === null ||
+    snapshot.supplyLocked === null
+  ) {
+    return null;
+  }
+  const totalSupply = MULOCOIN.totalSupply;
+  return {
+    totalSupply,
+    circulatingSupply: snapshot.supplyCirculating,
+    lockedInCurve: snapshot.supplyLocked,
+    burned: Math.max(
+      0,
+      totalSupply - snapshot.supplyCirculating - snapshot.supplyLocked
+    ),
+    symbol: snapshot.supplySymbol ?? MULOCOIN.ticker,
+    mint: MULOCOIN.mint,
+  };
+}

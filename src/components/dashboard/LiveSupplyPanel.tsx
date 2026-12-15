@@ -1,13 +1,17 @@
 "use client";
 
-import { useSupply } from "@/hooks/useSupply";
+import { useSupply, type SupplyData } from "@/hooks/useSupply";
 import { DataState } from "@/components/ui/DataState";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { formatCompact, formatNumber } from "@/lib/formatting";
 import { MULOCOIN } from "@/lib/mulocoin";
 
-export function LiveSupplyPanel() {
-  const { data, status, reload } = useSupply();
+export function LiveSupplyPanel({
+  initialData,
+}: {
+  initialData?: SupplyData | null;
+}) {
+  const { data, status, reload } = useSupply(60_000, initialData);
 
   const circulatingPct =
     data && data.totalSupply > 0

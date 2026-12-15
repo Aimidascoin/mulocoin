@@ -4,6 +4,10 @@ import { buildPageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { MULOCOIN } from "@/lib/mulocoin";
 import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
+import {
+  fetchVerifiedSnapshot,
+  initialSupplyFromSnapshot,
+} from "@/services/site/verified";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "MuloCoin Tokenomics | MULO Supply and Token Information",
@@ -17,6 +21,9 @@ export const metadata: Metadata = buildPageMetadata({
     "Solana tokenomics",
   ],
 });
+
+// Seeded supply numbers regenerate at most every 60s (like /status).
+export const revalidate = 60;
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -71,7 +78,8 @@ const KEY_FACTS = [
   { label: "Vesting", value: "None — all tokens are immediately available per allocation" },
 ];
 
-export default function TokenomicsPage() {
+export default async function TokenomicsPage() {
+  const initialSupply = initialSupplyFromSnapshot(await fetchVerifiedSnapshot());
   return (
     <div className="space-y-12 md:space-y-16">
       <JsonLd
@@ -282,7 +290,7 @@ export default function TokenomicsPage() {
         </p>
 
         <div className="mt-6">
-          <LiveSupplyPanel />
+          <LiveSupplyPanel initialData={initialSupply} />
         </div>
 
         <div className="mt-6 glass-card p-6 md:p-8 space-y-4 text-sm muted-text leading-relaxed">

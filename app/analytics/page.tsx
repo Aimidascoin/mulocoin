@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/seo";
 import { AnalyticsPageClient } from "@/components/analytics/AnalyticsPageClient";
 import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
+import {
+  fetchVerifiedSnapshot,
+  initialSupplyFromSnapshot,
+} from "@/services/site/verified";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Analytics",
@@ -14,11 +18,12 @@ export const metadata: Metadata = buildPageMetadata({
 // RugCheck fetch is no-store, so static/ISR generation poisons it to null.
 export const dynamic = "force-dynamic";
 
-export default function AnalyticsPage() {
+export default async function AnalyticsPage() {
+  const initialSupply = initialSupplyFromSnapshot(await fetchVerifiedSnapshot());
   return (
     <div className="space-y-4">
       <VerifiedStatusStrip />
-      <AnalyticsPageClient />
+      <AnalyticsPageClient initialSupply={initialSupply} />
     </div>
   );
 }
