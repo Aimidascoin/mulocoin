@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useMarketData } from "@/hooks/useMarketData";
 import { useTradingIntegration } from "@/hooks/useTradingIntegration";
@@ -173,6 +173,16 @@ export function TradePanel() {
     side === "sell" &&
     (walletState.muloBalance === null || walletState.muloBalance <= 0);
 
+  // Funnel: count each entry into the large-vs-curve warning state once
+  // (edge-triggered, payload-free counter per funnel privacy contract).
+  const prevLargeBuyRef = useRef(false);
+  useEffect(() => {
+    if (largeBuyVsCurve && !prevLargeBuyRef.current) {
+      trackFunnelEvent("trade_large_curve_warning", "/trade");
+    }
+    prevLargeBuyRef.current = largeBuyVsCurve;
+  }, [largeBuyVsCurve]);
+
   function applyQuick(multiplier: number) {
     if (side === "buy") {
       setAmount(String(multiplier));
@@ -185,10 +195,17 @@ export function TradePanel() {
   function openPreview() {
     if (!amountValid) return;
     if (!connected) {
+      trackFunnelEvent("trade_connect_open", "/trade");
       setWalletModalOpen(true);
       return;
     }
     if (!integrationReady) return;
+    if (quoteAge !== null && quoteAge >= 30) {
+      trackFunnelEvent("trade_stale_quote_preview", "/trade");
+    }
+    if (priceImpactPct !== null && priceImpactPct >= 5) {
+      trackFunnelEvent("trade_high_impact_preview", "/trade");
+    }
     setPreviewOpen(true);
   }
 

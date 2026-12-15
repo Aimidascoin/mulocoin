@@ -29,6 +29,21 @@ describe("validateFunnelEvent", () => {
     expect(validateFunnelEvent("page_view")).toBeNull();
   });
 
+  it("accepts trade warning telemetry events by name only", () => {
+    for (const event of [
+      "trade_connect_open",
+      "trade_large_curve_warning",
+      "trade_stale_quote_preview",
+      "trade_high_impact_preview",
+    ] as const) {
+      expect(validateFunnelEvent({ event, path: "/trade" })).toEqual({
+        event,
+        path: "/trade",
+        hasReferral: false,
+      });
+    }
+  });
+
   it("only accepts a boolean hasReferral flag, never the code itself", () => {
     expect(validateFunnelEvent({ event: "page_view", hasReferral: "abc" })?.hasReferral).toBe(false);
     expect(validateFunnelEvent({ event: "page_view", hasReferral: true })?.hasReferral).toBe(true);
