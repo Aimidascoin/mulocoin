@@ -6,6 +6,7 @@ import { Hero } from "@/components/dashboard/Hero";
 import { VerifiedStatusStrip } from "@/components/site/VerifiedStatusStrip";
 import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
 import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
+import { QUESTS } from "@/lib/rewards/quests";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
@@ -65,6 +66,35 @@ export default function HomePage() {
       <VerifiedStatusStrip />
       <WalletBalanceCard />
       <VerifyStrip />
+      <section className="glass-card px-4 py-3.5 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[0.65rem] font-black uppercase tracking-[0.3em] text-gold">
+            Earn rewards points
+          </p>
+          <Link
+            href="/rewards"
+            className="text-xs font-bold text-gold-strong hover:underline"
+          >
+            Open rewards terminal →
+          </Link>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-xs muted-text">
+          {QUESTS.map((quest) => (
+            <span key={quest.id}>
+              <span className="font-semibold text-foreground/90">
+                {quest.title}
+              </span>{" "}
+              · {quest.points} pts
+              {quest.frequency === "daily" ? "/day" : " (once)"}
+            </span>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[0.65rem] leading-relaxed muted-text">
+          Points are redeemable for $MULO after graduation; caps apply
+          (500 pts/wallet/day, 10,000 pts/day pool). Buying through the
+          public curve is the only way in — no presale, no team allocation.
+        </p>
+      </section>
       <WhyMuloSection />
 
       <PumpfunStats />
