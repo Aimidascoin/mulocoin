@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { WalletProviders } from "@/components/providers/WalletProviders";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { SOCIAL_LINKS } from "@/lib/constants";
+import { MULOCOIN } from "@/lib/mulocoin";
 import { SITE_URL, isValidUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { FunnelBeacon } from "@/components/ops/FunnelBeacon";
@@ -33,6 +34,13 @@ const ORGANIZATION_JSON_LD = {
     SOCIAL_LINKS.twitter,
     SOCIAL_LINKS.telegram,
     SOCIAL_LINKS.discord,
+    // Canonical third-party token profiles — helps search/AI entity
+    // resolution tie the official site to the one true $MULO mint.
+    `https://pump.fun/coin/${MULOCOIN.mint}`,
+    `https://solscan.io/token/${MULOCOIN.mint}`,
+    `https://dexscreener.com/solana/${MULOCOIN.mint}`,
+    `https://rugcheck.xyz/tokens/${MULOCOIN.mint}`,
+    `https://www.geckoterminal.com/solana/tokens/${MULOCOIN.mint}`,
   ].filter(isValidUrl),
 };
 
