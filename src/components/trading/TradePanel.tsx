@@ -5,6 +5,8 @@ import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useMarketData } from "@/hooks/useMarketData";
 import { useTradingIntegration } from "@/hooks/useTradingIntegration";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
+import { useBondingCurve } from "@/hooks/useBondingCurve";
+import { WalletModal } from "@/components/wallet/WalletModal";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SlippageSelector } from "@/components/ui/SlippageSelector";
 import { Button } from "@/components/ui/Button";
@@ -43,6 +45,7 @@ export function TradePanel() {
   const { walletState } = useWalletConnection();
   const { prices } = usePrices();
   const { data: market } = useMarketData();
+  const { data: curve } = useBondingCurve();
   const { config: integration, loading: integrationLoading } =
     useTradingIntegration();
   const { notify } = useToast();
@@ -51,6 +54,7 @@ export function TradePanel() {
   const [amount, setAmount] = useState("");
   const [slippage, setSlippage] = useState<number>(MULOCOIN.defaultSlippage);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
 
   const priceSol = market.priceSol;
@@ -135,6 +139,17 @@ export function TradePanel() {
 
   const quickAmounts = side === "buy" ? BUY_QUICK : SELL_QUICK;
 
+  // Curve-impact guardrails: estimates above are spot-linear, so warn when
+  // a buy is large relative to the SOL actually in the curve right now.
+  const largeBuyVsCurve =
+    side === "buy" &&
+    parsedAmount > 0 &&
+    curve.currentSol !== null &&
+    parsedAmount > curve.currentSol;
+  const sellPresetsDisabled =
+    side === "sell" &&
+    (walletState.muloBalance === null || walletState.muloBalance <= 0);
+
   function applyQuick(multiplier: number) {
     if (side === "buy") {
       setAmount(String(multiplier));
@@ -146,7 +161,10 @@ export function TradePanel() {
 
   function openPreview() {
     if (!amountValid) return;
-    if (!connected) return;
+    if (!connected) {
+      setWalletModalOpen(true);
+      return;
+    }
     if (!integrationReady) return;
     setPreviewOpen(true);
   }
@@ -356,8 +374,9 @@ export function TradePanel() {
             <button
               key={quick}
               type="button"
+              disabled={sellPresetsDisabled}
               onClick={() => applyQuick(quick)}
-              className="flex-1 px-2 py-1.5 rounded-lg text-[0.7rem] font-semibold border border-white/10 bg-white/5 text-muted hover:text-gold-strong hover:border-gold/40 transition-colors"
+              className={`flex-1 px-2 py-1.5 rounded-lg text-[0.7rem] font-semibold border border-white/10 bg-white/5 text-muted hover:text-gold-strong hover:border-gold/40 transition-colors${sellPresetsDisabled ? " opacity-40" : ""}`}
             >
               {side === "buy"
                 ? `${quick} SOL`
@@ -438,6 +457,14 @@ export function TradePanel() {
           </p>
         )}
 
+        {feeAdjustedEstimate !== null && parsedAmount > 0 && (
+          <p className="mt-1.5 text-[0.62rem] muted-text text-center leading-relaxed">
+            Estimates use the spot price before curve impact — the signed
+            transaction uses the live curve quote, protected by your
+            slippage setting.
+          </p>
+        )}
+
         {market.updatedAt !== null && (
           <p className="mt-1 text-[0.65rem] muted-text text-right">
             Updated {formatRelativeTime(market.updatedAt)}
@@ -449,6 +476,21 @@ export function TradePanel() {
             Insufficient balance for this {side === "buy" ? "SOL" : "MULO"} amount.
           </p>
         )}
+
+        {largeBuyVsCurve && curve.currentSol !== null && (
+          <p className="mt-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2 leading-relaxed">
+            Large vs. curve: this buy ({formatSolShort(parsedAmount)} SOL) is
+            bigger than all SOL currently in the curve (
+            {formatSolShort(curve.currentSol)} SOL). Your average price will
+            be much higher than spot — consider a smaller amount first.
+          </p>
+        )}
+
+        {connected && !amountValid && integrationReady && !insufficient && (
+          <p className="mt-3 text-center text-xs muted-text">
+            Enter an amount in {amountLabel} to continue.
+          </p>
+        )}
       </div>
 
       <div className="mt-5">
@@ -457,12 +499,12 @@ export function TradePanel() {
           size="lg"
           className="w-full"
           disabled={
-            !connected ||
-            !amountValid ||
-            !integrationReady ||
-            integrationLoading ||
-            insufficient ||
-            txLoading
+            txLoading ||
+            (connected &&
+              (!amountValid ||
+                !integrationReady ||
+                integrationLoading ||
+                insufficient))
           }
           onClick={openPreview}
         >
@@ -573,10 +615,21 @@ export function TradePanel() {
             {quoteAge !== null && (
               <div className="flex justify-between">
                 <span className="muted-text">Quote age</span>
-                <span className="font-semibold tabular-nums">
+                <span
+                  className={`font-semibold tabular-nums${
+                    quoteAge >= 30 ? " text-amber-300" : ""
+                  }`}
+                >
                   {quoteAge < 5 ? "Fresh" : `Data ${quoteAge}s ago`}
                 </span>
               </div>
+            )}
+            {quoteAge !== null && quoteAge >= 30 && (
+              <p className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2.5 text-[0.72rem] leading-relaxed text-amber-200/90">
+                This preview is {quoteAge}s old — the curve price may have
+                moved. Minimum-received protection applies at your slippage
+                setting when the transaction executes.
+              </p>
             )}
           </div>
           <div className="mt-4 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2.5 text-[0.72rem] leading-relaxed text-amber-200/90">
@@ -601,6 +654,11 @@ export function TradePanel() {
           </div>
         </Modal>
       )}
+
+      <WalletModal
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+      />
     </GlassCard>
   );
 }
