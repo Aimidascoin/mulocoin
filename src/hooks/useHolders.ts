@@ -21,8 +21,8 @@ const INITIAL: HoldersResult = {
   totalNonZero: null,
 };
 
-export function useHolders(refreshMs = 60_000) {
-  const [data, setData] = useState<HoldersResult>(INITIAL);
+export function useHolders(refreshMs = 60_000, initial?: HoldersResult | null) {
+  const [data, setData] = useState<HoldersResult>(() => initial ?? INITIAL);
 
   const load = useCallback(async () => {
     try {

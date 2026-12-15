@@ -20,9 +20,9 @@ const INITIAL: TradesResult = {
   available: false,
 };
 
-export function useRecentTrades(refreshMs = 15_000) {
-  const [data, setData] = useState<TradesResult>(INITIAL);
-  const newestSig = useRef<string | null>(null);
+export function useRecentTrades(refreshMs = 15_000, initial?: TradesResult | null) {
+  const [data, setData] = useState<TradesResult>(() => initial ?? INITIAL);
+  const newestSig = useRef<string | null>(initial?.trades[0]?.signature ?? null);
 
   const notifyNewTrade = useCallback((trades: Trade[]) => {
     const latest = trades[0]?.signature ?? null;

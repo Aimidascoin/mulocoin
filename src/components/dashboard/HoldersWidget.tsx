@@ -1,6 +1,6 @@
 "use client";
 
-import { useHolders } from "@/hooks/useHolders";
+import { useHolders, type HoldersResult } from "@/hooks/useHolders";
 import { usePrices } from "@/context/prices/PriceProvider";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataState } from "@/components/ui/DataState";
@@ -13,8 +13,14 @@ import {
   shortenAddress,
 } from "@/lib/formatting";
 
-export function HoldersWidget({ limit = 10 }: { limit?: number }) {
-  const { data, reload } = useHolders();
+export function HoldersWidget({
+  limit = 10,
+  initial,
+}: {
+  limit?: number;
+  initial?: HoldersResult | null;
+}) {
+  const { data, reload } = useHolders(60_000, initial);
   const { prices } = usePrices();
 
   const show = data.holders.slice(0, limit);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRecentTrades } from "@/hooks/useRecentTrades";
+import { useRecentTrades, type TradesResult } from "@/hooks/useRecentTrades";
 import { usePrices } from "@/context/prices/PriceProvider";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DataState } from "@/components/ui/DataState";
@@ -71,8 +71,12 @@ function TradeRow({ trade }: { trade: Trade }) {
   );
 }
 
-export function RecentTradesWidget() {
-  const { data, reload } = useRecentTrades();
+export function RecentTradesWidget({
+  initial,
+}: {
+  initial?: TradesResult | null;
+}) {
+  const { data, reload } = useRecentTrades(15_000, initial);
 
   return (
     <GlassCard>

@@ -6,6 +6,8 @@ import {
   fetchVerifiedSnapshot,
   initialSupplyFromSnapshot,
 } from "@/services/site/verified";
+import { fetchTopHolders } from "@/services/mulocoin/holders";
+import { fetchRecentTrades } from "@/services/trades/feed";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Analytics",
@@ -19,7 +21,11 @@ export const metadata: Metadata = buildPageMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
-  const snapshot = await fetchVerifiedSnapshot();
+  const [snapshot, holdersSeed, tradesSeed] = await Promise.all([
+    fetchVerifiedSnapshot(),
+    fetchTopHolders().catch(() => null),
+    fetchRecentTrades().catch(() => null),
+  ]);
   const initialSupply = initialSupplyFromSnapshot(snapshot);
   return (
     <div className="space-y-4">
@@ -31,6 +37,8 @@ export default async function AnalyticsPage() {
           curvePct: snapshot?.curvePct ?? null,
           curveSol: snapshot?.curveSol ?? null,
         }}
+        initialHolders={holdersSeed}
+        initialTrades={tradesSeed}
       />
     </div>
   );

@@ -14,13 +14,19 @@ import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
 import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
 import type { SupplyData } from "@/hooks/useSupply";
+import type { HoldersResult } from "@/hooks/useHolders";
+import type { TradesResult } from "@/hooks/useRecentTrades";
 import { MULOCOIN } from "@/lib/mulocoin";
 
 export function AnalyticsPageClient({
   initialSupply,
   initialAnalytics,
+  initialHolders,
+  initialTrades,
 }: {
   initialSupply?: SupplyData | null;
+  initialHolders?: HoldersResult | null;
+  initialTrades?: TradesResult | null;
   /** Server snapshot seeds for stat cards whose hooks share its sources. */
   initialAnalytics?: {
     priceUsd: number | null;
@@ -165,7 +171,7 @@ export function AnalyticsPageClient({
       {/* ── Holders + whale alerts ── */}
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2">
-          <HoldersWidget />
+          <HoldersWidget initial={initialHolders} />
         </div>
         <div className="lg:col-span-1">
           <WhaleAlertsWidget />
@@ -173,7 +179,7 @@ export function AnalyticsPageClient({
       </div>
 
       {/* ── Recent trades ── */}
-      <RecentTradesWidget />
+      <RecentTradesWidget initial={initialTrades} />
     </div>
   );
 }
