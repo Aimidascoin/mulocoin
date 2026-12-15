@@ -1,11 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useMarketData } from "@/hooks/useMarketData";
 import { useTradingIntegration } from "@/hooks/useTradingIntegration";
 import { useWalletConnection } from "@/hooks/useWalletConnection";
 import { useBondingCurve } from "@/hooks/useBondingCurve";
+import { PublicKey, Transaction } from "@solana/web3.js";
+import {
+  createCloseAccountInstruction,
+  getAccount,
+  getAssociatedTokenAddressSync,
+  TOKEN_2022_PROGRAM_ID,
+} from "@solana/spl-token";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SlippageSelector } from "@/components/ui/SlippageSelector";
@@ -43,7 +50,7 @@ const SELL_QUICK = [0.25, 0.5, 0.75, 1];
 export function TradePanel() {
   const { connected, publicKey, sendTransaction, signTransaction, wallet } = useWallet();
   const { connection } = useConnection();
-  const { walletState } = useWalletConnection();
+  const { walletState, refresh } = useWalletConnection();
   const { prices } = usePrices();
   const { data: market } = useMarketData();
   const { data: curve } = useBondingCurve();
@@ -57,6 +64,8 @@ export function TradePanel() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
+  const [reclaimAtaLamports, setReclaimAtaLamports] = useState<number | null>(null);
+  const [reclaimLoading, setReclaimLoading] = useState(false);
 
   const priceSol = market.priceSol;
   const parsedAmount = Number(amount) || 0;
@@ -178,6 +187,39 @@ export function TradePanel() {
   const sellPresetsDisabled =
     side === "sell" &&
     (walletState.muloBalance === null || walletState.muloBalance <= 0);
+
+  // Empty MULO token account (e.g. after selling 100%) locks ~0.002 SOL
+  // rent; detect it so the user can reclaim it by closing the account.
+  const checkReclaimAta = useCallback(async () => {
+    if (!connected || !publicKey) {
+      setReclaimAtaLamports(null);
+      return;
+    }
+    try {
+      const ata = getAssociatedTokenAddressSync(
+        new PublicKey(MULO_MINT),
+        publicKey,
+        true,
+        TOKEN_2022_PROGRAM_ID
+      );
+      const [acc, info] = await Promise.all([
+        getAccount(connection, ata, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null),
+        connection.getAccountInfo(ata, "confirmed").catch(() => null),
+      ]);
+      setReclaimAtaLamports(
+        acc && acc.amount.toString() === "0" && info ? info.lamports : null
+      );
+    } catch {
+      setReclaimAtaLamports(null);
+    }
+  }, [connected, publicKey, connection]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void checkReclaimAta();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [checkReclaimAta]);
 
   // Funnel: count each entry into the large-vs-curve warning state once
   // (edge-triggered, payload-free counter per funnel privacy contract).
@@ -312,6 +354,10 @@ export function TradePanel() {
           : `Broadcast to the network (${result.broadcast}) — confirming… ${shortSig}…`,
         variant: result.confirmed ? "success" : "info",
       });
+      if (result.confirmed) {
+        void checkReclaimAta();
+        refresh();
+      }
     } catch (err) {
       console.error("[trade] failed", { side, amount: parsedAmount, slippage, wallet: publicKey?.toBase58() }, err);
       void reportDiagnostics({
@@ -331,6 +377,45 @@ export function TradePanel() {
       });
     } finally {
       setTxLoading(false);
+    }
+  }
+
+  async function reclaimAtaRent() {
+    if (!publicKey || reclaimAtaLamports === null) return;
+    setReclaimLoading(true);
+    try {
+      const ata = getAssociatedTokenAddressSync(
+        new PublicKey(MULO_MINT),
+        publicKey,
+        true,
+        TOKEN_2022_PROGRAM_ID
+      );
+      const tx = new Transaction().add(
+        createCloseAccountInstruction(ata, publicKey, publicKey, [], TOKEN_2022_PROGRAM_ID)
+      );
+      tx.feePayer = publicKey;
+      const { blockhash } = await connection.getLatestBlockhash("confirmed");
+      tx.recentBlockhash = blockhash;
+      const sig = await sendTransaction(tx, connection);
+      const confirmation = await connection.confirmTransaction(sig, "confirmed");
+      if (confirmation.value.err) {
+        throw new Error(`Reclaim transaction failed on-chain. Tx: ${sig.slice(0, 8)}…`);
+      }
+      notify({
+        title: "Rent reclaimed",
+        message: "Closed your empty MULO account; the rent SOL is back in your wallet.",
+        variant: "success",
+      });
+      setReclaimAtaLamports(null);
+      refresh();
+    } catch (err) {
+      notify({
+        title: "Reclaim failed",
+        message: toErrorMessage(err),
+        variant: "error",
+      });
+    } finally {
+      setReclaimLoading(false);
     }
   }
 
@@ -581,6 +666,19 @@ export function TradePanel() {
                 ? "Buy MULO"
                 : "Sell MULO"}
         </Button>
+        {reclaimAtaLamports !== null && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full mt-2"
+            disabled={reclaimLoading}
+            onClick={() => void reclaimAtaRent()}
+          >
+            {reclaimLoading
+              ? "Reclaiming rent…"
+              : `Close empty MULO account — reclaim ${formatSolShort(reclaimAtaLamports / 1_000_000_000)} SOL rent`}
+          </Button>
+        )}
       </div>
 
       <div className="mt-4 space-y-2">
