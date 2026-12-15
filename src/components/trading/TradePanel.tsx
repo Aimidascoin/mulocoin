@@ -158,8 +158,10 @@ export function TradePanel() {
 
   const insufficient =
     side === "buy"
-      ? walletState.solBalance !== null &&
-        parsedAmount > walletState.solBalance
+      ? // Partner fee is transferred on top of the buy amount (plus a small
+        // priority/network buffer), so the wallet must cover amount * (1 + partner).
+        walletState.solBalance !== null &&
+        parsedAmount * (1 + partnerFeePct) + 0.0001 > walletState.solBalance
       : walletState.muloBalance !== null &&
         parsedAmount > walletState.muloBalance;
 
