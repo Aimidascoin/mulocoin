@@ -78,6 +78,45 @@ export default function LearnHubPage() {
         </p>
       </section>
 
+      <figure className="mx-auto max-w-3xl space-y-3">
+        <p className="text-center text-[0.65rem] font-bold uppercase tracking-[0.3em] text-gold-strong">
+          Watch first — staking in simple English (about 1 minute)
+        </p>
+        <video
+          className="aspect-video w-full rounded-2xl border border-gold/30 bg-black"
+          controls
+          preload="metadata"
+          playsInline
+          poster="/video/learn-staking-explainer-poster.jpg"
+        >
+          <source src="/video/learn-staking-explainer.mp4" type="video/mp4" />
+          Your browser cannot play this video. Read the transcript below.
+        </video>
+        <figcaption>
+          <details className="text-sm text-foreground/80">
+            <summary className="cursor-pointer text-xs font-semibold gold-text">
+              Video transcript
+            </summary>
+            <p className="mt-2 leading-relaxed">
+              Before you stake SOL, watch this first minute. Understand staking,
+              before you sign. Staking means you lock some SOL to help keep the
+              Solana network safe and working. Your SOL stays in your wallet.
+              But rewards are not promised, and the price of SOL can go down. We
+              never ask for your seed phrase. You read the amount, and you sign
+              yourself. No one can sign for you. There are two simple types.
+              Native staking is direct, but exiting can take time. Liquid
+              staking gives you a token, like mSOL or JitoSOL, that you can
+              trade. When you unstake, there can be a waiting time. This is
+              called epochs. A fast exit can cost extra. Please remember the
+              risks. The price can fall. A validator can perform badly. A
+              contract can fail. A liquid token price can differ from SOL.
+              There is no sure profit. Learn first. Sign later. Read the short
+              guides at mulocoin.online/learn.
+            </p>
+          </details>
+        </figcaption>
+      </figure>
+
       <GlassCard className="mx-auto max-w-3xl space-y-2">
         <p className="text-[0.65rem] font-bold uppercase tracking-[0.3em] text-gold-strong">
           How to read these guides
