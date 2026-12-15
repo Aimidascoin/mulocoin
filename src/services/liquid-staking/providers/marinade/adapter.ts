@@ -282,6 +282,69 @@ export class MarinadeAdapter implements ProviderAdapter {
     };
   }
 
+  async listDelayedTickets(params: {
+    network: "mainnet-beta" | "devnet";
+    wallet: string;
+  }): Promise<DelayedTicketDto[]> {
+    const walletPk = new PublicKey(params.wallet);
+    const marinade = this.marinade(params.network, walletPk);
+    const tickets = await marinade.getDelayedUnstakeTickets(walletPk);
+    return [...tickets.entries()]
+      .map(([pubkey, ticket]) =>
+        toDelayedTicketDto(
+          pubkey.toBase58(),
+          ticket as unknown as Parameters<typeof toDelayedTicketDto>[1]
+        )
+      )
+      .sort((a, b) => (b.createdEpoch ?? 0) - (a.createdEpoch ?? 0));
+  }
+
+  async prepareExitClaim(params: {
+    network: "mainnet-beta" | "devnet";
+    wallet: string;
+    ticket: string;
+  }): Promise<LiquidExitPrepareResult> {
+    const walletPk = new PublicKey(params.wallet);
+    const ticketPk = new PublicKey(params.ticket);
+    const connection = connectionFor(params.network);
+    const marinade = this.marinade(params.network, walletPk);
+
+    // Tickets are keyed by PublicKey object identity in the SDK map, so
+    // match by base58 value — and only ever claim this wallet's tickets.
+    const tickets = await marinade.getDelayedUnstakeTickets(walletPk);
+    const ticketEntry = [...tickets.entries()].find(
+      ([pubkey]) => pubkey.toBase58() === ticketPk.toBase58()
+    );
+    if (!ticketEntry) {
+      throw new Error("Delayed unstake ticket not found for this wallet.");
+    }
+    const [, ticket] = ticketEntry;
+
+    const res = await marinade.claim(ticketPk);
+    const tx = res.transaction as unknown as {
+      feePayer?: PublicKey;
+      recentBlockhash?: string;
+      serialize: (opts?: unknown) => Buffer;
+    };
+    tx.feePayer = walletPk;
+    if (!tx.recentBlockhash) {
+      const { blockhash } = await connection.getLatestBlockhash("confirmed");
+      tx.recentBlockhash = blockhash;
+    }
+    const serialized = Buffer.from(
+      tx.serialize({ requireAllSignatures: false, verifySignatures: false })
+    ).toString("base64");
+
+    return {
+      provider: "marinade",
+      method: "delayed",
+      transaction: serialized,
+      signers: [],
+      estimatedSolOutput: Number(ticket.lamportsAmount) / LAMPORTS_PER_SOL,
+      lastUpdated: Date.now(),
+    };
+  }
+
   async getExitQuote(params: {
     network: "mainnet-beta" | "devnet";
     wallet: string;
@@ -307,6 +370,38 @@ export class MarinadeAdapter implements ProviderAdapter {
 }
 
 // --- helpers ---
+
+export interface DelayedTicketDto {
+  ticket: string;
+  amountSol: number;
+  createdEpoch: number | null;
+  due: boolean | null;
+  dueDateIso: string | null;
+}
+
+/** Map an SDK TicketAccount (BN fields) to a plain serializable DTO. */
+export function toDelayedTicketDto(
+  pubkey: string,
+  ticket: {
+    lamportsAmount: { toNumber(): number };
+    createdEpoch: { toNumber(): number };
+    ticketDue?: boolean;
+    ticketDueDate?: Date | string;
+  }
+): DelayedTicketDto {
+  return {
+    ticket: pubkey,
+    amountSol: ticket.lamportsAmount.toNumber() / LAMPORTS_PER_SOL,
+    createdEpoch: ticket.createdEpoch ? ticket.createdEpoch.toNumber() : null,
+    due: ticket.ticketDue ?? null,
+    dueDateIso:
+      ticket.ticketDueDate instanceof Date
+        ? ticket.ticketDueDate.toISOString()
+        : typeof ticket.ticketDueDate === "string"
+          ? ticket.ticketDueDate
+          : null,
+  };
+}
 
 /** Invalid optional referral config is ignored, never allowed to break a deposit. */
 function parseOptionalPubkey(value: string | null): PublicKey | null {

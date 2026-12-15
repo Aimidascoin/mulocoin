@@ -147,6 +147,16 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
   const [exitQuote, setExitQuote] = useState<{ estimatedSolOutput: number; feePct: number; feeSol: number; estimatedWaitEpochs: number } | null>(null);
   const [exitLoading, setExitLoading] = useState(false);
   const [exitStatus, setExitStatus] = useState<string>("");
+  const [delayedTickets, setDelayedTickets] = useState<Array<{
+    ticket: string;
+    amountSol: number;
+    createdEpoch: number | null;
+    due: boolean | null;
+    dueDateIso: string | null;
+  }> | null>(null);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [ticketsError, setTicketsError] = useState<string | null>(null);
+  const [claimingTicket, setClaimingTicket] = useState<string | null>(null);
   const [quote, setQuote] = useState<QuoteData | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
@@ -467,6 +477,78 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
       setExitLoading(false);
     }
   }, [connected, publicKey, walletKey, exitAmount, exitMethod, network, providerId, connection, sendTransaction, notify, loadPosition, loadAllPositions, provider, position, liquidRecord]);
+
+  const fetchTickets = useCallback(async () => {
+    if (!connected || !walletKey || providerId !== "marinade") {
+      setDelayedTickets(null);
+      return;
+    }
+    setTicketsLoading(true);
+    setTicketsError(null);
+    try {
+      const res = await fetch(
+        `/api/liquid-staking/exit/tickets?wallet=${encodeURIComponent(walletKey)}&network=${network}`
+      );
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? `Failed to load tickets (${res.status})`);
+      }
+      setDelayedTickets(json.data.tickets ?? []);
+    } catch (e) {
+      setTicketsError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setTicketsLoading(false);
+    }
+  }, [connected, walletKey, providerId, network]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void fetchTickets();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [fetchTickets]);
+
+  async function claimTicket(ticket: string) {
+    if (!publicKey) return;
+    setClaimingTicket(ticket);
+    setExitStatus("Preparing claim transaction…");
+    try {
+      const res = await fetch("/api/liquid-staking/exit/claim/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wallet: publicKey.toBase58(), ticket, network }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? `Claim prepare failed (${res.status})`);
+      }
+      const tx = Transaction.from(Buffer.from(json.data.transaction, "base64"));
+      setExitStatus("Awaiting wallet signature…");
+      const sig = await sendTransaction(tx, connection);
+      setExitStatus("Confirming on-chain…");
+      const confirmation = await confirmSentTransaction(connection, sig);
+      if (confirmation.err) throw new Error(`Transaction rejected on-chain: ${confirmation.err}`);
+      if (!confirmation.confirmed) {
+        throw new Error(
+          `Claim was sent but is not confirmed yet. Check signature ${sig.slice(0, 8)}… before retrying.`
+        );
+      }
+      notify({
+        variant: "success",
+        title: "Claimed",
+        message: `SOL returned to your wallet. Tx: ${sig.slice(0, 8)}…`,
+      });
+      setExitStatus(`Claimed. Signature: ${sig}`);
+      await Promise.all([loadPosition(), loadAllPositions(), fetchTickets()]);
+      announceLiquidUpdate();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      notify({ variant: "error", title: "Claim failed", message: msg });
+      setExitStatus(`Claim failed: ${msg}`);
+    } finally {
+      setClaimingTicket(null);
+    }
+  }
 
   // Disclosed before the user signs. The total fee never changes; a verified
   // referral only reallocates a share of that same fee and is paid directly in
@@ -1033,7 +1115,9 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
           <div className="text-[0.65rem] muted-text leading-relaxed">
             {exitMethod === "instant"
               ? "Instant: paid from pool liquidity now; the dynamic pool fee is shown above."
-              : "Delayed: no instant pool payout — SOL arrives after the pool epoch delay (1 epoch ≈ 2 days; see quote wait). Keep the signature to track it."}
+              : providerId === "jito"
+                ? "Delayed (Jito): creates a stake account in your wallet that matures after the epoch wait — then withdraw it from Your positions on the staking page."
+                : "Delayed: SOL arrives after the pool epoch delay (1 epoch ≈ 2 days; see quote wait) — then claim it in Delayed exits below. Keep the signature to track it."}
           </div>
           {exitExceedsBalance && (
             <div className="text-xs text-red-400">
@@ -1062,6 +1146,54 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
                 : "Connect wallet to exit"}
           </Button>
           {exitStatus && <div className="text-xs muted-text break-words">{exitStatus}</div>}
+        </div>
+      )}
+
+      {providerId === "marinade" && connected && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-semibold text-foreground">Delayed exits (tickets)</div>
+            <button
+              type="button"
+              onClick={() => void fetchTickets()}
+              disabled={ticketsLoading}
+              className="rounded-lg border border-white/10 px-2 py-1 text-[0.65rem] font-semibold text-foreground/80 hover:border-white/25"
+            >
+              {ticketsLoading ? "Loading…" : "Refresh"}
+            </button>
+          </div>
+          {ticketsError && <div className="text-xs text-red-400">{ticketsError}</div>}
+          {!ticketsLoading && delayedTickets?.length === 0 && (
+            <div className="text-xs muted-text">No delayed unstake tickets for this wallet.</div>
+          )}
+          {delayedTickets?.map((t) => (
+            <div key={t.ticket} className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-foreground font-semibold tabular-nums">
+                {formatNumber(t.amountSol, 6)} SOL
+              </span>
+              <span className={t.due ? "text-emerald-400" : "muted-text"}>
+                {t.due
+                  ? t.dueDateIso
+                    ? `Due ${t.dueDateIso.slice(0, 10)} · claimable`
+                    : "Due now · claimable"
+                  : t.dueDateIso
+                    ? `Due ${t.dueDateIso.slice(0, 10)}`
+                    : "Waiting"}
+              </span>
+              <Button
+                size="sm"
+                variant="gold"
+                disabled={!t.due || claimingTicket === t.ticket}
+                onClick={() => void claimTicket(t.ticket)}
+              >
+                {claimingTicket === t.ticket ? "Claiming…" : "Claim"}
+              </Button>
+            </div>
+          ))}
+          <div className="text-[0.65rem] muted-text">
+            Delayed Marinade exits appear here once you order them; claim
+            sends the SOL to your wallet after the epoch wait.
+          </div>
         </div>
       )}
 
