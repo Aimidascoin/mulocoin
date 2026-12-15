@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { usePumpfunStats } from "@/hooks/usePumpfunStats";
+import { usePumpfunStats, type PumpfunStatsData } from "@/hooks/usePumpfunStats";
 import {
   formatNumber,
   formatUsd,
@@ -46,8 +46,12 @@ function Row({
   );
 }
 
-export function PumpfunStats() {
-  const { data } = usePumpfunStats();
+export function PumpfunStats({
+  initial,
+}: {
+  initial?: PumpfunStatsData | null;
+}) {
+  const { data } = usePumpfunStats(45_000, initial);
   const [window, setWindow] = useState<WindowKey>("m5");
 
   const stats = data.stats;

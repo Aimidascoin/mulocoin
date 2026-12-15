@@ -54,8 +54,11 @@ const STARTUP: PumpfunStatsData = {
   solUsd: null,
 };
 
-export function usePumpfunStats(refreshMs = 45_000): UsePumpfunStatsResult {
-  const [data, setData] = useState<PumpfunStatsData>(STARTUP);
+export function usePumpfunStats(
+  refreshMs = 45_000,
+  initial?: PumpfunStatsData | null
+): UsePumpfunStatsResult {
+  const [data, setData] = useState<PumpfunStatsData>(() => initial ?? STARTUP);
 
   const load = useCallback(async () => {
     try {

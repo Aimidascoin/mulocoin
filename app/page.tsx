@@ -10,6 +10,7 @@ import { QUESTS } from "@/lib/rewards/quests";
 import { fetchVerifiedSnapshot } from "@/services/site/verified";
 import { fetchTopHolders } from "@/services/mulocoin/holders";
 import { fetchRecentTrades } from "@/services/trades/feed";
+import { fetchPumpfunStats } from "@/services/mulocoin/pumpstats";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
@@ -53,10 +54,11 @@ export const metadata: Metadata = buildPageMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [snapshot, holdersSeed, tradesSeed] = await Promise.all([
+  const [snapshot, holdersSeed, tradesSeed, pumpstatsSeed] = await Promise.all([
     fetchVerifiedSnapshot(),
     fetchTopHolders().catch(() => null),
     fetchRecentTrades().catch(() => null),
+    fetchPumpfunStats().catch(() => null),
   ]);
   return (
     <div className="space-y-3">
@@ -113,7 +115,9 @@ export default async function HomePage() {
       </section>
       <WhyMuloSection />
 
-      <PumpfunStats />
+      <PumpfunStats
+        initial={pumpstatsSeed?.status === "unavailable" ? null : pumpstatsSeed}
+      />
 
       <MuvaLaunchCard />
 
