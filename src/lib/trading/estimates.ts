@@ -96,3 +96,21 @@ export function buildTradeEstimates(input: TradeEstimatesInput): TradeEstimates 
     curveBased: curveBased && feeAdjustedEstimate !== null,
   };
 }
+
+/** Buy preset fractions of the SOL currently in the curve (real reserves). */
+export const BUY_QUICK_FRACTIONS = [0.1, 0.25, 0.5, 1] as const;
+
+/** Pre-graduation fallback presets (SOL) used until curve reserves load. */
+export const BUY_QUICK_FALLBACK_SOL = [0.1, 0.5, 1, 5] as const;
+
+/**
+ * Quick-buy amounts scaled to live curve depth so presets stay sane from a
+ * 0.2 SOL curve to the 85 SOL graduation target. Falls back to fixed SOL
+ * amounts when reserves are unknown/invalid.
+ */
+export function buyQuickAmounts(currentSol: number | null | undefined): number[] {
+  if (currentSol !== null && currentSol !== undefined && currentSol > 0) {
+    return BUY_QUICK_FRACTIONS.map((f) => currentSol * f);
+  }
+  return [...BUY_QUICK_FALLBACK_SOL];
+}

@@ -21,7 +21,7 @@ import {
   formatUsd,
 } from "@/lib/formatting";
 import { usePrices, usdFromSol, usdFromMulo } from "@/context/prices/PriceProvider";
-import { buildTradeEstimates } from "@/lib/trading/estimates";
+import { buildTradeEstimates, buyQuickAmounts } from "@/lib/trading/estimates";
 import {
   executeTradeWithTimeout,
   createWalletSigner,
@@ -35,7 +35,7 @@ import { trackFunnelEvent } from "@/lib/ops/track-client";
 
 type Side = "buy" | "sell";
 
-const BUY_QUICK = [0.1, 0.5, 1, 5];
+// Buy presets scale to live curve reserves (see buyQuickAmounts).
 const SELL_QUICK = [0.25, 0.5, 0.75, 1];
 const PLATFORM_FEE_PCT = 0.01;
 
@@ -160,7 +160,8 @@ export function TradePanel() {
       : walletState.muloBalance !== null &&
         parsedAmount > walletState.muloBalance;
 
-  const quickAmounts = side === "buy" ? BUY_QUICK : SELL_QUICK;
+  const quickAmounts =
+    side === "buy" ? buyQuickAmounts(curve.currentSol) : SELL_QUICK;
 
   // Curve-impact guardrails: estimates above are spot-linear, so warn when
   // a buy is large relative to the SOL actually in the curve right now.
@@ -185,7 +186,8 @@ export function TradePanel() {
 
   function applyQuick(multiplier: number) {
     if (side === "buy") {
-      setAmount(String(multiplier));
+      // Round curve-scaled presets to micro-SOL to avoid float artifacts.
+      setAmount(String(Math.round(multiplier * 1e6) / 1e6));
       return;
     }
     const balance = walletState.muloBalance ?? 0;
@@ -419,7 +421,7 @@ export function TradePanel() {
               className={`flex-1 px-2 py-1.5 rounded-lg text-[0.7rem] font-semibold border border-white/10 bg-white/5 text-muted hover:text-gold-strong hover:border-gold/40 transition-colors${sellPresetsDisabled ? " opacity-40" : ""}`}
             >
               {side === "buy"
-                ? `${quick} SOL`
+                ? `${formatSolShort(quick)} SOL`
                 : `${(quick * 100).toFixed(0)}%`}
             </button>
           ))}

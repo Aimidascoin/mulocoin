@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTradeEstimates } from "@/lib/trading/estimates";
+import { buildTradeEstimates, buyQuickAmounts } from "@/lib/trading/estimates";
 
 const BASE = {
   amount: 1,
@@ -92,6 +92,23 @@ describe("buildTradeEstimates", () => {
     expect(e.avgPrice).toBeCloseTo(33663333.333333, 0);
     expect(e.priceImpactPct).toBeCloseTo(0.9803, 3);
     expect(e.minimumReceived).toBeCloseTo(0.2882067531, 10);
+  });
+
+  it("scales buy presets to live curve reserves", () => {
+    const tiny = buyQuickAmounts(0.222);
+    expect(tiny).toHaveLength(4);
+    expect(tiny[0]).toBeCloseTo(0.0222, 10);
+    expect(tiny[3]).toBeCloseTo(0.222, 10);
+    const nearGraduation = buyQuickAmounts(85);
+    expect(nearGraduation[0]).toBeCloseTo(8.5, 10);
+    expect(nearGraduation[3]).toBeCloseTo(85, 10);
+  });
+
+  it("falls back to fixed buy presets when reserves are unknown", () => {
+    expect(buyQuickAmounts(null)).toEqual([0.1, 0.5, 1, 5]);
+    expect(buyQuickAmounts(undefined)).toEqual([0.1, 0.5, 1, 5]);
+    expect(buyQuickAmounts(0)).toEqual([0.1, 0.5, 1, 5]);
+    expect(buyQuickAmounts(-1)).toEqual([0.1, 0.5, 1, 5]);
   });
 
   it("falls back to spot when curve reserves are invalid", () => {
