@@ -162,6 +162,11 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
 
   const solPrice = prices.solUsd && prices.solUsd > 0 ? prices.solUsd : 0;
   const amountSolNum = Number(amountSolInput) || 0;
+  const belowMinDeposit = amountSolNum > 0 && amountSolNum < minDeposit;
+  const insufficientLiquidSol =
+    connected &&
+    walletState.solBalance !== null &&
+    amountSolNum > walletState.solBalance;
 
   const loadProvider = useCallback(async () => {
     try {
@@ -813,6 +818,17 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
         {solPriceUsd > 0 ? ` (${formatUsd(minDeposit * solPriceUsd)})` : ""}
       </div>
 
+      {belowMinDeposit && (
+        <div className="text-xs text-red-400">
+          Below the {formatNumber(minDeposit, 4)} SOL provider minimum — increase the amount.
+        </div>
+      )}
+      {insufficientLiquidSol && (
+        <div className="text-xs text-red-400">
+          Insufficient liquid SOL for this amount.
+        </div>
+      )}
+
       {quote && (
         <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-1 text-xs">
           <div className="flex justify-between"><span className="muted-text">You receive</span><span className="font-semibold text-foreground">{formatNumber(quote.estimatedTokenOutput, 6)} {tokenSymbol}</span></div>
@@ -922,7 +938,22 @@ export function LiquidStakingPanel({ referrer }: { referrer?: string | null }) {
 
       {quoteLoading && <div className="text-xs muted-text">Loading quote…</div>}
 
-      <Button onClick={handleDeposit} disabled={txLoading || !connected || amountSolNum <= 0} variant="gold">
+      <Button
+        onClick={() => {
+          if (!connected) {
+            trackFunnelEvent("stake_connect_open", "/staking");
+            setWalletModalOpen(true);
+            return;
+          }
+          void handleDeposit();
+        }}
+        disabled={
+          txLoading ||
+          (connected &&
+            (amountSolNum <= 0 || belowMinDeposit || insufficientLiquidSol))
+        }
+        variant="gold"
+      >
         {txLoading ? "Processing…" : connected ? `Deposit → ${tokenSymbol}` : "Connect wallet to deposit"}
       </Button>
 

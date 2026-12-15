@@ -31,6 +31,7 @@ describe("validateFunnelEvent", () => {
 
   it("accepts trade warning telemetry events by name only", () => {
     for (const event of [
+      "stake_connect_open",
       "trade_connect_open",
       "trade_large_curve_warning",
       "trade_stale_quote_preview",

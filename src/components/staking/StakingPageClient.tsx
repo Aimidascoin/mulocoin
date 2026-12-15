@@ -361,6 +361,9 @@ export function StakingPageClient() {
 
   const liquidSol = walletState?.solBalance ?? 0;
   const insufficient = (connected && totalSol > liquidSol) || belowMinimum;
+  // Largest valid delegation leaving room for the rent reserve + tx fees.
+  const maxAmountSol =
+    Math.max(0, Math.floor((liquidSol - STAKE_RENT_RESERVE_SOL - 0.001) * 1e6) / 1e6);
 
   const selected = validators.find((v) => v.votePubkey === selectedVote) ?? null;
 
@@ -910,6 +913,14 @@ export function StakingPageClient() {
               {p} SOL
             </button>
           ))}
+          <button
+            type="button"
+            disabled={!connected || maxAmountSol < minDelegationSol}
+            onClick={() => setAmountSolInput(String(maxAmountSol))}
+            className="px-3 py-1.5 rounded-full text-xs font-semibold border border-white/10 text-foreground/80 hover:border-white/20 transition-colors disabled:opacity-40"
+          >
+            Max
+          </button>
         </div>
         <div className="text-xs muted-text">
           ≈ {formatNumber(amountSolNum, 6)} SOL ({formatUsd(amountUsdNum)})
@@ -1032,15 +1043,24 @@ export function StakingPageClient() {
           variant="gold"
           size="lg"
           className="w-full"
-          disabled={!connected || txLoading || insufficient || !selected}
-          onClick={handleDelegate}
+          disabled={
+            txLoading || (connected && (insufficient || !selected))
+          }
+          onClick={() => {
+            if (!connected) {
+              trackFunnelEvent("stake_connect_open", "/staking");
+              setWalletModalOpen(true);
+              return;
+            }
+            void handleDelegate();
+          }}
         >
           {txLoading ? "Delegating…" : connected ? "Delegate" : "Connect wallet to delegate"}
         </Button>
         {status && <div className="text-xs muted-text break-all">{status}</div>}
-        {!connected && (
+        {connected && !selected && !txLoading && (
           <div className="text-xs muted-text">
-            Connect a wallet (Phantom/Solflare) using the button in the header.
+            Select a validator above to continue.
           </div>
         )}
       </GlassCard>

@@ -20,6 +20,7 @@ export const FUNNEL_EVENTS = [
   "trade_high_impact_preview",
   "stake_prepare",
   "stake_confirmed",
+  "stake_connect_open",
   "alert_created",
   "reward_claimed",
 ] as const;
