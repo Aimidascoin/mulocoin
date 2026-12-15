@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { trackFunnelEvent } from "@/lib/ops/track-client";
+import { WalletModal } from "@/components/wallet/WalletModal";
 import { TokenomicsIcon } from "@/components/ui/icons";
 
 interface QuestStatus {
@@ -68,10 +69,16 @@ export function RewardsSection() {
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [redeeming, setRedeeming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [proof, setProof] = useState("");
   const [referrer, setReferrer] = useState("");
 
   const address = connected ? publicKey?.toBase58() ?? null : null;
+  const canSign = typeof signMessage === "function";
+  const referrerInvalid =
+    !data?.referrer &&
+    referrer.trim().length > 0 &&
+    !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(referrer.trim());
 
   const fetchBalance = useCallback(async (wallet: string) => {
     const res = await fetch(`/api/rewards/balance?address=${encodeURIComponent(wallet)}`);
@@ -124,7 +131,14 @@ export function RewardsSection() {
   }
 
   async function claim(quest: QuestStatus) {
-    if (!address || !signMessage) return;
+    if (!address) return;
+    if (!signMessage) {
+      const message =
+        "This wallet doesn't support message signing, which claims require. Try Phantom or Solflare.";
+      setClaimError(message);
+      notify({ title: "Claim failed", message, variant: "error" });
+      return;
+    }
     setClaimingId(quest.id);
     setClaimError(null);
     try {
@@ -174,7 +188,14 @@ export function RewardsSection() {
   }
 
   async function requestRedemption() {
-    if (!address || !signMessage) return;
+    if (!address) return;
+    if (!signMessage) {
+      const message =
+        "This wallet doesn't support message signing, which redemptions require. Try Phantom or Solflare.";
+      setClaimError(message);
+      notify({ title: "Redemption failed", message, variant: "error" });
+      return;
+    }
     setRedeeming(true);
     setClaimError(null);
     try {
@@ -233,7 +254,19 @@ export function RewardsSection() {
       </p>
 
       {!address && (
-        <p className="text-sm text-foreground">Connect a wallet to earn points.</p>
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-foreground">Connect a wallet to earn points.</p>
+          <Button
+            variant="gold"
+            size="sm"
+            onClick={() => {
+              trackFunnelEvent("rewards_connect_open", "/rewards");
+              setWalletModalOpen(true);
+            }}
+          >
+            Connect Wallet
+          </Button>
+        </div>
       )}
 
       {address && !data && (
@@ -268,6 +301,13 @@ export function RewardsSection() {
             <Stat label="Wallet" value={shortenAddress(address)} mono />
           </div>
 
+          {!canSign && (
+            <div className="mb-4 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+              This wallet doesn&rsquo;t support message signing, which claims
+              require — try Phantom or Solflare.
+            </div>
+          )}
+
           {!data.referrer && (
             <div className="mb-4">
               <label className="muted-text text-[0.65rem] uppercase tracking-widest block mb-1" htmlFor="rewards-referrer">
@@ -281,6 +321,12 @@ export function RewardsSection() {
                 spellCheck={false}
                 className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-foreground placeholder:text-muted/60 outline-none focus:border-amber-400/60"
               />
+              {referrerInvalid && (
+                <p className="mt-1.5 text-xs text-red-400">
+                  Enter a valid Solana wallet address, or clear the field to
+                  claim without a referral.
+                </p>
+              )}
             </div>
           )}
 
@@ -312,13 +358,25 @@ export function RewardsSection() {
                       spellCheck={false}
                       className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-foreground placeholder:text-muted/60 outline-none focus:border-amber-400/60"
                     />
+                    {proof.trim() === "" && (
+                      <p className="mt-1.5 text-xs muted-text">
+                        Find it in your wallet&rsquo;s transaction history
+                        after buying — claiming stays disabled until pasted.
+                      </p>
+                    )}
                   </div>
                 )}
                 <Button
                   variant="gold"
                   size="sm"
                   className="w-full"
-                  disabled={quest.claimed || claimingId !== null}
+                  disabled={
+                    quest.claimed ||
+                    claimingId !== null ||
+                    !canSign ||
+                    referrerInvalid ||
+                    (quest.verify === "buy-tx" && proof.trim() === "")
+                  }
                   onClick={() => void claim(quest)}
                 >
                   {claimingId === quest.id ? "Waiting for wallet…" : quest.claimed ? "Claimed" : `Claim ${quest.points} pts`}
@@ -369,7 +427,7 @@ export function RewardsSection() {
                     variant="gold"
                     size="sm"
                     className="w-full"
-                    disabled={(redemption.balance ?? 0) <= 0 || redeeming}
+                    disabled={(redemption.balance ?? 0) <= 0 || redeeming || !canSign}
                     onClick={() => void requestRedemption()}
                   >
                     {redeeming ? "Waiting for wallet…" : "Redeem points for MULO"}
@@ -386,6 +444,8 @@ export function RewardsSection() {
           )}
         </>
       )}
+
+      <WalletModal open={walletModalOpen} onClose={() => setWalletModalOpen(false)} />
     </GlassCard>
   );
 }

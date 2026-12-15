@@ -21,6 +21,7 @@ export const FUNNEL_EVENTS = [
   "stake_prepare",
   "stake_confirmed",
   "stake_connect_open",
+  "rewards_connect_open",
   "alert_created",
   "reward_claimed",
 ] as const;
