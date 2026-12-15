@@ -36,7 +36,13 @@ export function formatUsd(
   }
   const abs = Math.abs(value);
   if (abs < 0.01 && abs > 0) {
-    return opts.sign && value > 0 ? "+" : "";
+    // Sub-cent values (e.g. MULO's price) must render micros, not blank.
+    const digits = formatNumber(value, abs < 0.0001 ? 8 : abs < 0.001 ? 6 : 4).replace(
+      /\.?0+$/,
+      ""
+    );
+    const formatted = `$${digits}`;
+    return opts.sign && value > 0 ? `+${formatted}` : formatted;
   }
   const formatted = opts.compact
     ? new Intl.NumberFormat("en-US", {

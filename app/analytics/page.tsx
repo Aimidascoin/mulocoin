@@ -19,11 +19,19 @@ export const metadata: Metadata = buildPageMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
-  const initialSupply = initialSupplyFromSnapshot(await fetchVerifiedSnapshot());
+  const snapshot = await fetchVerifiedSnapshot();
+  const initialSupply = initialSupplyFromSnapshot(snapshot);
   return (
     <div className="space-y-4">
       <VerifiedStatusStrip />
-      <AnalyticsPageClient initialSupply={initialSupply} />
+      <AnalyticsPageClient
+        initialSupply={initialSupply}
+        initialAnalytics={{
+          priceUsd: snapshot?.priceUsd ?? null,
+          curvePct: snapshot?.curvePct ?? null,
+          curveSol: snapshot?.curveSol ?? null,
+        }}
+      />
     </div>
   );
 }

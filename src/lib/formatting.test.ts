@@ -5,6 +5,7 @@ import {
   formatNumber,
   formatPercent,
   formatSol,
+  formatUsd,
   isSolanaAddress,
   shortenAddress,
 } from "@/lib/formatting";
@@ -30,6 +31,20 @@ describe("solana address validation", () => {
 
   it("rejects empty input", () => {
     expect(isSolanaAddress("")).toBe(false);
+  });
+});
+
+describe("formatUsd sub-cent values", () => {
+  it("renders micro prices instead of an empty string", () => {
+    expect(formatUsd(0.00000158)).toBe("$0.00000158");
+    expect(formatUsd(0.0005)).toBe("$0.0005");
+    expect(formatUsd(0.005)).toBe("$0.005");
+    expect(formatUsd(0.00000158, { sign: true })).toBe("+$0.00000158");
+  });
+
+  it("still formats zero and null as before", () => {
+    expect(formatUsd(0)).toBe("$0.00");
+    expect(formatUsd(null)).toBe("--");
   });
 });
 

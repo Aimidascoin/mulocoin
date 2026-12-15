@@ -14,11 +14,19 @@ import { RecentTradesWidget } from "@/components/dashboard/RecentTradesWidget";
 import { BondingCurveCard } from "@/components/dashboard/BondingCurveCard";
 import { LiveSupplyPanel } from "@/components/dashboard/LiveSupplyPanel";
 import type { SupplyData } from "@/hooks/useSupply";
+import { MULOCOIN } from "@/lib/mulocoin";
 
 export function AnalyticsPageClient({
   initialSupply,
+  initialAnalytics,
 }: {
   initialSupply?: SupplyData | null;
+  /** Server snapshot seeds for stat cards whose hooks share its sources. */
+  initialAnalytics?: {
+    priceUsd: number | null;
+    curvePct: number | null;
+    curveSol: number | null;
+  };
 }) {
   const { data: holdersData } = useHolders();
   const { data: tradesData } = useRecentTrades();
@@ -56,12 +64,16 @@ export function AnalyticsPageClient({
           value={
             marketData.status === "ready" && marketData.priceUsd !== null
               ? formatUsd(marketData.priceUsd)
-              : "--"
+              : initialAnalytics?.priceUsd != null
+                ? formatUsd(initialAnalytics.priceUsd)
+                : "--"
           }
           sub={
             marketData.status === "ready" && marketData.change24hPct !== null
               ? `${marketData.change24hPct >= 0 ? "+" : ""}${formatNumber(marketData.change24hPct, 1)}% 24h`
-              : "Awaiting price data"
+              : initialAnalytics?.priceUsd != null
+                ? "Live snapshot"
+                : "Awaiting price data"
           }
         />
         <StatCard
@@ -69,7 +81,11 @@ export function AnalyticsPageClient({
           value={
             marketData.status === "ready" && marketData.marketCapUsd !== null
               ? formatUsd(marketData.marketCapUsd, { compact: true })
-              : "--"
+              : initialAnalytics?.priceUsd != null
+                ? formatUsd(initialAnalytics.priceUsd * MULOCOIN.totalSupply, {
+                    compact: true,
+                  })
+                : "--"
           }
           sub="Fully diluted"
           accent
@@ -79,12 +95,16 @@ export function AnalyticsPageClient({
           value={
             curveData.progressPct !== null
               ? `${formatNumber(curveData.progressPct, 1)}%`
-              : "--"
+              : initialAnalytics?.curvePct != null
+                ? `${formatNumber(initialAnalytics.curvePct, 1)}%`
+                : "--"
           }
           sub={
             curveData.currentSol !== null
               ? `${formatNumber(curveData.currentSol, 2)} / ${formatNumber(curveData.targetSol, 2)} SOL`
-              : "Loading curve…"
+              : initialAnalytics?.curveSol != null
+                ? `${formatNumber(initialAnalytics.curveSol, 2)} / ${formatNumber(curveData.targetSol, 2)} SOL`
+                : "Loading curve…"
           }
         />
         <StatCard
@@ -94,7 +114,9 @@ export function AnalyticsPageClient({
               ? `${tradesData.trades.length} txs`
               : tradesData.status === "ready"
                 ? "0 txs"
-                : "Unavailable"
+                : tradesData.status === "loading"
+                  ? "Loading…"
+                  : "Unavailable"
           }
           sub="On-chain verified"
         />
