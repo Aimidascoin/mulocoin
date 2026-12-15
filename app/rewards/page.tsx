@@ -40,8 +40,9 @@ export default function RewardsPage() {
         <h2 className="text-lg font-bold text-foreground">How rewards work</h2>
         <p className="mt-1 muted-text text-xs leading-relaxed">
           These are the configured rules, not a promise of payment. Points are a ledger
-          record — not tokens, not transferable, and not claimable until the ledger is
-          connected.
+          record — not tokens, not transferable, and redeemable only after graduation.
+          If the ledger is not connected in this deployment, claims stay closed and
+          the terminal above says so.
         </p>
 
         <ol className="mt-5 space-y-5">
@@ -94,9 +95,10 @@ export default function RewardsPage() {
 
           <Step n={4} title="Refer a friend (optional)">
             <p>
-              Enter a wallet address on your first claim. When that friend makes their
-              first claim, they receive +{REFERRAL_POINTS} points, subject to the same caps.
-              The referrer is locked on your first claim and cannot be changed later.
+              Enter a wallet address on your first claim. When you make your
+              first claim, that referrer receives +{REFERRAL_POINTS} points,
+              subject to the same caps. The referrer is locked on your first
+              claim and cannot be changed later.
             </p>
           </Step>
 
@@ -106,8 +108,8 @@ export default function RewardsPage() {
               sign another message to request your full point balance; the operator then
               sends MULO from the public treasury wallet and records the payout. One
               request per wallet at a time — if it is cancelled, your points are returned
-              automatically. The live conversion rate appears in the Redemption box once
-              the ledger is connected; no rate is promised here.
+              automatically. The live conversion rate appears in the Redemption box
+              in the terminal above; this page promises no rate.
             </p>
           </Step>
         </ol>
@@ -122,7 +124,7 @@ export default function RewardsPage() {
             • Not an automatic on-chain claim: payout is sent by the operator from the
             treasury wallet, not minted or sent by this website.
           </li>
-          <li>• No points exist until the ledger is connected. Until then the claim buttons stay closed.</li>
+          <li>• If the ledger is not connected in this deployment, no points exist yet and claim buttons stay closed — the terminal above shows the live state.</li>
         </ul>
       </GlassCard>
 

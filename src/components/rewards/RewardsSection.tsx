@@ -173,7 +173,7 @@ export function RewardsSection() {
       const earned = claimJson.data?.referralAwarded as number | undefined;
       notify({
         title: `+${quest.points} pts — ${quest.title}`,
-        message: earned ? `Referrer bonus: +${earned} pts.` : "Points added to your balance.",
+        message: earned ? `Your referrer earned +${earned} pts.` : "Points added to your balance.",
         variant: "success",
       });
       setProof("");
