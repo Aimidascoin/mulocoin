@@ -1,6 +1,6 @@
 # MuloCoin — Build Status
 
-Last updated: 2026-11-21
+Last updated: 2026-12-15
 
 **Project:** MuloCoin Dashboard — non-custodial Solana token dashboard with
 native + liquid staking and the embedded SOLMINER validator-intelligence engine.
@@ -8,6 +8,37 @@ native + liquid staking and the embedded SOLMINER validator-intelligence engine.
 
 This file records what is actually implemented, what is partial, and what is
 still missing. It is updated after every stage.
+
+## Current status (verified live 2026-12-15)
+
+- **Deployment:** Vercel project `mulocoin-dashboard` is git-connected to
+  `Aimidascoin/mulocoin` (`main` = production branch); every push to `main`
+  auto-deploys. Live site: https://www.mulocoin.online
+- **Health/observability:** `/api/health` all checks pass;
+  `durableStore=true`, `alertsConfigured=true` (Upstash Redis provisioned,
+  intelligence backend `redis:mulo:intelligence:store`). This supersedes
+  older follow-up notes below that reported these as unprovisioned.
+- **Trust/SEO (Phase A, deployed):** homepage/analytics server-render the
+  verified snapshot (mint/freeze renounced, RugCheck, curve) for crawlers;
+  FAQ answers "Is MuloCoin a scam or legit?" in visible text + FAQPage
+  schema; trade page carries static trust facts. Google AI answers shift
+  with recrawl — monitor weekly (see `docs/THIRD_PARTY_PROFILES.md`).
+- **Trading fees (aligned 2026-12-15):** estimates, preview and FAQ all
+  state the verified model — pump.fun program fee 1.25% deducted inside
+  the curve amount/output, MuloCoin partner fee 0.5% as a separate on-top
+  transfer (`MULOCOIN.tradingFeePct = 0.0125`, partner ratio env-driven,
+  live 0.005). Server quote `expectedOut` is net of both fees.
+- **Staking exits:** native deactivate/withdraw are epoch-aware (status +
+  withdraw gating from on-chain epochs) with two-step confirms; Marinade
+  delayed-exit tickets are listed and claimable in-panel
+  (`/api/liquid-staking/exit/tickets`, `/exit/claim/prepare`); Jito delayed
+  exits mature into a stake account withdrawable via native positions.
+- **Growth baseline (2026-12-15):** 4 holders, 0.222/85 SOL curve (0.26%),
+  24 trades, fee wallet 0.011 SOL. Plan: `docs/GROWTH_PLAN_30D.md`,
+  posts `docs/WEEK1_POSTS.md`…`docs/WEEK4_POSTS.md`, `docs/MONTH2_POSTS.md`.
+- **Not yet:** DexScreener indexing (0 pairs at writing — claim profile
+  when indexed), CoinGecko/CMC listing (reapply post-graduation), aiohttp
+  monitor + Pro-gated alerts (gated on holder/volume traction).
 
 ## Status legend
 
