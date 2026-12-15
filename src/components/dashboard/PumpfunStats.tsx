@@ -98,7 +98,7 @@ export function PumpfunStats() {
                   : "text-red-400"
             }`}
           >
-            {changePct === null ? "--" : formatPercent(changePct)}
+            {changePct === null ? "Live check" : formatPercent(changePct)}
           </div>
         </div>
 
@@ -112,7 +112,7 @@ export function PumpfunStats() {
                 ? formatUsd(volumeUsd, { compact: true })
                 : stats && stats.volumeSol > 0
                   ? formatSol(stats.volumeSol, { compact: true })
-                  : "--"}
+                  : "Live check"}
             </span>
             {volumeUsd !== null && volumeUsd > 0 && stats && (
               <span className="text-[0.65rem] muted-text">
@@ -127,7 +127,7 @@ export function PumpfunStats() {
             label="Buys"
             labelClass="text-emerald-400"
             value={
-              stats ? `${stats.buys} · ${buyVolUsd ? formatUsd(buyVolUsd, { compact: true }) : formatSol(stats.buyVolumeSol, { compact: true })}` : "--"
+              stats ? `${stats.buys} · ${buyVolUsd ? formatUsd(buyVolUsd, { compact: true }) : formatSol(stats.buyVolumeSol, { compact: true })}` : "Live check"
             }
             valueClass="text-emerald-400"
           />
@@ -135,20 +135,20 @@ export function PumpfunStats() {
             label="Sells"
             labelClass="text-red-400"
             value={
-              stats ? `${stats.sells} · ${sellVolUsd ? formatUsd(sellVolUsd, { compact: true }) : formatSol(stats.sellVolumeSol, { compact: true })}` : "--"
+              stats ? `${stats.sells} · ${sellVolUsd ? formatUsd(sellVolUsd, { compact: true }) : formatSol(stats.sellVolumeSol, { compact: true })}` : "Live check"
             }
             valueClass="text-red-400"
           />
           <Row
             label="Buyers"
             labelClass="text-emerald-400"
-            value={stats ? String(stats.buyers) : "--"}
+            value={stats ? String(stats.buyers) : "Live check"}
             sub={stats ? "unique wallets" : undefined}
           />
           <Row
             label="Sellers"
             labelClass="text-red-400"
-            value={stats ? String(stats.sellers) : "--"}
+            value={stats ? String(stats.sellers) : "Live check"}
             sub={stats ? "unique wallets" : undefined}
           />
         </ul>
@@ -163,7 +163,7 @@ export function PumpfunStats() {
         <ul className="space-y-1">
           <Row
             label="Holders"
-            value={audit?.holders != null ? String(audit.holders) : "--"}
+            value={audit?.holders != null ? String(audit.holders) : "Live check"}
             sub={
               audit?.externalHolders != null
                 ? `${audit.externalHolders} non-vault`
@@ -175,18 +175,18 @@ export function PumpfunStats() {
             value={
               audit?.top10Pct != null
                 ? formatNumber(audit.top10Pct, 2) + "%"
-                : "--"
+                : "Live check"
             }
           />
           <Row
             label="Dev"
             value={
-              audit?.devPct != null ? formatNumber(audit.devPct, 2) + "%" : "--"
+              audit?.devPct != null ? formatNumber(audit.devPct, 2) + "%" : "Live check"
             }
             sub={audit?.devPct != null ? `creator ${shortenAddress("7GtSarEHjTJ6RC7L2bYfkNr5SXMBy98Kp7fr971apEPG")}` : undefined}
           />
-          <Row label="Snipers" value={audit?.snipers != null ? formatNumber(audit.snipers, 1) + "%" : "--"} />
-          <Row label="Bundlers" value={audit?.bundlers != null ? formatNumber(audit.bundlers, 1) + "%" : "--"} />
+          <Row label="Snipers" value={audit?.snipers != null ? formatNumber(audit.snipers, 1) + "%" : "Live check"} />
+          <Row label="Bundlers" value={audit?.bundlers != null ? formatNumber(audit.bundlers, 1) + "%" : "Live check"} />
           <Row
             label="Total fees"
             value={
@@ -194,7 +194,7 @@ export function PumpfunStats() {
                 ? data.solUsd !== null
                   ? `≈ ${formatUsd(audit.totalFeesSol * data.solUsd, { compact: true })} · ${formatSol(audit.totalFeesSol, { compact: true })}`
                   : formatSol(audit.totalFeesSol)
-                : "--"
+                : "Live check"
             }
             sub={
               audit?.totalFeesSol != null
@@ -234,7 +234,7 @@ export function PumpfunStats() {
                 ? `${formatUsd(pool.liquidityUsd, { compact: true })} · ${formatSol(pool.liquiditySol ?? 0, { compact: true })}`
                 : pool?.liquiditySol != null && pool.liquiditySol > 0
                   ? formatSol(pool.liquiditySol, { compact: true })
-                  : "--"
+                  : "Live check"
             }
             valueClass="text-gold"
           />
@@ -245,7 +245,7 @@ export function PumpfunStats() {
                 ? formatUsd(pool.marketCapUsd, { compact: true })
                 : pool?.priceSol != null && pool.priceSol > 0
                   ? formatSol(pool.priceSol, { compact: true }) + "/MULO"
-                  : "--"
+                  : "Live check"
             }
           />
           <Row
@@ -253,7 +253,7 @@ export function PumpfunStats() {
             value={
               pool?.graduationPct != null
                 ? formatNumber(pool.graduationPct, 1) + "%"
-                : "--"
+                : "Live check"
             }
             sub="of 85 SOL target"
           />

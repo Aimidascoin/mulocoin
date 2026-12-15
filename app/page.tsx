@@ -8,6 +8,8 @@ import { WalletBalanceCard } from "@/components/dashboard/WalletBalanceCard";
 import { VerifyStrip } from "@/components/dashboard/VerifyStrip";
 import { QUESTS } from "@/lib/rewards/quests";
 import { fetchVerifiedSnapshot } from "@/services/site/verified";
+import { fetchTopHolders } from "@/services/mulocoin/holders";
+import { fetchRecentTrades } from "@/services/trades/feed";
 import { WhyMuloSection } from "@/components/dashboard/WhyMuloSection";
 import { PumpfunStats } from "@/components/dashboard/PumpfunStats";
 import { TokenCard } from "@/components/dashboard/TokenCard";
@@ -51,7 +53,11 @@ export const metadata: Metadata = buildPageMetadata({
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const snapshot = await fetchVerifiedSnapshot();
+  const [snapshot, holdersSeed, tradesSeed] = await Promise.all([
+    fetchVerifiedSnapshot(),
+    fetchTopHolders().catch(() => null),
+    fetchRecentTrades().catch(() => null),
+  ]);
   return (
     <div className="space-y-3">
       <JsonLd
@@ -141,14 +147,14 @@ export default async function HomePage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <div className="lg:col-span-2">
-          <RecentTradesWidget />
+          <RecentTradesWidget initial={tradesSeed} />
         </div>
         <div className="lg:col-span-1">
           <WhaleAlertsWidget />
         </div>
       </div>
 
-      <HoldersWidget />
+      <HoldersWidget initial={holdersSeed} />
 
       <section className="rounded-2xl border border-gold/25 bg-gradient-to-r from-gold/10 via-transparent to-gold/10 px-6 md:px-10 py-8 flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
         <div>
