@@ -10,8 +10,9 @@ export const metadata: Metadata = buildPageMetadata({
 
 });
 
-// Server-rendered trust snapshot refreshed at most every 60s (see /status).
-export const revalidate = 60;
+// Server-rendered trust snapshot per request (like /trust-receipt): the
+// RugCheck fetch is no-store, so static/ISR generation poisons it to null.
+export const dynamic = "force-dynamic";
 
 export default function AnalyticsPage() {
   return (

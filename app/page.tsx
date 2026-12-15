@@ -43,9 +43,10 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 // Server-rendered trust snapshot (see VerifiedStatusStrip): real values in
-// the initial HTML for crawlers/AI search, refreshed at most every 60s —
-// same pattern as /status. The strip itself shows its verified timestamp.
-export const revalidate = 60;
+// the initial HTML for crawlers/AI search. Force-dynamic (like /trust-receipt)
+// because ISR background regeneration of this heavy page kept serving a
+// stale generation; the snapshot service still caches 45s in-process.
+export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   return (
