@@ -28,7 +28,7 @@ Pin this post in the Telegram group after publishing.
 
 ## Day 2 — Learn video
 
-Asset: download https://www.mulocoin.online/video/learn-staking-explainer.mp4 (65s) and attach it to the X post.
+Asset: none — the explainer video was removed from the site/repo 2026-12-15. Post the guide link below without an attachment (or attach your own kept copy of the file if you saved one).
 
 **X:**
 > New to staking SOL? Watch this first — 65 seconds, simple English 👇

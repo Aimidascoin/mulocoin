@@ -42,8 +42,8 @@ Never market these targets as guaranteed outcomes.
   graduation** — say exactly that in every post; never imply cash value.
 - **Trust Receipt** (`/trust-receipt`) + share/progress cards: weekly
   screenshot posts.
-- **Learn hub + 60s explainer video** (`/learn`, MP4 in
-  `public/video/learn-staking-explainer.mp4`): rotate one guide per day.
+- **Learn hub** (`/learn`): rotate one guide per day. (The 60s explainer
+  video was removed from the site and repo at the owner's request.)
 - **Verify page** (`/verify`): the only link to share for contract checks.
 - **Live snapshot** (`/api/mulocoin/snapshot`): source of every number
   posted publicly. Post only numbers pulled that day.

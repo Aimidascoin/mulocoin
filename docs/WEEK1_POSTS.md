@@ -30,7 +30,7 @@ Asset: open https://www.mulocoin.online/trust-receipt, screenshot it.
 
 ## Day 2 (Tue) — Learn video
 
-Asset: attach `public/video/learn-staking-explainer.mp4` (or link https://www.mulocoin.online/learn).
+Asset: none — the explainer video was removed from the site/repo 2026-12-15. Link the guide: https://www.mulocoin.online/learn. (Use the post copy below only if posting your own kept copy of the file.)
 
 **X:**
 > New to staking SOL? Watch this first — 65 seconds, simple English 👇
